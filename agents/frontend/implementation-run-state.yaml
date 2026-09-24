@@ -50,7 +50,12 @@ implementations:
     implementation: complete
     visual_review: approved
     verification: passed
-  UI-04: { owner: approved, implementation: not_started }
+  UI-04:
+    name: Add Project
+    owner: approved
+    implementation: complete
+    visual_review: pending
+    verification: passed
   UI-05: { owner: approved, implementation: not_started }
   UI-06: { owner: approved, implementation: not_started }
   UI-07: { owner: approved, implementation: not_started }
