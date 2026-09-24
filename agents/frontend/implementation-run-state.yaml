@@ -11,12 +11,33 @@ approvals:
   design: OWNER APPROVED
   surfaces:
     approved: 11
-    ids: [UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10, UI-11]
+    ids:
+      [
+        UI-01,
+        UI-02,
+        UI-03,
+        UI-04,
+        UI-05,
+        UI-06,
+        UI-07,
+        UI-08,
+        UI-09,
+        UI-10,
+        UI-11,
+      ]
 reference_policy:
   mode: local_text_only
   normal_entry_point: ruby agents/frontend/tools/implementation_context.rb UI-N
   normal_html_reads: 0
-  prohibited: [Stitch MCP, Stitch website, screenshots, image inspection, Computer Use, browser automation]
+  prohibited:
+    [
+      Stitch MCP,
+      Stitch website,
+      screenshots,
+      image inspection,
+      Computer Use,
+      browser automation,
+    ]
 toolchain:
   status: configured
   package: code/apps/desktop/renderer
@@ -30,7 +51,19 @@ foundation:
   status: complete
   service_boundary: code/apps/desktop/renderer/src/services/FrontendService.ts
   mock_adapter: code/apps/desktop/renderer/src/mocks/createMockFrontendService.ts
-  shared_primitives: [Button, IconButton, StatusBadge, Panel, PathRow, ProgressBlock, Callout, DialogShell, MainWindowShell, SyncAction]
+  shared_primitives:
+    [
+      Button,
+      IconButton,
+      StatusBadge,
+      Panel,
+      PathRow,
+      ProgressBlock,
+      Callout,
+      DialogShell,
+      MainWindowShell,
+      SyncAction,
+    ]
 implementations:
   UI-01:
     name: Dashboard
@@ -54,8 +87,8 @@ implementations:
     name: Add Project
     owner: approved
     implementation: complete
-    visual_review: pending
-    verification: passed
+    visual_review: approved
+  verification: passed
   UI-05: { owner: approved, implementation: not_started }
   UI-06: { owner: approved, implementation: not_started }
   UI-07: { owner: approved, implementation: not_started }
