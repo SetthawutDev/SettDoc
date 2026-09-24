@@ -1,0 +1,333 @@
+<!-- UI-03 — Settings | normalized approved Stitch reference -->
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DocNest — Settings</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#1e1f23",
+            "on-primary-container": "#002957",
+            "secondary-fixed": "#6cff82",
+            "secondary": "#47e266",
+            "on-secondary-fixed-variant": "#00531a",
+            "surface-container-high": "#292a2e",
+            "primary-fixed": "#d6e3ff",
+            "surface-container-lowest": "#0d0e12",
+            "inverse-surface": "#e3e2e7",
+            "on-secondary-fixed": "#002106",
+            "secondary-container": "#09bf49",
+            "secondary-fixed-dim": "#47e266",
+            "inverse-on-surface": "#2f3034",
+            "surface": "#121317",
+            "outline": "#8b91a0",
+            "surface-container-highest": "#343539",
+            "surface-tint": "#aac7ff",
+            "on-primary": "#003064",
+            "error": "#ffb4ab",
+            "outline-variant": "#414754",
+            "on-tertiary": "#482900",
+            "primary-container": "#3e90ff",
+            "surface-container-low": "#1a1b1f",
+            "on-surface": "#e3e2e7",
+            "primary": "#aac7ff",
+            "on-surface-variant": "#c0c6d6",
+            "background": "#121317",
+            "tertiary-container": "#ce7f00",
+            "tertiary": "#ffb868",
+            "on-secondary": "#003910",
+            "surface-bright": "#38393d",
+            "error-container": "#93000a",
+            "tertiary-fixed": "#ffddbb",
+            "surface-dim": "#121317",
+            "on-tertiary-fixed-variant": "#673d00",
+            "on-error": "#690005",
+            "on-error-container": "#ffdad6",
+            "on-background": "#e3e2e7",
+            "primary-fixed-dim": "#aac7ff",
+            "tertiary-fixed-dim": "#ffb868",
+            "on-primary-fixed-variant": "#00468d",
+            "on-primary-fixed": "#001b3e",
+            "surface-variant": "#343539",
+            "on-secondary-container": "#004615",
+            "on-tertiary-fixed": "#2b1700",
+            "on-tertiary-container": "#3f2300",
+            "inverse-primary": "#005db8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem",
+            "space-md": "0.75rem",
+            "gutter": "0.75rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "body-default": ["Geist"],
+            "headline-section": ["Geist"],
+            "code-stat": ["JetBrains Mono"],
+            "badge-status": ["Geist"],
+            "caption-ui": ["Geist"],
+            "title-window": ["Geist"],
+            "body-medium": ["Geist"],
+            "code-path": ["JetBrains Mono"],
+            "code-metadata": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-default": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-section": ["14px", { "lineHeight": "18px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "code-stat": ["13px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "badge-status": ["10px", { "lineHeight": "12px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "caption-ui": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "title-window": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "code-path": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "code-metadata": ["11px", { "lineHeight": "14px", "letterSpacing": "-0.01em", "fontWeight": "400" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-size: 16px;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    /* macOS-native custom scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #292a2e;
+      border-radius: 4px;
+      border: 2px solid #121317;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #343539;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface antialiased h-screen w-screen flex items-center justify-center p-3 select-none overflow-hidden font-body-default text-body-default">
+<!-- macOS Window Frame -->
+<div class="w-full max-w-[960px] h-[640px] bg-surface rounded-xl border border-outline-variant flex flex-col overflow-hidden shadow-2xl relative">
+<!-- Top Window Toolbar (52px native macOS window chrome) -->
+<header class="h-[52px] bg-surface flex items-center justify-between px-space-md select-none shrink-0 border-b border-outline-variant">
+<!-- Left: Window Controls + Breadcrumb -->
+<div class="flex items-center gap-space-md">
+<!-- Traffic Light Controls -->
+<div class="flex items-center space-x-2 mr-1">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] inline-block cursor-default"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123] inline-block cursor-default"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29] inline-block cursor-default"></span>
+</div>
+<div class="h-4 w-px bg-outline-variant"></div>
+<!-- Back to Dashboard Navigation Link -->
+<button class="flex items-center gap-1.5 px-2 py-1 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150 ease-out font-body-medium text-body-medium" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="arrow_back">arrow_back</span>
+<span>Dashboard</span>
+</button>
+<span class="text-outline font-body-default text-body-default">/</span>
+<!-- Active View Title -->
+<div class="flex items-center gap-1.5 text-on-surface font-title-window text-title-window">
+<span>Settings</span>
+</div>
+</div>
+<!-- Trailing Action: Done Button -->
+<div class="flex items-center gap-space-sm">
+<button class="h-7 px-3 rounded bg-surface-container border border-outline-variant hover:bg-surface-container-high active:bg-surface-container-highest transition-colors duration-150 text-on-surface font-body-medium text-body-medium flex items-center gap-1" type="button">
+<span>Done</span>
+<span class="font-code-metadata text-code-metadata text-outline">⌘W</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas (Vertically Scrollable View) -->
+<main class="flex-1 overflow-y-auto px-6 py-6 space-y-5 bg-surface">
+<div class="max-w-[820px] mx-auto space-y-5">
+<!-- 1. Notion Connection Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-space-lg flex flex-col gap-3">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]" data-icon="link">link</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Notion Connection</h2>
+</div>
+<!-- Status Badge: Synced/Connected -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(71,226,102,0.12)] border border-[rgba(71,226,102,0.25)] text-secondary font-badge-status text-badge-status">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Connected</span>
+</div>
+</div>
+<p class="font-body-default text-body-default text-on-surface-variant">
+            DocNest synchronizes documentation and runbooks directly from your connected Notion workspace.
+          </p>
+<!-- Workspace Info Block -->
+<div class="bg-surface-container border border-outline-variant rounded-lg p-space-md flex items-center justify-between">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-surface text-[18px]" data-icon="corporate_fare">corporate_fare</span>
+</div>
+<div class="min-w-0">
+<div class="font-body-medium text-body-medium text-on-surface truncate">Acme Corp Workspace</div>
+<div class="font-code-metadata text-code-metadata text-outline truncate">acme-corp.notion.site</div>
+</div>
+</div>
+<button class="shrink-0 h-7 px-3 rounded bg-surface-container-high border border-outline-variant hover:bg-surface-container-highest text-on-surface font-body-medium text-body-medium transition-colors duration-150" type="button">
+              Update Token
+            </button>
+</div>
+<!-- Note -->
+<div class="flex items-center gap-1.5 text-outline font-caption-ui text-caption-ui">
+<span class="material-symbols-outlined text-[13px]" data-icon="shield">shield</span>
+<span>Token is securely stored in macOS Keychain and never displayed in plain text.</span>
+</div>
+</section>
+<!-- 2. Main Storage Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-space-lg flex flex-col gap-3">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]" data-icon="folder_managed">folder_managed</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Main Storage</h2>
+</div>
+<!-- Status Badge: Available -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(71,226,102,0.12)] border border-[rgba(71,226,102,0.25)] text-secondary font-badge-status text-badge-status">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Available</span>
+</div>
+</div>
+<p class="font-body-default text-body-default text-on-surface-variant">
+            Shared local mirror destination for all configured project repositories. Changing storage location allows moving existing mirrors or creating fresh local files.
+          </p>
+<!-- Path Row Container -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-2.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-outline text-[16px] shrink-0" data-icon="folder">folder</span>
+<span class="font-code-path text-code-path text-on-surface truncate select-all">~/Library/Application Support/DocNest/Mirrors</span>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="h-6 w-6 rounded flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container transition-colors duration-150" title="Copy Path" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="h-6 px-2.5 rounded bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface font-caption-ui text-caption-ui transition-colors duration-150" type="button">
+                Change Storage Location...
+              </button>
+</div>
+</div>
+</section>
+<!-- 3. Background and Startup Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-space-lg flex flex-col gap-4">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]" data-icon="settings_slow_motion">settings_slow_motion</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Background and Startup</h2>
+</div>
+<!-- Status Badge: Running -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(71,226,102,0.12)] border border-[rgba(71,226,102,0.25)] text-secondary font-badge-status text-badge-status">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Background Sync Active</span>
+</div>
+</div>
+<div class="space-y-3">
+<!-- Setting Row 1: Start at Login (macOS Mini Switch) -->
+<div class="flex items-center justify-between py-2 border-b border-outline-variant/60">
+<div class="space-y-0.5 pr-4">
+<div class="font-body-medium text-body-medium text-on-surface">Start at Login</div>
+<div class="font-body-default text-body-default text-outline">Launch DocNest silently on system startup to keep local mirrors up to date.</div>
+</div>
+<!-- Mini macOS Switch Toggle (Checked) -->
+<button aria-checked="true" class="w-8 h-4 bg-primary-container rounded-full relative p-0.5 shrink-0 transition-colors duration-200 ease-in-out focus:outline-none" role="switch" type="button">
+<span class="block w-3 h-3 bg-white rounded-full transition-transform duration-200 transform translate-x-4"></span>
+</button>
+</div>
+<!-- Setting Row 2: Automatic Synchronization -->
+<div class="flex items-center justify-between py-1">
+<div class="space-y-0.5 pr-4">
+<div class="flex items-center gap-2">
+<span class="font-body-medium text-body-medium text-on-surface">Automatic Synchronization</span>
+<span class="font-badge-status text-badge-status text-secondary bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">Active</span>
+</div>
+<div class="font-body-default text-body-default text-outline">Pausing prevents upcoming automatic sync cycles. Ongoing sync jobs are not interrupted and must be canceled individually from their project view.</div>
+</div>
+<button class="shrink-0 h-7 px-3 rounded bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface font-body-medium text-body-medium transition-colors duration-150" type="button">
+                Pause All
+              </button>
+</div>
+</div>
+</section>
+<!-- 4. Updates Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-space-lg flex flex-col gap-3">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]" data-icon="system_update">system_update</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Application Updates</h2>
+</div>
+<span class="font-code-metadata text-code-metadata text-outline">Version 2.4.1 (Build 2410)</span>
+</div>
+<!-- Update Banner / Card -->
+<div class="bg-surface-container border border-outline-variant rounded-lg p-space-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-headline-section text-headline-section text-on-surface">Version 2.5.0 Available</span>
+<span class="font-badge-status text-badge-status text-primary bg-[rgba(62,144,255,0.15)] border border-[rgba(62,144,255,0.3)] px-1.5 py-0.5 rounded">New</span>
+</div>
+<p class="font-body-default text-body-default text-on-surface-variant">
+                Includes performance optimizations for markdown table parsing and improved local mirror indexing.
+              </p>
+</div>
+<!-- Actions -->
+<div class="flex items-center gap-2 shrink-0">
+<a class="font-caption-ui text-caption-ui text-outline hover:text-on-surface underline-offset-2 hover:underline px-1 py-1" href="#">
+                Release Notes
+              </a>
+<button class="h-7 px-3 rounded bg-primary-container hover:bg-[#0071E3] active:bg-[#005db8] text-white font-body-medium text-body-medium transition-colors duration-150 flex items-center gap-1 shadow-sm" type="button">
+<span>Review Update...</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- Footnote / Status Bar (Matching UI-01 & UI-02) -->
+<footer class="h-7 bg-surface-container-low border-t border-outline-variant px-space-md flex items-center justify-between text-outline font-caption-ui text-caption-ui select-none shrink-0">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="text-on-surface-variant">Ready</span>
+<span class="text-outline-variant">•</span>
+<span class="font-code-metadata text-code-metadata">DocNest v2.4.1</span>
+</div>
+<div class="flex items-center gap-2">
+<span>Storage Pool:</span>
+<span class="font-code-metadata text-code-metadata text-on-surface">42.8 GB</span>
+</div>
+</footer>
+</div>
+</body></html>
+
+<!-- UI-03 — Settings -->

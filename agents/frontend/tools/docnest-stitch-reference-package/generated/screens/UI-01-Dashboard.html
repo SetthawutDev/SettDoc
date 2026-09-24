@@ -1,0 +1,409 @@
+<!-- UI-01 — Dashboard | normalized approved Stitch reference -->
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>UI-01 — Dashboard</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS with Forms and Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary": "#47e266",
+            "inverse-surface": "#e3e2e7",
+            "secondary-container": "#09bf49",
+            "on-error-container": "#ffdad6",
+            "on-secondary-container": "#004615",
+            "surface-container-high": "#292a2e",
+            "background": "#121317",
+            "on-primary-fixed": "#001b3e",
+            "primary-fixed-dim": "#aac7ff",
+            "surface-container-low": "#1a1b1f",
+            "primary-container": "#3e90ff",
+            "on-error": "#690005",
+            "inverse-primary": "#005db8",
+            "surface-container-highest": "#343539",
+            "on-secondary": "#003910",
+            "inverse-on-surface": "#2f3034",
+            "outline": "#8b91a0",
+            "primary": "#aac7ff",
+            "surface": "#121317",
+            "on-background": "#e3e2e7",
+            "tertiary-container": "#ce7f00",
+            "tertiary": "#ffb868",
+            "on-tertiary-container": "#3f2300",
+            "surface-tint": "#aac7ff",
+            "surface-bright": "#38393d",
+            "on-surface": "#e3e2e7",
+            "on-primary-fixed-variant": "#00468d",
+            "outline-variant": "#414754",
+            "on-secondary-fixed-variant": "#00531a",
+            "secondary-fixed": "#6cff82",
+            "on-surface-variant": "#c0c6d6",
+            "on-primary": "#003064",
+            "error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#673d00",
+            "surface-container": "#1e1f23",
+            "surface-dim": "#121317",
+            "secondary-fixed-dim": "#47e266",
+            "error": "#ffb4ab",
+            "surface-container-lowest": "#0d0e12",
+            "tertiary-fixed-dim": "#ffb868",
+            "primary-fixed": "#d6e3ff",
+            "on-tertiary-fixed": "#2b1700",
+            "on-tertiary": "#482900",
+            "on-primary-container": "#002957",
+            "on-secondary-fixed": "#002106",
+            "tertiary-fixed": "#ffddbb",
+            "surface-variant": "#343539"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "1rem",
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "badge-status": ["Geist"],
+            "code-metadata": ["JetBrains Mono"],
+            "title-window": ["Geist"],
+            "headline-section": ["Geist"],
+            "code-stat": ["JetBrains Mono"],
+            "body-medium": ["Geist"],
+            "body-default": ["Geist"],
+            "caption-ui": ["Geist"],
+            "code-path": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "badge-status": ["10px", { "lineHeight": "12px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "code-metadata": ["11px", { "lineHeight": "14px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "title-window": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-section": ["14px", { "lineHeight": "18px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "code-stat": ["13px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "body-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "body-default": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "caption-ui": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "code-path": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-sync {
+      animation: spin-slow 2s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface flex items-center justify-center min-h-screen p-space-md antialiased select-none">
+<!-- Native macOS Window Container Frame -->
+<div class="w-full max-w-[980px] bg-surface rounded-xl border border-outline-variant shadow-2xl flex flex-col overflow-hidden">
+<!-- Top Window Toolbar (macOS Integrated 52px Shell) -->
+<header class="flex justify-between items-center w-full px-space-md h-[52px] select-none bg-surface-container-low border-b border-outline-variant shrink-0">
+<!-- Leading: Traffic Light Controls & Surface Identity -->
+<div class="flex items-center gap-space-md">
+<!-- macOS Traffic Lights -->
+<div class="flex items-center gap-[7px] mr-space-xs">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E]/40 inline-block cursor-pointer active:opacity-75"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]/40 inline-block cursor-pointer active:opacity-75"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]/40 inline-block cursor-pointer active:opacity-75"></span>
+</div>
+<!-- App Context Identity -->
+<div class="flex items-center gap-space-xs">
+<span class="font-title-window text-title-window text-on-surface">DocNest</span>
+<span class="text-outline-variant">/</span>
+<span class="font-caption-ui text-caption-ui text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded-lg border border-outline-variant">Dashboard</span>
+</div>
+</div>
+<!-- Trailing Global Actions -->
+<div class="flex items-center gap-space-sm">
+<!-- Add Project Secondary Button -->
+<button class="flex items-center gap-1.5 h-[28px] px-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-body-medium text-body-medium transition-colors duration-150 active:opacity-80">
+<span class="material-symbols-outlined text-[15px]" data-icon="add">add</span>
+<span>Add Project</span>
+</button>
+<!-- Sync All with Dropdown Hint -->
+<div class="relative inline-flex rounded-lg shadow-sm">
+<button class="flex items-center gap-1.5 h-[28px] px-2.5 rounded-l-lg bg-primary-container text-on-primary-container hover:opacity-90 font-body-medium text-body-medium transition-colors duration-150 active:opacity-80 border-r border-on-primary-container/20">
+<span class="material-symbols-outlined text-[15px]" data-icon="sync">sync</span>
+<span>Sync All</span>
+</button>
+<button class="flex items-center justify-center w-6 h-[28px] rounded-r-lg bg-primary-container text-on-primary-container hover:opacity-90 transition-colors duration-150 active:opacity-80" id="sync-menu-btn" title="Sync Modes">
+<span class="material-symbols-outlined text-[14px]" data-icon="keyboard_arrow_down">keyboard_arrow_down</span>
+</button>
+<!-- macOS Popover / Dropdown Menu for Sync Options -->
+<div class="hidden absolute right-0 top-[34px] w-48 bg-surface-container-high border border-outline-variant rounded-lg shadow-xl p-1 z-50" id="sync-popover">
+<div class="px-2 py-1 text-caption-ui font-caption-ui text-outline uppercase tracking-wider">Sync Mode</div>
+<button class="w-full text-left flex items-center justify-between px-2 py-1.5 rounded text-body-default font-body-default text-on-surface hover:bg-surface-container-highest">
+<span>Incremental</span>
+<span class="font-code-metadata text-code-metadata text-primary">Default</span>
+</button>
+<button class="w-full text-left flex items-center justify-between px-2 py-1.5 rounded text-body-default font-body-default text-on-surface hover:bg-surface-container-highest">
+<span>Refresh Hierarchy</span>
+</button>
+<button class="w-full text-left flex items-center justify-between px-2 py-1.5 rounded text-body-default font-body-default text-on-surface hover:bg-surface-container-highest">
+<span>Full Synchronization</span>
+</button>
+</div>
+</div>
+<!-- Settings Icon Button -->
+<button class="w-7 h-7 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-150 active:opacity-80" title="Settings">
+<span class="material-symbols-outlined text-[18px]" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- Connection & Summary Status Strip -->
+<section class="flex items-center justify-between px-space-md py-2 bg-surface-container-lowest border-b border-outline-variant select-none">
+<div class="flex items-center gap-space-sm">
+<span class="flex items-center gap-1.5 text-secondary font-body-medium text-body-medium">
+<span class="w-2 h-2 rounded-full bg-secondary inline-block animate-pulse"></span>
+          Connected
+        </span>
+<span class="text-outline-variant text-[11px]">•</span>
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">Background sync active</span>
+<span class="text-outline-variant text-[11px]">•</span>
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">3 projects configured</span>
+<span class="text-outline-variant text-[11px]">•</span>
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">Local storage ready</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant font-code-metadata text-code-metadata">
+<span>macOS Native Service</span>
+</div>
+</section>
+<!-- Main Content Canvas (A-Z Alphabetical Order) -->
+<main class="p-space-lg flex flex-col gap-space-md bg-surface overflow-y-auto max-h-[calc(100vh-140px)]">
+<!-- CARD 1: API Documentation & Specs (Alphabetical A) - State: Syncing -->
+<article class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-outline/40 transition-colors duration-150 flex flex-col gap-space-sm">
+<!-- Header Row -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary" data-icon="folder_open">folder_open</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">API Documentation &amp; Specs</h2>
+</div>
+<!-- Blue Pill: Syncing Badge -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary-container/15 border border-primary-container/30 text-primary">
+<span class="material-symbols-outlined text-[13px] animate-spin-sync" data-icon="sync">sync</span>
+<span class="font-badge-status text-badge-status">Syncing</span>
+</div>
+</div>
+<!-- Determinate Progress Metric Block -->
+<div class="flex flex-col gap-1.5 bg-surface rounded-lg p-2.5 border border-outline-variant/60">
+<div class="flex justify-between items-center">
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">Indexing &amp; processing items</span>
+<span class="font-code-stat text-code-stat text-primary">1,420 / 2,100 pages (68%)</span>
+</div>
+<!-- Track & Determinate Progress Bar -->
+<div class="w-full h-1 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-300" style="width: 68%;"></div>
+</div>
+</div>
+<!-- Local Path Row -->
+<div class="flex items-center justify-between bg-surface-container-lowest px-2.5 py-1.5 rounded-lg border border-outline-variant/50">
+<div class="flex items-center gap-2 overflow-hidden">
+<span class="material-symbols-outlined text-[15px] text-outline" data-icon="terminal">terminal</span>
+<span class="font-code-path text-code-path text-on-surface-variant truncate">~/Documents/DocNest/api-specs</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Copy local path">
+<span class="material-symbols-outlined text-[13px]" data-icon="content_copy">content_copy</span>
+<span>Copy Path</span>
+</button>
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Show in Finder">
+<span class="material-symbols-outlined text-[13px]" data-icon="open_in_new">open_in_new</span>
+<span>Open Folder</span>
+</button>
+</div>
+</div>
+<!-- Latest Outcome & Action Footer -->
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/40">
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">
+            Last sync: Yesterday at 4:15 PM • Success (2,084 pages)
+          </span>
+<div class="flex items-center gap-1.5">
+<button class="h-6 px-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-caption-ui text-caption-ui transition-colors">
+              Pause
+            </button>
+<button class="h-6 px-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-caption-ui text-caption-ui transition-colors">
+              View Details
+            </button>
+<!-- Running run controls: Cancelable run, running cannot start overlapping sync -->
+<button class="h-6 px-2.5 rounded-lg bg-error-container/20 hover:bg-error-container/40 border border-error-container/50 text-error font-body-medium text-body-medium transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]" data-icon="close">close</span>
+<span>Cancel</span>
+</button>
+</div>
+</div>
+</article>
+<!-- CARD 2: Core Engineering Handbook (Alphabetical C) - State: Success -->
+<article class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-outline/40 transition-colors duration-150 flex flex-col gap-space-sm">
+<!-- Header Row -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary" data-icon="folder_open">folder_open</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Core Engineering Handbook</h2>
+</div>
+<!-- Green Pill: Success Badge -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-secondary/15 border border-secondary/30 text-secondary">
+<span class="material-symbols-outlined text-[13px]" data-icon="check_circle">check_circle</span>
+<span class="font-badge-status text-badge-status">Success</span>
+</div>
+</div>
+<!-- Local Path Row -->
+<div class="flex items-center justify-between bg-surface-container-lowest px-2.5 py-1.5 rounded-lg border border-outline-variant/50">
+<div class="flex items-center gap-2 overflow-hidden">
+<span class="material-symbols-outlined text-[15px] text-outline" data-icon="terminal">terminal</span>
+<span class="font-code-path text-code-path text-on-surface-variant truncate">~/Work/Engineering/handbook</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Copy local path">
+<span class="material-symbols-outlined text-[13px]" data-icon="content_copy">content_copy</span>
+<span>Copy Path</span>
+</button>
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Show in Finder">
+<span class="material-symbols-outlined text-[13px]" data-icon="open_in_new">open_in_new</span>
+<span>Open Folder</span>
+</button>
+</div>
+</div>
+<!-- Latest Outcome & Action Footer -->
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/40">
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">
+            Last sync: Today at 09:42 AM (Incremental • 412 pages updated)
+          </span>
+<div class="flex items-center gap-1.5">
+<button class="h-6 px-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-caption-ui text-caption-ui transition-colors">
+              Pause
+            </button>
+<button class="h-6 px-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-caption-ui text-caption-ui transition-colors">
+              View Details
+            </button>
+<!-- Primary Action: Sync Button with Mode dropdown -->
+<div class="inline-flex rounded-lg overflow-hidden border border-primary-container/40">
+<button class="h-6 px-2.5 bg-primary-container text-on-primary-container font-body-medium text-body-medium flex items-center gap-1 hover:opacity-90 transition-opacity">
+<span class="material-symbols-outlined text-[13px]" data-icon="sync">sync</span>
+<span>Sync</span>
+</button>
+<button class="h-6 px-1 bg-primary-container/90 text-on-primary-container border-l border-on-primary-container/20 hover:bg-primary-container transition-colors" title="Sync Options">
+<span class="material-symbols-outlined text-[12px]" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+</div>
+</div>
+</article>
+<!-- CARD 3: Marketing Knowledge Base (Alphabetical M) - State: Storage Unavailable -->
+<article class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-outline/40 transition-colors duration-150 flex flex-col gap-space-sm">
+<!-- Header Row -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary" data-icon="folder_open">folder_open</span>
+<h2 class="font-headline-section text-headline-section text-on-surface">Marketing Knowledge Base</h2>
+</div>
+<!-- Yellow/Amber Pill: Storage Unavailable Badge -->
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-tertiary/15 border border-tertiary/30 text-tertiary">
+<span class="material-symbols-outlined text-[13px]" data-icon="warning">warning</span>
+<span class="font-badge-status text-badge-status">Storage Unavailable</span>
+</div>
+</div>
+<!-- Warning Message Banner -->
+<div class="flex items-start gap-2 bg-tertiary-container/15 border border-tertiary-container/30 rounded-lg p-2.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary shrink-0 mt-0.5" data-icon="cloud_off">cloud_off</span>
+<p class="font-body-default text-body-default text-on-surface">
+            External volume <span class="font-code-metadata text-code-metadata bg-surface-container px-1 py-0.5 rounded border border-outline-variant/40">/Volumes/DocNestBackup</span> is disconnected. Reconnect volume to resume synchronization.
+          </p>
+</div>
+<!-- Local Path Row -->
+<div class="flex items-center justify-between bg-surface-container-lowest px-2.5 py-1.5 rounded-lg border border-outline-variant/50">
+<div class="flex items-center gap-2 overflow-hidden">
+<span class="material-symbols-outlined text-[15px] text-outline" data-icon="hard_drive">hard_drive</span>
+<span class="font-code-path text-code-path text-on-surface-variant truncate">/Volumes/DocNestBackup/marketing-kb</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Copy local path">
+<span class="material-symbols-outlined text-[13px]" data-icon="content_copy">content_copy</span>
+<span>Copy Path</span>
+</button>
+<button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-caption-ui font-caption-ui text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Show in Finder">
+<span class="material-symbols-outlined text-[13px]" data-icon="open_in_new">open_in_new</span>
+<span>Open Folder</span>
+</button>
+</div>
+</div>
+<!-- Latest Outcome & Action Footer -->
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/40">
+<span class="font-code-metadata text-code-metadata text-on-surface-variant">
+            Last successful sync: Oct 24 at 2:30 PM • 3,840 pages
+          </span>
+<div class="flex items-center gap-1.5">
+<button class="h-6 px-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface font-caption-ui text-caption-ui transition-colors">
+              View Details
+            </button>
+<!-- Actionable Failure Button: Retry -->
+<button class="h-6 px-2.5 rounded-lg bg-tertiary-container/30 hover:bg-tertiary-container/50 border border-tertiary/40 text-tertiary font-body-medium text-body-medium transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]" data-icon="refresh">refresh</span>
+<span>Retry</span>
+</button>
+</div>
+</div>
+</article>
+</main>
+<!-- macOS Compact Statusbar Footer -->
+<footer class="h-6 bg-surface-container-low border-t border-outline-variant px-space-md flex items-center justify-between font-caption-ui text-caption-ui text-outline select-none">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>All background jobs scheduled</span>
+</div>
+<div class="flex items-center gap-3 font-code-metadata text-code-metadata">
+<span>v2.4.1</span>
+<span>Local Storage Pool: 42.8 GB</span>
+</div>
+</footer>
+</div>
+<!-- Interactive script for sync popover toggle -->
+<script>
+    const syncBtn = document.getElementById('sync-menu-btn');
+    const popover = document.getElementById('sync-popover');
+
+    syncBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      popover.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', () => {
+      if (!popover.classList.contains('hidden')) {
+        popover.classList.add('hidden');
+      }
+    });
+  </script>
+</body></html>
+
+<!-- Design System -->

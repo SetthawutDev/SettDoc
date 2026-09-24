@@ -1,0 +1,395 @@
+<!-- UI-04 — Add Project | normalized approved Stitch reference -->
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DocNest — UI-04 Add Project</title>
+<!-- Google Fonts: Geist & JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Verbatim Tailwind Config -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline": "#8b91a0",
+            "surface": "#121317",
+            "primary-fixed-dim": "#aac7ff",
+            "background": "#121317",
+            "on-primary": "#003064",
+            "secondary-container": "#09bf49",
+            "secondary": "#47e266",
+            "tertiary-fixed-dim": "#ffb868",
+            "tertiary-fixed": "#ffddbb",
+            "on-secondary-fixed-variant": "#00531a",
+            "error": "#ffb4ab",
+            "tertiary-container": "#ce7f00",
+            "primary": "#aac7ff",
+            "secondary-fixed": "#6cff82",
+            "on-primary-fixed-variant": "#00468d",
+            "on-background": "#e3e2e7",
+            "on-tertiary-container": "#3f2300",
+            "on-error-container": "#ffdad6",
+            "surface-tint": "#aac7ff",
+            "tertiary": "#ffb868",
+            "primary-fixed": "#d6e3ff",
+            "on-surface-variant": "#c0c6d6",
+            "on-surface": "#e3e2e7",
+            "error-container": "#93000a",
+            "secondary-fixed-dim": "#47e266",
+            "on-secondary-container": "#004615",
+            "on-error": "#690005",
+            "inverse-primary": "#005db8",
+            "on-secondary": "#003910",
+            "surface-container": "#1e1f23",
+            "inverse-on-surface": "#2f3034",
+            "surface-variant": "#343539",
+            "surface-container-lowest": "#0d0e12",
+            "surface-container-high": "#292a2e",
+            "outline-variant": "#414754",
+            "on-primary-fixed": "#001b3e",
+            "on-tertiary": "#482900",
+            "surface-dim": "#121317",
+            "surface-container-highest": "#343539",
+            "on-tertiary-fixed-variant": "#673d00",
+            "surface-container-low": "#1a1b1f",
+            "primary-container": "#3e90ff",
+            "surface-bright": "#38393d",
+            "on-primary-container": "#002957",
+            "on-secondary-fixed": "#002106",
+            "on-tertiary-fixed": "#2b1700",
+            "inverse-surface": "#e3e2e7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1rem",
+            "gutter": "0.75rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "margin": "1rem"
+          },
+          "fontFamily": {
+            "badge-status": ["Geist"],
+            "caption-ui": ["Geist"],
+            "headline-section": ["Geist"],
+            "code-stat": ["JetBrains Mono"],
+            "body-medium": ["Geist"],
+            "title-window": ["Geist"],
+            "code-path": ["JetBrains Mono"],
+            "code-metadata": ["JetBrains Mono"],
+            "body-default": ["Geist"]
+          },
+          "fontSize": {
+            "badge-status": ["10px", { "lineHeight": "12px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "caption-ui": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-section": ["14px", { "lineHeight": "18px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "code-stat": ["13px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "body-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "title-window": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "code-path": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "code-metadata": ["11px", { "lineHeight": "14px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "body-default": ["13px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-size: 16px;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface flex items-center justify-center min-h-screen p-space-lg antialiased">
+<!-- macOS Root Application Window (1200 x 800) -->
+<div class="relative w-[1200px] h-[800px] bg-surface rounded-xl overflow-hidden shadow-2xl border border-outline-variant/40 flex flex-col">
+<!-- ============================================================== -->
+<!-- 1. Background Subordinate Window: Top Window Toolbar (52px)   -->
+<!-- ============================================================== -->
+<header class="flex justify-between items-center w-full px-space-md h-[52px] select-none bg-surface border-b border-outline-variant/40 shrink-0 z-0">
+<!-- Leading: Traffic Light Controls & Title -->
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] inline-block"></span>
+</div>
+<div class="h-4 w-[1px] bg-outline-variant/40 mx-1"></div>
+<div class="flex items-center gap-2">
+<span class="text-title-window font-title-window text-on-surface">DocNest</span>
+<span class="text-caption-ui font-caption-ui text-outline">/</span>
+<span class="text-body-medium font-body-medium text-on-surface-variant">Dashboard</span>
+</div>
+</div>
+<!-- Center: Segmented Navigation (Shared Component Nav items) -->
+<nav class="flex items-center gap-6">
+<button class="text-primary font-body-medium text-body-medium border-b-2 border-primary pb-1">All Projects</button>
+<button class="text-on-surface-variant font-body-default text-body-default hover:text-on-surface pb-1">Active</button>
+<button class="text-on-surface-variant font-body-default text-body-default hover:text-on-surface pb-1">Warnings</button>
+</nav>
+<!-- Trailing: Global Actions -->
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1.5 px-2.5 py-1 text-body-medium font-body-medium text-on-surface bg-surface-container border border-outline-variant/40 rounded-lg hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-outline">sync</span>
+<span>Sync All</span>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1 text-body-medium font-body-medium text-on-primary bg-primary-container hover:opacity-90 rounded-lg transition-opacity">
+<span class="material-symbols-outlined">add</span>
+<span>Add Project</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</header>
+<!-- Subordinate Dashboard View Body (Daemon Bar + Project Rows) -->
+<div class="flex-1 flex flex-col bg-surface overflow-hidden relative">
+<!-- Subordinate Daemon Status Strip -->
+<div class="h-8 bg-surface-container-low border-b border-outline-variant/20 px-space-md flex items-center justify-between">
+<div class="flex items-center gap-2 text-caption-ui font-caption-ui text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-body-medium">Daemon Active Node</span>
+<span class="text-outline">•</span>
+<span class="font-code-metadata text-code-metadata text-outline">v2.4.1 • Localhost:9821</span>
+</div>
+<div class="text-code-metadata font-code-metadata text-outline">
+          3 Projects Tracked • 1.42 GB Mirrored • Last check 4m ago
+        </div>
+</div>
+<!-- Subordinate Project Rows -->
+<div class="p-space-lg space-y-3 opacity-40 select-none pointer-events-none">
+<!-- Row 1 -->
+<div class="bg-surface-container-low border border-outline-variant/30 rounded-lg p-3 flex items-center justify-between">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">folder_open</span>
+<span class="text-headline-section font-headline-section text-on-surface">API Documentation &amp; Specs</span>
+<span class="px-1.5 py-0.5 rounded text-badge-status font-badge-status bg-secondary-container/20 text-secondary border border-secondary/30">Synced</span>
+</div>
+<p class="text-code-path font-code-path text-outline">~/Work/Engineering/Documentation/Mirrors/api-docs-specs</p>
+</div>
+<div class="text-right">
+<span class="text-code-stat font-code-stat text-on-surface">148 Docs</span>
+<span class="block text-code-metadata font-code-metadata text-outline">Updated 12m ago</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="bg-surface-container-low border border-outline-variant/30 rounded-lg p-3 flex items-center justify-between">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">folder_open</span>
+<span class="text-headline-section font-headline-section text-on-surface">Core Engineering Handbook</span>
+<span class="px-1.5 py-0.5 rounded text-badge-status font-badge-status bg-secondary-container/20 text-secondary border border-secondary/30">Synced</span>
+</div>
+<p class="text-code-path font-code-path text-outline">~/Work/Engineering/Documentation/Mirrors/core-engineering-handbook</p>
+</div>
+<div class="text-right">
+<span class="text-code-stat font-code-stat text-on-surface">312 Docs</span>
+<span class="block text-code-metadata font-code-metadata text-outline">Updated 1h ago</span>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="bg-surface-container-low border border-outline-variant/30 rounded-lg p-3 flex items-center justify-between">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">folder_open</span>
+<span class="text-headline-section font-headline-section text-on-surface">Marketing Knowledge Base</span>
+<span class="px-1.5 py-0.5 rounded text-badge-status font-badge-status bg-tertiary-container/20 text-tertiary border border-tertiary/30">Syncing (64%)</span>
+</div>
+<p class="text-code-path font-code-path text-outline">~/Work/Engineering/Documentation/Mirrors/marketing-knowledge-base</p>
+</div>
+<div class="text-right">
+<span class="text-code-stat font-code-stat text-on-surface">88 Docs</span>
+<span class="block text-code-metadata font-code-metadata text-outline">Transferring 4.2 MB/s</span>
+</div>
+</div>
+</div>
+</div>
+<!-- ============================================================== -->
+<!-- 2. Translucent Scrim / Backdrop Overlay                        -->
+<!-- ============================================================== -->
+<div class="absolute inset-0 bg-black/60 backdrop-blur-sm z-10 flex items-center justify-center p-4">
+<!-- ============================================================== -->
+<!-- 3. Modal Sheet Window Card (UI-04 — Add Project)              -->
+<!-- ============================================================== -->
+<section aria-labelledby="modal-title" class="w-[560px] bg-surface-container-low border border-outline-variant/50 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+<!-- Modal Top Bar / Drag Strip -->
+<div class="flex items-center justify-between px-space-md py-2.5 border-b border-outline-variant/30 bg-surface-container/50">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" style="font-size: 18px;">note_add</span>
+<h2 class="text-title-window font-title-window text-on-surface" id="modal-title">Add Project</h2>
+</div>
+<button aria-label="Close sheet" class="w-6 h-6 flex items-center justify-center rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined" style="font-size: 16px;">close</span>
+</button>
+</div>
+<!-- Modal Scrollable Content Canvas -->
+<div class="p-space-lg space-y-4">
+<!-- Concise Explanation Header -->
+<div class="space-y-1">
+<p class="text-body-default font-body-default text-on-surface-variant">
+              Register an accessible Notion page as a DocNest project to mirror markdown documentation locally.
+            </p>
+</div>
+<!-- Input Field: Notion Root Page URL -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between">
+<label class="text-caption-ui font-caption-ui text-on-surface-variant font-medium" for="notion-url-input">
+                Notion root page URL
+              </label>
+<!-- Inline Validation Badge -->
+<span class="inline-flex items-center gap-1 text-badge-status font-badge-status text-secondary bg-secondary-container/15 px-1.5 py-0.5 rounded border border-secondary/30">
+<span class="material-symbols-outlined text-secondary" style="font-size: 12px;">check_circle</span>
+                Validated &amp; Accessible
+              </span>
+</div>
+<!-- Controlled Input Container -->
+<div class="relative flex items-center">
+<span class="absolute left-2.5 text-outline pointer-events-none flex items-center">
+<span class="material-symbols-outlined" style="font-size: 15px;">link</span>
+</span>
+<input class="w-full bg-surface-container-lowest text-on-surface text-code-path font-code-path pl-8 pr-8 py-1.5 rounded border border-outline-variant/60 focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none transition-colors" id="notion-url-input" readonly="" type="text" value="https://notion.so/acme-corp/Security-Compliance-Runbooks-9e4a11b084e2"/>
+<button class="absolute right-2 text-outline hover:text-on-surface" title="Clear URL">
+<span class="material-symbols-outlined" style="font-size: 14px;">cancel</span>
+</button>
+</div>
+</div>
+<!-- Progressive Confirmation Card (Resolved Project Details) -->
+<div class="bg-surface-container rounded-lg border border-outline-variant/40 p-space-md space-y-3">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-2.5">
+<div class="w-8 h-8 rounded bg-surface-container-high border border-outline-variant/50 flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined" style="font-size: 18px;">description</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="text-headline-section font-headline-section text-on-surface">Security &amp; Compliance Runbooks</span>
+<span class="text-badge-status font-badge-status bg-surface-container-highest text-on-surface-variant px-1.5 py-0.5 rounded">Read-only API</span>
+</div>
+<p class="text-code-metadata font-code-metadata text-outline mt-0.5">Workspace: Acme Corp Production • ID: 9e4a11b084e2</p>
+</div>
+</div>
+<span class="text-badge-status font-badge-status text-secondary flex items-center gap-1 mt-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                28 Sub-pages
+              </span>
+</div>
+<!-- Collision-Safe Folder Preview -->
+<div class="bg-surface-container-lowest rounded border border-outline-variant/30 px-2.5 py-1.5 flex items-center justify-between">
+<span class="text-caption-ui font-caption-ui text-outline">Prospective Mirror Folder</span>
+<span class="text-code-path font-code-path text-primary-fixed-dim bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant/30">
+                security-compliance-runbooks/
+              </span>
+</div>
+</div>
+<!-- Destination Path Row -->
+<div class="space-y-1">
+<div class="flex items-center justify-between text-caption-ui font-caption-ui text-on-surface-variant">
+<span>Local Storage Destination</span>
+<span class="text-secondary font-code-metadata text-code-metadata">Ready (42.8 GB available)</span>
+</div>
+<div class="bg-surface-container-lowest rounded border border-outline-variant/40 px-2.5 py-1.5 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 overflow-hidden">
+<span class="material-symbols-outlined text-outline shrink-0" style="font-size: 16px;">folder</span>
+<span class="text-code-path font-code-path text-on-surface truncate">
+                  ~/Work/Engineering/Documentation/Mirrors
+                </span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Copy path">
+<span class="material-symbols-outlined" style="font-size: 14px;">content_copy</span>
+</button>
+<button class="px-2 py-0.5 text-caption-ui font-caption-ui text-primary hover:text-primary-fixed bg-surface-container hover:bg-surface-container-high rounded border border-outline-variant/30 transition-colors">
+                  Change
+                </button>
+</div>
+</div>
+</div>
+<!-- Initial Synchronization Options (Segmented Choice Cards) -->
+<div class="space-y-1.5">
+<span class="text-caption-ui font-caption-ui text-on-surface-variant font-medium">Initial Synchronization</span>
+<div class="grid grid-cols-2 gap-2.5">
+<!-- Option 1: Selected (Sync Now) -->
+<label class="relative flex flex-col p-2.5 rounded-lg border border-primary/50 bg-primary-container/10 cursor-pointer">
+<input checked="" class="sr-only" name="sync-option" type="radio" value="now"/>
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-primary" style="font-size: 15px;">bolt</span>
+<span class="text-body-medium font-body-medium text-on-surface">Sync Now</span>
+</div>
+<span class="w-3.5 h-3.5 rounded-full border border-primary flex items-center justify-center">
+<span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
+</span>
+</div>
+<p class="text-caption-ui font-caption-ui text-on-surface-variant leading-tight">
+                  Queue full synchronization immediately upon adding project.
+                </p>
+</label>
+<!-- Option 2: Sync Later -->
+<label class="relative flex flex-col p-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest/50 hover:bg-surface-container cursor-pointer transition-colors">
+<input class="sr-only" name="sync-option" type="radio" value="later"/>
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-outline" style="font-size: 15px;">schedule</span>
+<span class="text-body-medium font-body-medium text-on-surface">Sync Later</span>
+</div>
+<span class="w-3.5 h-3.5 rounded-full border border-outline-variant"></span>
+</div>
+<p class="text-caption-ui font-caption-ui text-outline leading-tight">
+                  Register project and mark as 'Not synced yet' until manual trigger.
+                </p>
+</label>
+</div>
+</div>
+</div>
+<!-- Modal Footer Actions -->
+<div class="flex items-center justify-between px-space-md py-3 bg-surface-container/60 border-t border-outline-variant/30">
+<!-- Keyboard Shortcut Hint -->
+<div class="flex items-center gap-1 text-code-metadata font-code-metadata text-outline">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant">Esc</span>
+<span>cancel</span>
+<span class="mx-1">•</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-on-surface-variant">↵</span>
+<span>to add</span>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 text-body-medium font-body-medium text-on-surface bg-surface-container hover:bg-surface-container-high border border-outline-variant/40 rounded-lg transition-colors" type="button">
+              Cancel
+            </button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 text-body-medium font-body-medium text-white bg-[#0A84FF] hover:bg-[#0071E3] active:bg-[#005db8] rounded-lg shadow-sm transition-all font-semibold" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+<span>Add Project</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+</body></html>
+
+<!-- UI-05 — Detailed Progress -->

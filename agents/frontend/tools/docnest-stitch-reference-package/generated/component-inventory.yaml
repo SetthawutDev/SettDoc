@@ -1,0 +1,255 @@
+---
+schema_version: 1
+status: candidate_component_inventory
+rule: Use this inventory to identify reuse opportunities. Do not treat detector names
+  as mandatory production component names.
+components:
+  AppShell:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-07
+    - UI-08
+    - UI-09
+    reuse_candidate: true
+  DialogShell:
+    surfaces:
+    - UI-02
+    - UI-04
+    - UI-05
+    - UI-06
+    - UI-07
+    - UI-08
+    - UI-09
+    - UI-10
+    - UI-11
+    reuse_candidate: true
+  FileTree:
+    surfaces:
+    - UI-02
+    - UI-06
+    reuse_candidate: true
+  MenuBar:
+    surfaces:
+    - UI-10
+    - UI-11
+    reuse_candidate: true
+  OptionCard:
+    surfaces:
+    - UI-04
+    - UI-06
+    - UI-07
+    - UI-10
+    reuse_candidate: true
+  PathRow:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-07
+    - UI-08
+    - UI-10
+    reuse_candidate: true
+  ProgressBlock:
+    surfaces:
+    - UI-01
+    - UI-04
+    - UI-05
+    - UI-10
+    reuse_candidate: true
+  SettingsGroup:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-06
+    - UI-07
+    - UI-08
+    - UI-09
+    - UI-10
+    - UI-11
+    reuse_candidate: true
+  SplitButton:
+    surfaces:
+    - UI-02
+    reuse_candidate: false
+  StatusBadge:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-06
+    - UI-07
+    - UI-08
+    - UI-09
+    - UI-10
+    - UI-11
+    reuse_candidate: true
+  StatusStrip:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-07
+    - UI-08
+    - UI-09
+    reuse_candidate: true
+  Toolbar:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-06
+    - UI-07
+    - UI-08
+    - UI-09
+    - UI-10
+    - UI-11
+    reuse_candidate: true
+  WarningCallout:
+    surfaces:
+    - UI-01
+    - UI-02
+    - UI-03
+    - UI-04
+    - UI-05
+    - UI-06
+    - UI-07
+    - UI-08
+    - UI-09
+    - UI-10
+    reuse_candidate: true
+per_surface:
+- id: UI-02
+  name: Project Details
+  components:
+  - FileTree
+  - PathRow
+  - AppShell
+  - StatusBadge
+  - StatusStrip
+  - Toolbar
+  - WarningCallout
+  - DialogShell
+  - SettingsGroup
+  - SplitButton
+- id: UI-04
+  name: Add Project
+  components:
+  - DialogShell
+  - PathRow
+  - AppShell
+  - StatusBadge
+  - Toolbar
+  - WarningCallout
+  - OptionCard
+  - ProgressBlock
+  - SettingsGroup
+  - StatusStrip
+- id: UI-05
+  name: Detailed Progress
+  components:
+  - StatusBadge
+  - Toolbar
+  - AppShell
+  - DialogShell
+  - PathRow
+  - ProgressBlock
+  - SettingsGroup
+  - WarningCallout
+- id: UI-01
+  name: Dashboard
+  components:
+  - PathRow
+  - StatusBadge
+  - Toolbar
+  - WarningCallout
+  - AppShell
+  - ProgressBlock
+  - SettingsGroup
+  - StatusStrip
+- id: UI-03
+  name: Settings
+  components:
+  - PathRow
+  - StatusBadge
+  - Toolbar
+  - AppShell
+  - SettingsGroup
+  - StatusStrip
+  - WarningCallout
+- id: UI-06
+  name: Conflict Resolution
+  components:
+  - DialogShell
+  - StatusBadge
+  - WarningCallout
+  - FileTree
+  - OptionCard
+  - SettingsGroup
+  - Toolbar
+- id: UI-07
+  name: Remove Project
+  components:
+  - DialogShell
+  - StatusBadge
+  - Toolbar
+  - WarningCallout
+  - AppShell
+  - OptionCard
+  - PathRow
+  - SettingsGroup
+  - StatusStrip
+- id: UI-08
+  name: Change Storage
+  components:
+  - DialogShell
+  - StatusBadge
+  - AppShell
+  - PathRow
+  - SettingsGroup
+  - StatusStrip
+  - Toolbar
+  - WarningCallout
+- id: UI-09
+  name: Update Approval
+  components:
+  - DialogShell
+  - StatusBadge
+  - WarningCallout
+  - AppShell
+  - SettingsGroup
+  - StatusStrip
+  - Toolbar
+- id: UI-10
+  name: Explicit Quit Confirmation
+  components:
+  - DialogShell
+  - StatusBadge
+  - Toolbar
+  - WarningCallout
+  - MenuBar
+  - OptionCard
+  - PathRow
+  - ProgressBlock
+  - SettingsGroup
+- id: UI-11
+  name: Menu Bar
+  components:
+  - DialogShell
+  - MenuBar
+  - SettingsGroup
+  - StatusBadge
+  - Toolbar

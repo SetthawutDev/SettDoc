@@ -1,0 +1,259 @@
+---
+schema_version: 1
+status: frontend_need_inventory_only
+screens:
+- id: UI-02
+  name: Project Details
+  visible_controls:
+  - arrow_back Dashboard
+  - pause_circle Pause Auto-Sync
+  - sync Sync
+  - arrow_drop_down
+  - settings
+  - content_copy
+  - content_copy Copy Path
+  - launch Open Folder
+  - visibility Reveal in Finder
+  - visibility Reveal
+  - launch
+  - delete_forever Remove Project...
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-04
+  name: Add Project
+  visible_controls:
+  - All Projects
+  - Active
+  - Warnings
+  - sync Sync All
+  - add Add Project
+  - settings
+  - close
+  - cancel
+  - content_copy
+  - Change
+  - Cancel
+  form_labels:
+  - Notion root page URL
+  - bolt Sync Now Queue full synchronization immediately upon adding project.
+  - schedule Sync Later Register project and mark as 'Not synced yet' until manual
+    trigger.
+  form_inputs:
+  - type: text
+    id: notion-url-input
+    readonly: true
+    checked: false
+  - type: radio
+    name: sync-option
+    readonly: false
+    checked: true
+  - type: radio
+    name: sync-option
+    readonly: false
+    checked: false
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-05
+  name: Detailed Progress
+  visible_controls:
+  - stop_circle Cancel Sync
+  - Hide Window ⌘W
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-01
+  name: Dashboard
+  visible_controls:
+  - add Add Project
+  - sync Sync All
+  - keyboard_arrow_down
+  - Incremental Default
+  - Refresh Hierarchy
+  - Full Synchronization
+  - settings
+  - content_copy Copy Path
+  - open_in_new Open Folder
+  - Pause
+  - View Details
+  - close Cancel
+  - sync Sync
+  - expand_more
+  - refresh Retry
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: true
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-03
+  name: Settings
+  visible_controls:
+  - arrow_back Dashboard
+  - Done ⌘W
+  - Update Token
+  - content_copy
+  - Change Storage Location...
+  - Pause All
+  - Review Update...
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-06
+  name: Conflict Resolution
+  visible_controls:
+  - Sync All
+  - close
+  - content_copy
+  - folder_open
+  - Decide Later
+  - check Keep Local
+  - Replace with Notion...
+  form_labels:
+  - Keep Local Version Preserve your local file ( system-overview.md ) and stop automatic
+    synchronization for this file until explicitly reset. Incoming Notion updates
+    will be ignored for this document. verified Recommended if you have uncommitted
+    local notes
+  - Replace with Latest Notion Overwrites your local copy with the latest version
+    from Notion. Your current local modifications will be replaced. This action cannot
+    be automatically undone. info Destructive replacement (Not default)
+  form_inputs:
+  - type: radio
+    name: conflict_strategy
+    readonly: false
+    checked: true
+  - type: radio
+    name: conflict_strategy
+    readonly: false
+    checked: false
+  prototype_script_present: true
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-07
+  name: Remove Project
+  visible_controls:
+  - sync Sync All
+  - settings
+  - Edit Configuration
+  - Cancel Esc
+  - delete Delete Local Files…
+  - Keep Local Files & Remove ⏎
+  form_labels:
+  - Keep Local Files verified_user Safe & Recommended Retain local mirror directory
+    ( ~/Work/Engineering/handbook ). All 412 markdown files and assets stay on your
+    disk as normal files. You can safely open, edit, or archive them anytime.
+  - Delete Local Files delete_forever Destructive Action Move managed mirror files
+    to Trash. Only files positively verified as DocNest-synchronized will be deleted.
+    Any user-modified, uncommitted, or unmanaged files will be strictly preserved.
+    warning Cannot be undone automatically. Notion cloud data is never modified.
+  form_inputs:
+  - type: radio
+    name: local_action
+    readonly: false
+    checked: true
+  - type: radio
+    name: local_action
+    readonly: false
+    checked: false
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-08
+  name: Change Storage
+  visible_controls:
+  - Done ⌘W
+  - Change...
+  - Esc
+  - content_copy
+  - folder_special
+  - Cancel Esc
+  - Apply & Move Mirrors ↵
+  form_labels:
+  - Storage Migration Policy
+  form_inputs: []
+  prototype_script_present: false
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-09
+  name: Update Approval
+  visible_controls:
+  - Ready for Decision
+  - Verifying & Waiting Safe Point
+  - Safe Error Rollback (Intact)
+  - refresh Retry Verification
+  - Dismiss
+  - Later Esc
+  - Install Update ↵
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: true
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-10
+  name: Explicit Quit Confirmation
+  visible_controls:
+  - close
+  - Simulate Alert
+  - Retry Verification
+  - Quit Fully
+  - Cancel Esc
+  - Quit and Stop Syncing
+  - Continue Syncing in Background ↵
+  form_labels:
+  - Continue Syncing in Background Recommended • Zero Interruption sync_saved_locally
+    Closes the visible application window. Documentation updates, scheduled polling,
+    and Notion mirrors continue in the background via menu bar. check Keeps 3 mirrors
+    fresh bolt Low energy footprint dock_to_right Icon stays in macOS menu bar
+  - Quit and Stop Syncing Full Shutdown power_settings_new Completely shuts down DocNest
+    and halts all active and scheduled sync jobs. Local mirrored markdown files remain
+    safe and intact on disk. pause_circle In-progress transfers safely paused bedtime
+    No background activity launch Requires manual reopen
+  form_inputs:
+  - type: radio
+    id: actionBackground
+    name: quitAction
+    readonly: false
+    checked: true
+  - type: radio
+    id: actionQuit
+    name: quitAction
+    readonly: false
+    checked: false
+  prototype_script_present: true
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.
+- id: UI-11
+  name: Menu Bar
+  visible_controls:
+  - sync Sync All ⌘S
+  - open_in_new Open App ⌘O
+  - power_settings_new Quit ⌘Q
+  - Syncing Active Work
+  - Connected Idle & Ready
+  - Paused Sync On Hold
+  - Offline No Internet
+  - Storage Volume Missing
+  - Disconnected Token Expired
+  - Unable to Start Startup Check
+  form_labels: []
+  form_inputs: []
+  prototype_script_present: true
+  contract_status: not_defined
+  integration_rule: These are UI-reference observations only. Derive actual service/IPC
+    requirements from authoritative UX sources and Integration-owned shared contracts.

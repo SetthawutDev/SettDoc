@@ -1,0 +1,154 @@
+version: 1
+
+project:
+  name: "DocNest"
+  id: "12522865912242530902"
+  design_system_id: "assets/7c94055f36f04e5baed0d3fee2808304"
+
+run:
+  mode: automatic
+  requested_surfaces:
+    - "UI-06"
+    - "UI-07"
+    - "UI-08"
+    - "UI-09"
+    - "UI-10"
+    - "UI-11"
+  current_surface: "UI-11"
+  next_surface: null
+  status: complete
+
+surfaces:
+  UI-01:
+    name: "Dashboard"
+    prompt_path: "agents/frontend/stitch-prompts/UI-01-Dashboard/v3.md"
+    prompt_version: "v3"
+    candidate_id: null
+    generation_id: "1313537216801103447"
+    screen_id: "7d3a31fbdfb847478821a773abc8e90f"
+    generation: usable
+    publication: published
+    verification: not_verified
+    owner: approved
+    attempt: replacement_retry
+    history:
+      v2:
+        prompt_path: "agents/frontend/stitch-prompts/UI-01-Dashboard/v2.md"
+        candidate_id: null
+        generation_id: "5452449818572052804"
+        screen_id: null
+        generation: failed
+        publication: unknown
+        verification: not_verified
+        owner: pending
+        failure_reason: "Owner-confirmed Stitch generation failure: Stitch couldn't complete your generation."
+  UI-02:
+    name: "Project Details"
+    prompt_path: "agents/frontend/stitch-prompts/UI-02-Project-Details/v3.md"
+    prompt_version: "v3"
+    candidate_id: null
+    generation_id: "14502030689934025843"
+    screen_id: "2dfc079ceeb14e31aa5cd6509419d377"
+    generation: usable
+    publication: published
+    verification: not_verified
+    owner: approved
+  UI-03:
+    name: "Settings"
+    prompt_path: "agents/frontend/stitch-prompts/UI-03-Settings/v3.md"
+    prompt_version: "v3"
+    candidate_id: null
+    generation_id: "11097330892880787512"
+    screen_id: "b7e539cc504b42d4898488e06ec7c6c6"
+    generation: usable
+    publication: published
+    verification: not_verified
+    owner: approved
+  UI-04:
+    name: "Add Project"
+    prompt_path: "agents/frontend/stitch-prompts/UI-04-Add-Project/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "8136397317525304269"
+    screen_id: "5f779833336f4394b190b82b00e74b34"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-05:
+    name: "Detailed Progress"
+    prompt_path: "agents/frontend/stitch-prompts/UI-05-Detailed-Progress/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "13091474639061427041"
+    screen_id: "69445e6a1a964a35ae3061bf4cbc1434"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-06:
+    name: "Conflict Resolution"
+    prompt_path: "agents/frontend/stitch-prompts/UI-06-Conflict-Resolution/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "5727731373156341023"
+    screen_id: "491dd4843fb749c1855e1bc40568095e"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-07:
+    name: "Remove Project"
+    prompt_path: "agents/frontend/stitch-prompts/UI-07-Remove-Project/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "6958330039663178701"
+    screen_id: "947540880b81401098019ed597de6849"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-08:
+    name: "Change Storage"
+    prompt_path: "agents/frontend/stitch-prompts/UI-08-Change-Storage/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "9492399840480052643"
+    screen_id: "a1f8921f8b9f4de0acebea15c68382b5"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-09:
+    name: "Update Approval"
+    prompt_path: "agents/frontend/stitch-prompts/UI-09-Update-Approval/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "7570895138829323323"
+    screen_id: "f762d919ec6c41fb9b39e6e625f296d7"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-10:
+    name: "Explicit Quit Confirmation"
+    prompt_path: "agents/frontend/stitch-prompts/UI-10-Explicit-Quit-Confirmation/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "4516339535386915407"
+    screen_id: "1978c6c5ed0b4d57875b139d8bf1732c"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved
+  UI-11:
+    name: "Menu Bar"
+    prompt_path: "agents/frontend/stitch-prompts/UI-11-Menu-Bar/v1.md"
+    prompt_version: "v1"
+    candidate_id: null
+    generation_id: "8152205707567685100"
+    screen_id: "82509a9786e34ffb9d2978881435c3e4"
+    generation: usable
+    publication: published
+    verification: input_verified
+    owner: approved

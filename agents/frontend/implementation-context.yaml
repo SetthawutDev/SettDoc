@@ -1,0 +1,280 @@
+schema_version: 1
+authority_note: >-
+  Compact derived implementation routing. UI Structure, UI Specification and
+  User Flow remain behavioral authority; DESIGN.md remains shared visual
+  authority; normalized Stitch HTML remains composition-only recovery material.
+shared_prohibitions:
+  - Do not invent surfaces, fields, actions, statuses, settings, contracts or backend behavior.
+  - Do not expose credentials, internal IDs, diagnostics, raw errors, process/queue terms or IPC/preload details.
+  - Do not add editing, Markdown preview, search, history, logs, analytics or Notion write-back.
+  - Do not access Stitch, screenshots, images, Computer Use or browser automation during implementation.
+  - Do not read raw Stitch exports; normalized per-surface HTML is recovery-only.
+surfaces:
+  UI-01:
+    name: Dashboard
+    type: Primary main-window view
+    reference: views/stitch-approved/screens/UI-01-Dashboard.html
+    ux_rules:
+      - Use the persistent main-window shell with no Back control or permanent sidebar.
+      - Sort configured project cards A-Z; keep latest outcome separate from current condition.
+      - Pause affects future automatic work; Cancel affects only an active cancelable run.
+      - Known progress is completed/total; unknown progress says Discovering pages… without a percentage.
+    visible:
+      - Toolbar identity with Add Project, Sync All and Settings.
+      - Connection/background summary and empty state heading No projects yet.
+      - Project name, readable status, last sync/outcome, local path and active progress when applicable.
+    actions:
+      - Incremental, Refresh Hierarchy and Full for Sync/Sync All.
+      - Open project, Copy Path, Open Folder, Pause/Resume, View Progress, Cancel, Retry or Review Conflict only when applicable.
+    states:
+      - Empty; Not synced yet; Queued; Syncing; Discovering pages…; Canceling….
+      - Success; Partial Success; Failed; Paused; Conflict needs attention; Offline; Storage Unavailable.
+    composition:
+      - Compact toolbar and summary strip above a responsive single-column A-Z project-card collection.
+      - Project identity/status leads; latest outcome, progress and utilities remain secondary; attention stays scoped.
+    reuse:
+      - Button; IconButton; StatusBadge; Panel; PathRow; ProgressBlock; Callout.
+    integration:
+      - FRONTEND-INT-004
+    prohibitions:
+      - Do not render destination surfaces, a global progress bar, onboarding wizard or fallback storage path.
+  UI-02:
+    name: Project Details
+    type: Main-window detail view
+    reference: views/stitch-approved/screens/UI-02-Project-Details.html
+    ux_rules:
+      - Replace Dashboard content inside the same shell; Back returns to Dashboard.
+      - Project identity, mirror location and local hierarchy outrank synchronization details.
+      - Root URL is read-only; changing it requires Remove then Add.
+      - Retain the last valid path, tree, counts and outcome during active work or recoverable failure.
+    visible:
+      - Selected project name, full Notion root URL and local path with Copy Path/Open Folder.
+      - Compact expandable local folder/Markdown tree without file contents.
+      - Latest outcome/time and successful, skipped and failed counts; active progress only while active.
+    actions:
+      - Back; Sync modes; Pause/Resume; View Progress and Cancel when active; actionable Retry.
+      - Reveal file/open folder in Finder; separated Remove Project leading to UI-07.
+    states:
+      - Not synced yet with empty-tree explanation; Queued; Syncing; Discovering pages…; Canceling….
+      - Success; Partial Success; Failed; Paused; Conflict needs attention; Offline; Storage Unavailable.
+    composition:
+      - Dense detail view in the shared shell, dominated by identity/path and the expandable local file tree.
+      - Latest run and active progress are secondary; removal is isolated as danger.
+    reuse:
+      - Button; IconButton; StatusBadge; Panel; PathRow; ProgressBlock; Callout; shared main-window shell.
+    integration:
+      - FRONTEND-INT-002
+      - FRONTEND-INT-005
+    prohibitions:
+      - Do not add editing, preview, search, run history, inline root editing or a live Notion navigator.
+  UI-03:
+    name: Settings
+    type: Main-window settings view
+    reference: views/stitch-approved/screens/UI-03-Settings.html
+    ux_rules:
+      - Use the same main-window shell; Back returns to Dashboard; one scrollable content area.
+      - Keep connection, storage, background/startup and updates independent; failure in one preserves valid data in others.
+      - Pause All controls future automatic work and does not cancel active work.
+    visible:
+      - Exactly four groups: Notion Connection, Main Storage, Background and Startup, Updates.
+      - Mask token entry; show only safe workspace display identity and contextual validation feedback.
+      - Shared main-folder path/status, Start at Login, background status and current/available versions.
+    actions:
+      - Connect or Update Token/Validate; Copy Path; Change Storage Location; Start at Login; Pause/Resume All; Review Update.
+      - Native folder picker, UI-08 and UI-09 remain external destinations.
+    states:
+      - Connected; Disconnected; Validating…; invalid replacement; inaccessible projects.
+      - Available; Storage Unavailable; Running; Paused; Unable to Start; no/update available/update failure.
+    composition:
+      - Four compact settings groups with current value/status, short explanation, action and local feedback.
+    reuse:
+      - Button; IconButton; StatusBadge; Panel; PathRow; Callout; shared main-window shell.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not expose stored credentials, configurable cadences, multiple accounts, per-project roots or update internals.
+  UI-04:
+    name: Add Project
+    type: Modal over main window
+    reference: views/stitch-approved/screens/UI-04-Add-Project.html
+    ux_rules:
+      - One compact Dashboard modal, not a wizard; Cancel changes nothing.
+      - Validate root accessibility, duplicates and ancestor/descendant overlap before registration.
+      - Preserve entered URL on recoverable failure and use the one shared writable main folder.
+    visible:
+      - Notion root page URL field; resolved page title and collision-safe mirror folder after validation.
+      - Shared destination path or Choose Folder; first-sync choice Sync Now/Sync Later.
+    actions:
+      - Validate/Continue/Add Project; Cancel; Open Existing Project for duplicates; Settings guidance when disconnected.
+    states:
+      - Default; validating; actionable validation failure; validated confirmation.
+      - Missing/unavailable destination; disconnected; ready with Sync Now or Sync Later.
+    composition:
+      - Focused DialogShell over subordinate Dashboard, using compact form rows, path treatment and clear footer actions.
+    reuse:
+      - DialogShell; Button; PathRow; Callout; Panel.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not embed credentials, Settings, Dashboard, Finder or the native folder picker.
+  UI-05:
+    name: Detailed Progress
+    type: Optional independent window
+    reference: views/stitch-approved/screens/UI-05-Detailed-Progress.html
+    ux_rules:
+      - Observe one existing run; opening/closing never starts, pauses or cancels it.
+      - Cancel transitions to Canceling… and disables duplicates; retain committed files and final results.
+      - Keep latest outcome separate from current Offline/Storage condition.
+    visible:
+      - Project name, requested mode, canonical status, stage, elapsed time and progress.
+      - Known completed/total or indeterminate Discovering pages…; final successful/skipped/failed counts.
+    actions:
+      - Cancel only while active/cancelable; Close at terminal state; Retry only for actionable terminal failure.
+    states:
+      - Queued; discovery; active determinate; Canceling…; stopped summary.
+      - Success; Partial Success; Failed; Offline; Storage Unavailable.
+    composition:
+      - Compact independent utility window centered on one progress block, counts and a restrained action footer.
+    reuse:
+      - StatusBadge; ProgressBlock; Button; Panel; Callout.
+    integration:
+      - FRONTEND-INT-002
+      - FRONTEND-INT-003
+    prohibitions:
+      - Do not add file browsing, logs, history, settings, mode selection or duplicate-run controls.
+  UI-06:
+    name: Conflict Resolution
+    type: On-demand dialog
+    reference: views/stitch-approved/screens/UI-06-Conflict-Resolution.html
+    ux_rules:
+      - Preserve the locally edited file until an explicit decision succeeds.
+      - Later/Escape keeps the conflict unresolved; unattended work skips this file and continues elsewhere.
+      - Replace is destructive, validates the latest source and is never the accidental default.
+    visible:
+      - Affected project and local file/path; explanation that nothing has been overwritten.
+      - Clear Keep Local, Replace with Latest Notion and Later consequences.
+    actions:
+      - Keep Local; Replace with Latest Notion; Later; actionable Retry when replacement is temporarily unavailable.
+    states:
+      - Unresolved; keep decision; replacement decision; deferred; replacement unavailable with local work preserved.
+    composition:
+      - Compact attention dialog with path context, explicit option hierarchy and safe default.
+    reuse:
+      - DialogShell; Button; StatusBadge; PathRow; Callout.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not add diff/merge/editor UI or upload/write-back local changes.
+  UI-07:
+    name: Remove Project
+    type: Two-step confirmation
+    reference: views/stitch-approved/screens/UI-07-Remove-Project.html
+    ux_rules:
+      - Step 1 confirms stopping synchronization; only Continue reaches the local-file choice.
+      - Step 2 independently chooses Keep Local Files or Delete Local Files.
+      - Cancel/Escape at either step preserves configuration and files; protect modified/unmanaged files.
+    visible:
+      - Project identity, step context and reminder that Notion content is never deleted.
+      - Consequences for Keep Local Files and Delete Local Files plus no-undo notice.
+    actions:
+      - Continue; Keep Local Files; Delete Local Files; Cancel.
+    states:
+      - Initial confirmation; step-two choice; deletion active with repeat disabled; completion/preserved-file notice; safe failure.
+    composition:
+      - Two compact dialog states; safe retention choice leads, destructive deletion remains separated and non-default.
+    reuse:
+      - DialogShell; Button; Callout; StatusBadge; PathRow.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not combine both decisions, offer Undo or imply every local file will be deleted.
+  UI-08:
+    name: Change Storage
+    type: Settings action and choice dialog
+    reference: views/stitch-approved/screens/UI-08-Change-Storage.html
+    ux_rules:
+      - Render only after the external native picker returns a validated shared destination.
+      - Failure keeps the previous destination/configuration active; never recreate a missing mount path.
+      - Coordinate active writes and disable repeated submission during the selected operation.
+    visible:
+      - Current and new shared paths; Move Existing Mirrors and Create Fresh Mirrors consequences.
+      - Conditional progress, success or actionable failure with retained original destination.
+    actions:
+      - Move Existing Mirrors; Create Fresh Mirrors; Cancel.
+    states:
+      - Validated choice; move/fresh pending or active; success; invalid/unavailable new folder; original volume unavailable.
+    composition:
+      - Settings-overlaid choice dialog with two labeled path rows, option explanations and compact progress/feedback.
+    reuse:
+      - DialogShell; Button; PathRow; ProgressBlock; Callout; StatusBadge.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not recreate Finder/folder picker, add per-project destinations or expose file-operation mechanics.
+  UI-09:
+    name: Update Approval
+    type: Non-destructive prompt
+    reference: views/stitch-approved/screens/UI-09-Update-Approval.html
+    ux_rules:
+      - Installation requires explicit consent; dismissal, timeout or focus loss always defers.
+      - After consent, verify and wait for a safe install point; failure preserves current app and user data.
+    visible:
+      - Installed and available versions with clear labels; concise consent/safe-point explanation.
+      - Conditional verification/installation failure confirming current version and data remain intact.
+    actions:
+      - Install Update; Later; actionable recovery after failure.
+    states:
+      - Awaiting decision; verifying; waiting for safe point; successful handoff; failure preserved; deferred.
+    composition:
+      - Calm compact version-comparison dialog with primary install and visible non-destructive defer action.
+    reuse:
+      - DialogShell; Button; StatusBadge; Callout; Panel.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not auto-install or show package/signature/feed/channel internals or invent release notes/settings.
+  UI-10:
+    name: Explicit Quit Confirmation
+    type: Dialog
+    reference: views/stitch-approved/screens/UI-10-Explicit-Quit-Confirmation.html
+    ux_rules:
+      - Open only from explicit Quit; ordinary window close never opens this dialog.
+      - Dismissal changes nothing; background continuation must be confirmed available before closing UI.
+    visible:
+      - Quit DocNest? explanation distinguishing UI close from stopping background synchronization.
+      - Current user-facing sync context only when it materially clarifies the choice.
+    actions:
+      - Quit and Stop Syncing; Continue Syncing in Background; Cancel/Escape.
+    states:
+      - Awaiting choice; stopping; continuing; Unable to Start with recovery; dismissed unchanged.
+    composition:
+      - Compact decision dialog with safe default and two clearly differentiated outcomes.
+    reuse:
+      - DialogShell; Button; StatusBadge; Callout.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not show this on normal close or substitute Pause/Cancel for quit choices.
+  UI-11:
+    name: Menu Bar
+    type: Persistent macOS menu bar surface
+    reference: views/stitch-approved/screens/UI-11-Menu-Bar.html
+    ux_rules:
+      - Share live state and the same synchronization flow as the main window; never create a second process/queue.
+      - Open App focuses the existing main window; Quit opens UI-10.
+      - Sync All submits one Incremental request and never opens Detailed Progress.
+    visible:
+      - Native menu bar icon/menu with concise readable current operating status.
+      - Exactly Sync All, Open App and Quit with conventional native grouping.
+    actions:
+      - Sync All; Open App; Quit.
+    states:
+      - Idle/Connected; Syncing; Paused; Offline; Storage Unavailable; Disconnected; Unable to Start.
+    composition:
+      - Native-proportioned compact menu with short status header, restrained dividers and three actions.
+    reuse:
+      - Canonical status semantics and action hierarchy; native menu presentation rather than a web-style panel.
+    integration:
+      - FRONTEND-INT-002
+    prohibitions:
+      - Do not add project lists, per-project controls, progress details, Settings, mode selection or diagnostics.

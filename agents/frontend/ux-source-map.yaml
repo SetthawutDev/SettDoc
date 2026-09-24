@@ -1,0 +1,322 @@
+version: 1
+
+purpose: >-
+  Route each approved DocNest UX/UI surface to the smallest authoritative
+  set of synchronized local documentation sections.
+
+documentation_root: "/Users/setthawut/notion-sync/mirror/Project/DocNest"
+
+sources:
+  ui_structure:
+    file: "02 · System Design/UI Structure/index.md"
+  ui_specification:
+    file: "02 · System Design/UI Specification/index.md"
+  user_flow:
+    file: "02 · System Design/User Flow/index.md"
+  render_and_experience:
+    file: "03 · Implementation/01 · Render & Experience/index.md"
+  use_cases:
+    file: "01 · Requirements Analysis/Use Cases/index.md"
+  acceptance_criteria:
+    file: "01 · Requirements Analysis/Acceptance Criteria/index.md"
+
+run_context:
+  read_policy: once_per_stitch_run
+  sources:
+    - source: render_and_experience
+      headings:
+        - "## 1. Responsibilities"
+        - "## 3. Boundary with Engine"
+        - "## 4. Work sequence"
+      routing_note: "Workflow and ownership context only; not a source of screen behavior."
+    - source: ui_specification
+      headings:
+        - "## 1. Purpose and Design Rules"
+        - "### 2.1 Shared Main-Window Interaction Contract"
+        - "### 2.2 Shared Component and Control Contract"
+        - "### 10.1 Canonical Product Vocabulary and Internal-Term Prohibition"
+        - "## 12. Accessibility, Appearance and Security"
+      routing_note: "Shared UI constraints, including the approved v1.1 shell, component/control and vocabulary contracts; load once per Stitch run, then use the selected surface mappings."
+    - source: user_flow
+      headings:
+        - "## 1.1 Cross-Flow Interaction Invariants"
+      routing_note: "Approved User Flow v1.1 invariants apply across every surface and interaction flow; load once per Stitch run."
+
+routing_notes:
+  - "Resolve each source file relative to documentation_root."
+  - "During normal UX/UI work, read run_context once per Stitch run and then only the selected surface entry."
+  - "Secondary clarifications are targeted and do not override the three primary UI sources."
+  - "Technical implementation documents are intentionally not pre-routed; consult them only under the targeted clarification rule in AGENTS.md."
+  - "Do not use Notion URLs or remote documentation retrieval for normal UX/UI work."
+
+surfaces:
+  - id: "UI-01"
+    name: "Dashboard"
+    type: "Primary main-window view"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 3. Main Navigation Hierarchy"
+          - "### 4.1 UI-01 — Dashboard"
+          - "## 7. State Presentation by Surface"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 2. Global Main-Window Layout"
+          - "## 3. UI-01 — Dashboard"
+          - "## 10. Shared Control and Status States"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 2. Enter DocNest and Create the First Local Mirror"
+          - "## 3. Use a Project and Request Synchronization"
+          - "### 7.1 Pause, resume and quit"
+    secondary_clarifications: []
+
+  - id: "UI-02"
+    name: "Project Details"
+    type: "Main-window detail view"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 3. Main Navigation Hierarchy"
+          - "### 4.2 UI-02 — Project Details"
+          - "## 7. State Presentation by Surface"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 2. Global Main-Window Layout"
+          - "## 4. UI-02 — Project Details"
+          - "## 10. Shared Control and Status States"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 3. Use a Project and Request Synchronization"
+          - "## 6. Remove a Configured Project"
+    secondary_clarifications: []
+
+  - id: "UI-03"
+    name: "Settings"
+    type: "Main-window settings view"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 3. Main Navigation Hierarchy"
+          - "### 4.3 UI-03 — Settings"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 2. Global Main-Window Layout"
+          - "## 5. UI-03 — Settings"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 2. Enter DocNest and Create the First Local Mirror"
+          - "## 5. Change the Shared Storage Location"
+          - "### 7.1 Pause, resume and quit"
+          - "### 7.2 Replace a Notion token"
+          - "### 7.3 Approve an application update"
+    secondary_clarifications: []
+
+  - id: "UI-04"
+    name: "Add Project"
+    type: "Modal over main window"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 6. UI-04 — Add Project Modal"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 2. Enter DocNest and Create the First Local Mirror"
+    secondary_clarifications: []
+
+  - id: "UI-05"
+    name: "Detailed Progress"
+    type: "Optional independent window"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "## 3. Main Navigation Hierarchy"
+          - "### 5.1 Entry points and return destinations"
+          - "## 7. State Presentation by Surface"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 7. UI-05 — Detailed Progress Window"
+          - "## 10. Shared Control and Status States"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 3. Use a Project and Request Synchronization"
+    secondary_clarifications: []
+
+  - id: "UI-06"
+    name: "Conflict Resolution"
+    type: "On-demand dialog"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 8. Confirmation and Decision Surfaces — UI-06 through UI-10"
+          - "### 8.1 UI-06 — Conflict Resolution"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 4. Respond to a Local File Conflict"
+    secondary_clarifications:
+      - source: use_cases
+        headings:
+          - "### UC-05 — Resolve Local File Conflict"
+        routing_note: "Use only when conflict alternatives or postconditions need clarification."
+      - source: acceptance_criteria
+        headings:
+          - "### AC-06 — Local edit conflicts"
+        routing_note: "Use only to verify conflict-safety acceptance behavior."
+
+  - id: "UI-07"
+    name: "Remove Project"
+    type: "Two-step confirmation"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 8. Confirmation and Decision Surfaces — UI-06 through UI-10"
+          - "### 8.2 UI-07 — Two-Step Remove Project"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 6. Remove a Configured Project"
+    secondary_clarifications:
+      - source: use_cases
+        headings:
+          - "### UC-07 — Remove Project"
+        routing_note: "Use only when removal exceptions or postconditions need clarification."
+      - source: acceptance_criteria
+        headings:
+          - "### AC-10 — Desktop UI and project lifecycle"
+        routing_note: "Use only to verify the destructive project-lifecycle safeguards."
+
+  - id: "UI-08"
+    name: "Change Storage"
+    type: "Settings action and choice dialog"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 8. Confirmation and Decision Surfaces — UI-06 through UI-10"
+          - "### 8.3 UI-08 — Change Storage"
+      user_flow:
+        source: user_flow
+        headings:
+          - "## 5. Change the Shared Storage Location"
+    secondary_clarifications:
+      - source: use_cases
+        headings:
+          - "### UC-06 — Change Main Storage Destination"
+        routing_note: "Use only when storage-change alternatives or recovery need clarification."
+      - source: acceptance_criteria
+        headings:
+          - "### AC-09 — Storage changes and external drives"
+        routing_note: "Use only to verify storage-change acceptance behavior."
+
+  - id: "UI-09"
+    name: "Update Approval"
+    type: "Non-destructive prompt"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 8. Confirmation and Decision Surfaces — UI-06 through UI-10"
+          - "### 8.4 UI-09 — Update Approval"
+      user_flow:
+        source: user_flow
+        headings:
+          - "### 7.3 Approve an application update"
+    secondary_clarifications:
+      - source: use_cases
+        headings:
+          - "### UC-14 — Approve Application Update"
+        routing_note: "Use only when update alternatives or postconditions need clarification."
+      - source: acceptance_criteria
+        headings:
+          - "### AC-12 — macOS installation and updates"
+        routing_note: "Use only to verify update-approval acceptance behavior."
+
+  - id: "UI-10"
+    name: "Explicit Quit Confirmation"
+    type: "Dialog"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "### 5.1 Entry points and return destinations"
+          - "### 5.2 Dialog relationship map"
+          - "## 6. Menu Bar and Window Lifecycle"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 8. Confirmation and Decision Surfaces — UI-06 through UI-10"
+          - "### 8.5 UI-10 — Explicit Quit Confirmation"
+      user_flow:
+        source: user_flow
+        headings:
+          - "### 7.1 Pause, resume and quit"
+    secondary_clarifications: []
+
+  - id: "UI-11"
+    name: "Menu Bar"
+    type: "Persistent macOS menu bar surface"
+    primary_sources:
+      ui_structure:
+        source: ui_structure
+        headings:
+          - "## 2. UI Surface Inventory"
+          - "## 6. Menu Bar and Window Lifecycle"
+      ui_specification:
+        source: ui_specification
+        headings:
+          - "## 9. UI-11 — Menu Bar"
+          - "## 10. Shared Control and Status States"
+      user_flow:
+        source: user_flow
+        headings:
+          - "### 7.1 Pause, resume and quit"
+    secondary_clarifications: []
