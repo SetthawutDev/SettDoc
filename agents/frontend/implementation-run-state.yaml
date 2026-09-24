@@ -88,7 +88,7 @@ implementations:
     owner: approved
     implementation: complete
     visual_review: approved
-  verification: passed
+    verification: passed
   UI-05: { owner: approved, implementation: not_started }
   UI-06: { owner: approved, implementation: not_started }
   UI-07: { owner: approved, implementation: not_started }
