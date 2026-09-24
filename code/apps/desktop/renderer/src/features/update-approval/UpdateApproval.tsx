@@ -1,4 +1,4 @@
-import { Button, Callout, DialogShell, Panel, StatusBadge } from "../../components";
+import { Button, Callout, DialogShell, StatusBadge } from "../../components";
 import type { UpdateApprovalIntent, UpdateApprovalSnapshot } from "./update-approval.types";
 import "./update-approval.css";
 
@@ -16,52 +16,74 @@ export function UpdateApproval({ snapshot, onIntent }: UpdateApprovalProps) {
   return (
     <DialogShell
       open
-      title="DocNest Update Available"
-      description="Review the version change and choose when to continue."
+      title={
+        <>
+          <span aria-hidden="true">Update Available</span>
+          <span className="dn-update-approval__accessible-title">DocNest Update Available</span>
+        </>
+      }
+      description="A newer compatible version of DocNest is ready. Installation requires explicit approval."
       onDismiss={isHandedOff ? undefined : later}
       actions={
         !isHandedOff ? (
-          <>
-            <Button onClick={later}>Later</Button>
-            {snapshot.phase === "failure" ? (
-              <Button variant="primary" onClick={() => onIntent({ type: "retryUpdate" })}>
-                Retry
-              </Button>
-            ) : (
-              <Button
-                disabled={isWorking || snapshot.phase === "deferred"}
-                variant="primary"
-                onClick={() => onIntent({ type: "installUpdate" })}
-              >
-                {snapshot.phase === "verifying"
-                  ? "Verifying…"
-                  : snapshot.phase === "waitingForSafePoint"
-                    ? "Waiting…"
-                    : "Install Update"}
-              </Button>
-            )}
-          </>
+          <div className="dn-update-approval__footer-content">
+            <span>Choosing Later or closing keeps {snapshot.installedVersion} active.</span>
+            <div>
+              <Button onClick={later}>Later</Button>
+              {snapshot.phase === "failure" ? (
+                <Button variant="primary" onClick={() => onIntent({ type: "retryUpdate" })}>
+                  Retry
+                </Button>
+              ) : (
+                <Button
+                  disabled={isWorking || snapshot.phase === "deferred"}
+                  variant="primary"
+                  onClick={() => onIntent({ type: "installUpdate" })}
+                >
+                  {snapshot.phase === "verifying"
+                    ? "Verifying…"
+                    : snapshot.phase === "waitingForSafePoint"
+                      ? "Waiting…"
+                      : "Install Update"}
+                </Button>
+              )}
+            </div>
+          </div>
         ) : null
       }
     >
       <div className="dn-update-approval">
-        <Panel className="dn-update-approval__versions" title="Version comparison">
-          <dl>
-            <div>
-              <dt>Installed version</dt>
-              <dd>{snapshot.installedVersion}</dd>
-            </div>
-            <div>
-              <dt>Available version</dt>
-              <dd>{snapshot.availableVersion}</dd>
-            </div>
-          </dl>
-        </Panel>
+        <section className="dn-update-approval__versions" aria-label="Version comparison">
+          <div>
+            <span>Installed version</span>
+            <strong>{snapshot.installedVersion}</strong>
+            <StatusBadge tone="neutral">Currently installed</StatusBadge>
+          </div>
+          <span className="dn-update-approval__version-arrow" aria-hidden="true">→</span>
+          <div>
+            <span>Available version</span>
+            <strong>{snapshot.availableVersion}</strong>
+            <StatusBadge tone="active">Available</StatusBadge>
+          </div>
+        </section>
+
+        <section className="dn-update-approval__assurance">
+          <span aria-hidden="true">◇</span>
+          <p>
+            Installation begins only after your approval. DocNest verifies readiness and waits
+            for a safe point without interrupting active work.
+          </p>
+        </section>
+
+        <section className="dn-update-approval__integrity">
+          <h3>Data integrity guarantee</h3>
+          <p><span aria-hidden="true">✓</span> Mirrored projects and local edits remain intact.</p>
+          <p><span aria-hidden="true">✓</span> If postponed or unsuccessful, the current version remains active.</p>
+        </section>
 
         {snapshot.phase === "awaitingDecision" ? (
           <p className="dn-update-approval__explanation">
-            DocNest will verify the update, then wait until active work reaches a safe point before
-            handing off installation.
+            Awaiting authorization. No installation changes occur until approved.
           </p>
         ) : null}
 

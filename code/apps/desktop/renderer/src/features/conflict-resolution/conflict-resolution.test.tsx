@@ -25,28 +25,48 @@ describe("UI-06 Conflict Resolution", () => {
     expect(screen.getByText(conflictResolutionMockSnapshot.localPath)).toBeVisible();
     expect(screen.getByText(/Nothing has been overwritten/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Later" })).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Keep Local" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Replace with Latest Notion" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Keep Local" })).toBeVisible();
+    expect(container).not.toHaveTextContent(forbiddenTerms);
+  });
+
+  it("selects whole cards without submitting and confirms only the selected resolution", async () => {
+    const user = userEvent.setup();
+    const onIntent = vi.fn();
+    renderWithFoundation(
+      <ConflictResolution snapshot={conflictResolutionMockSnapshot} onIntent={onIntent} />,
+    );
+
+    await user.click(screen.getByText(/Discard the local edit/));
+    expect(screen.getByRole("radio", { name: "Replace with Latest Notion" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Replace with Latest Notion" })).toHaveAttribute(
       "data-variant",
       "destructive",
     );
-    expect(container).not.toHaveTextContent(forbiddenTerms);
+    await user.click(screen.getByRole("button", { name: "Replace with Latest Notion" }));
+    expect(onIntent).toHaveBeenCalledOnce();
+    expect(onIntent).toHaveBeenLastCalledWith({ type: "replaceWithLatest" });
+
+    await user.click(screen.getByText("Keep Local", { selector: "h3" }));
+    expect(screen.getByRole("radio", { name: "Keep Local" })).toBeChecked();
+    expect(onIntent).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Keep Local" }));
+    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "keepLocal" });
   });
 
-  it("routes explicit decisions and Escape defers without replacement", async () => {
+  it("supports keyboard radio navigation and Escape deferral", async () => {
     const user = userEvent.setup();
     const onIntent = vi.fn();
-    const { rerender } = renderWithFoundation(
+    renderWithFoundation(
       <ConflictResolution snapshot={conflictResolutionMockSnapshot} onIntent={onIntent} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Keep Local" }));
-    await user.click(screen.getByRole("button", { name: "Replace with Latest Notion" }));
-    expect(onIntent).toHaveBeenNthCalledWith(1, { type: "keepLocal" });
-    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "replaceWithLatest" });
-
-    onIntent.mockClear();
-    rerender(<ConflictResolution snapshot={conflictResolutionMockSnapshot} onIntent={onIntent} />);
+    screen.getByRole("radio", { name: "Keep Local" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Replace with Latest Notion" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onIntent).toHaveBeenCalledWith({ type: "later" });
   });
@@ -60,7 +80,8 @@ describe("UI-06 Conflict Resolution", () => {
     );
 
     expect(screen.getByRole("button", { name: "Later" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Keep Local" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Keep Local" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Replace with Latest Notion" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Replacing…" })).toBeDisabled();
   });
 

@@ -29,35 +29,63 @@ describe("UI-07 Remove Project", () => {
 
     await user.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("dialog", { name: "Local Files" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Select local mirror action" })).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Keep Local Files" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Delete Local Files" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Keep Local Files" })).toHaveAttribute(
       "data-variant",
       "primary",
     );
-    expect(screen.getByRole("button", { name: "Delete Local Files" })).toHaveAttribute(
-      "data-variant",
-      "destructive",
-    );
+    expect(screen.getByText("Recommended")).toHaveAttribute("data-tone", "active");
+    expect(screen.getByText("Recommended")).not.toHaveAttribute("data-tone", "success");
     expect(screen.getByText(/Modified or unmanaged files remain protected/)).toBeVisible();
     expect(screen.getByText(/cannot be undone/)).toBeVisible();
   });
 
-  it("routes both local-file choices explicitly", async () => {
+  it("selects whole cards without acting and confirms only the selected local-file choice", async () => {
     const user = userEvent.setup();
     const onIntent = vi.fn();
     const snapshot = { ...removeProjectMockSnapshot, phase: "chooseFiles" as const };
-    const { rerender } = renderWithFoundation(
+    renderWithFoundation(
       <RemoveProject snapshot={snapshot} onCancel={vi.fn()} onIntent={onIntent} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Keep Local Files" }));
-    expect(onIntent).toHaveBeenCalledWith({ type: "removeProject", localFiles: "keep" });
-    onIntent.mockClear();
-    rerender(<RemoveProject snapshot={snapshot} onCancel={vi.fn()} onIntent={onIntent} />);
+    await user.click(screen.getByText(/Delete files managed by DocNest/));
+    expect(screen.getByRole("radio", { name: "Delete Local Files" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete Local Files" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
     await user.click(screen.getByRole("button", { name: "Delete Local Files" }));
-    expect(onIntent).toHaveBeenCalledWith({
+    expect(onIntent).toHaveBeenCalledOnce();
+    expect(onIntent).toHaveBeenLastCalledWith({
       type: "removeProject",
       localFiles: "deleteManaged",
     });
+
+    await user.click(screen.getByText("Keep Local Files", { selector: "h3" }));
+    expect(screen.getByRole("radio", { name: "Keep Local Files" })).toBeChecked();
+    expect(onIntent).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Keep Local Files" }));
+    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "removeProject", localFiles: "keep" });
+  });
+
+  it("supports keyboard navigation within the local-file radio group", async () => {
+    const user = userEvent.setup();
+    const onIntent = vi.fn();
+    renderWithFoundation(
+      <RemoveProject
+        snapshot={{ ...removeProjectMockSnapshot, phase: "chooseFiles" }}
+        onCancel={vi.fn()}
+        onIntent={onIntent}
+      />,
+    );
+
+    screen.getByRole("radio", { name: "Keep Local Files" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("radio", { name: "Delete Local Files" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
   });
 
   it("Cancel and Escape preserve the current state at either step", async () => {

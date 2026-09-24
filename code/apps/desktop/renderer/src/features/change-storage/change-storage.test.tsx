@@ -14,22 +14,45 @@ describe("UI-08 Change Storage", () => {
     expect(screen.getByRole("dialog", { name: "Change Main Storage" })).toBeVisible();
     expect(screen.getByText(changeStorageMockSnapshot.currentPath)).toBeVisible();
     expect(screen.getByText(changeStorageMockSnapshot.newPath)).toBeVisible();
+    expect(screen.getByRole("group", { name: "Storage migration policy" })).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Move Existing Mirrors" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Create Fresh Mirrors" })).toBeVisible();
     expect(container).not.toHaveTextContent(/choose folder|finder|per-project/i);
   });
 
-  it("routes each storage strategy explicitly", async () => {
+  it("selects whole cards without acting and confirms only the selected strategy", async () => {
     const user = userEvent.setup();
     const onIntent = vi.fn();
     renderWithFoundation(
       <ChangeStorage snapshot={changeStorageMockSnapshot} onCancel={vi.fn()} onIntent={onIntent} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Move Existing Mirrors" }));
+    await user.click(screen.getByText(/Create new mirrors in the selected folder/));
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Create Fresh Mirrors" }));
-    expect(onIntent).toHaveBeenNthCalledWith(1, { type: "moveExistingMirrors" });
-    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "createFreshMirrors" });
+    expect(onIntent).toHaveBeenCalledOnce();
+    expect(onIntent).toHaveBeenLastCalledWith({ type: "createFreshMirrors" });
+
+    await user.click(screen.getByText("Move Existing Mirrors", { selector: "h3" }));
+    expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeChecked();
+    expect(onIntent).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Move Existing Mirrors" }));
+    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "moveExistingMirrors" });
+  });
+
+  it("supports keyboard navigation within the storage strategy group", async () => {
+    const user = userEvent.setup();
+    const onIntent = vi.fn();
+    renderWithFoundation(
+      <ChangeStorage snapshot={changeStorageMockSnapshot} onCancel={vi.fn()} onIntent={onIntent} />,
+    );
+
+    screen.getByRole("radio", { name: "Move Existing Mirrors" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
   });
 
   it("coordinates active work and prevents repeat submission or dismissal", () => {
@@ -47,7 +70,8 @@ describe("UI-08 Change Storage", () => {
     );
 
     expect(screen.getByRole("button", { name: "Moving…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Create Fresh Mirrors" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByText("2 / 5")).toBeVisible();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -64,6 +88,8 @@ describe("UI-08 Change Storage", () => {
     );
     expect(screen.getByText("New Folder Unavailable")).toBeVisible();
     expect(screen.getByText(/original destination remains active/i)).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeDisabled();
 
     rerender(
       <ChangeStorage
@@ -85,7 +111,8 @@ describe("UI-08 Change Storage", () => {
       />,
     );
     expect(screen.getByText("Original Volume Unavailable")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Move Existing Mirrors" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Create Fresh Mirrors" })).toBeEnabled();
 
     rerender(

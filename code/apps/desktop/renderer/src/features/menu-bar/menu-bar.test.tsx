@@ -51,6 +51,15 @@ describe("UI-11 Menu Bar", () => {
     expect(getMenuBarPresentation({ status }).status.label).toBe(label);
   });
 
+  it("presents Paused as a neutral operating condition", () => {
+    expect(getMenuBarPresentation({ status: "paused" }).status.tone).toBe("normal");
+    renderWithFoundation(<MenuBarPreview snapshot={{ status: "paused" }} onIntent={vi.fn()} />);
+    expect(screen.getByText("Paused").closest(".dn-menu-bar__status")).toHaveAttribute(
+      "data-tone",
+      "normal",
+    );
+  });
+
   it.each<MenuBarOperatingStatus>([
     "syncing",
     "paused",
