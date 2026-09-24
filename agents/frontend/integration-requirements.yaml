@@ -89,3 +89,19 @@ requirements:
       These are renderer-visible needs only. Group 1 does not define IPC channel
       names, shared command/event schemas, privileged clipboard/Finder behavior,
       or backend mappings.
+  - id: FRONTEND-INT-006
+    status: needed_before_ui_11_native_integration
+    need: >-
+      Provide the Integration-owned native macOS menu-bar lifecycle and approved
+      bridge to UI-11's renderer-visible status and actions.
+    evidence:
+      - >-
+        UI-11 requires a persistent native menu-bar icon/menu that shares live
+        application state, routes Sync All through the existing synchronization
+        flow, focuses the existing main window for Open App, and opens UI-10 for
+        explicit Quit confirmation.
+    frontend_constraint: >-
+      Group 1 provides only the presentation state/action model and renderer
+      preview. It must not create a second process or work queue, choose a native
+      menu implementation, manage application windows, or implement quit
+      lifecycle behavior.

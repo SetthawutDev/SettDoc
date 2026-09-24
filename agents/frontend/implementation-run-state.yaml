@@ -3,7 +3,7 @@ purpose: >-
   Compact current frontend implementation state. Normal per-surface startup uses
   implementation_context.rb and does not read this file directly.
 run:
-  scope: renderer_harness_maintenance
+  scope: UI-05_through_UI-11
   branch: dev/frontend
   status: complete
   updated_on: "2026-09-24"
@@ -89,17 +89,94 @@ implementations:
     implementation: complete
     visual_review: approved
     verification: passed
-  UI-05: { owner: approved, implementation: not_started }
-  UI-06: { owner: approved, implementation: not_started }
-  UI-07: { owner: approved, implementation: not_started }
-  UI-08: { owner: approved, implementation: not_started }
-  UI-09: { owner: approved, implementation: not_started }
-  UI-10: { owner: approved, implementation: not_started }
-  UI-11: { owner: approved, implementation: not_started }
+  UI-05:
+    name: Detailed Progress
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 7 files, 39 tests"
+      build: "passed; 71 modules transformed"
+  UI-06:
+    name: Conflict Resolution
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 8 files, 44 tests"
+      build: "passed; 71 modules transformed"
+  UI-07:
+    name: Remove Project
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 9 files, 49 tests"
+      build: "passed; 71 modules transformed"
+  UI-08:
+    name: Change Storage
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 10 files, 54 tests"
+      build: "passed; 71 modules transformed"
+  UI-09:
+    name: Update Approval
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 11 files, 59 tests"
+      build: "passed; 71 modules transformed"
+  UI-10:
+    name: Explicit Quit Confirmation
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 12 files, 64 tests"
+      build: "passed; 71 modules transformed"
+  UI-11:
+    name: Menu Bar
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: pending
+    targeted_tests: "passed; 1 file, 16 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 13 files, 80 tests"
+      build: "passed; 71 modules transformed"
 integration_requirements:
   path: agents/frontend/integration-requirements.yaml
   resolved: [FRONTEND-INT-001]
-  open: [FRONTEND-INT-002, FRONTEND-INT-003, FRONTEND-INT-004, FRONTEND-INT-005]
+  open:
+    [
+      FRONTEND-INT-002,
+      FRONTEND-INT-003,
+      FRONTEND-INT-004,
+      FRONTEND-INT-005,
+      FRONTEND-INT-006,
+    ]
 maintenance:
   sync_action_disabled_open_fix: implemented
   shared_sync_presentation_types: code/apps/desktop/renderer/src/features/projects/project-sync.types.ts
@@ -108,23 +185,32 @@ maintenance:
   history_archive: agents/frontend/archive/implementation-run-history.yaml
   stitch_runtime_policy: retain only the analyzer and unique raw source bundle inside the runtime directory
   visual_changes: none
-verification:
-  focused_tests: "passed; 4 files, 22 tests"
-  typecheck: passed
-  full_tests: "passed; 4 files, 22 tests; 1.00s"
-  build: "passed; 59 modules transformed; 438ms"
+development_review:
+  status: passed
+  root_cause: >-
+    UI-05 through UI-11 were directly covered by component tests but were not
+    reachable from the running renderer application.
+  entrypoint: "npm run dev; open http://127.0.0.1:5173/?review=UI-05"
+  isolation: "Vite DEV-only dynamic import; production application behavior unchanged"
+  targeted_tests: "passed; 1 file, 2 tests"
+  full_gate:
+    typecheck: passed
+    full_tests: "passed; 14 files, 82 tests"
+    build: "passed; 71 modules transformed"
+  browser_runtime: >-
+    UI-05 through UI-11 actions and important mock states passed at normal and
+    390px widths with no page console/runtime errors or horizontal overflow.
+  visual_review: pending
 changed_paths:
-  - agents/frontend/IMPLEMENTATION_WORKFLOW.md
-  - agents/frontend/archive/implementation-run-history.yaml
   - agents/frontend/implementation-run-state.yaml
-  - agents/frontend/tools/stitch_reference.rb
-  - agents/frontend/tools/docnest-stitch-reference-package/** (duplicate artifacts removed; analyzer/raw retained)
-  - code/apps/desktop/renderer/src/components/SyncAction.tsx
-  - code/apps/desktop/renderer/src/features/dashboard/DashboardController.tsx
-  - code/apps/desktop/renderer/src/features/dashboard/dashboard.types.ts
-  - code/apps/desktop/renderer/src/features/project-details/ProjectDetailsController.tsx
-  - code/apps/desktop/renderer/src/features/project-details/project-details.types.ts
-  - code/apps/desktop/renderer/src/features/projects/**
-  - code/apps/desktop/renderer/src/services/**
-  - code/apps/desktop/renderer/src/test/components.test.tsx
+  - agents/frontend/integration-requirements.yaml
+  - code/apps/desktop/renderer/src/main.tsx
+  - code/apps/desktop/renderer/src/review/**
+  - code/apps/desktop/renderer/src/features/change-storage/**
+  - code/apps/desktop/renderer/src/features/conflict-resolution/**
+  - code/apps/desktop/renderer/src/features/detailed-progress/**
+  - code/apps/desktop/renderer/src/features/menu-bar/**
+  - code/apps/desktop/renderer/src/features/quit-confirmation/**
+  - code/apps/desktop/renderer/src/features/remove-project/**
+  - code/apps/desktop/renderer/src/features/update-approval/**
 blockers: []

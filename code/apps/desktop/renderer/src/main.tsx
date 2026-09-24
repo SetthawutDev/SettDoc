@@ -9,8 +9,26 @@ if (!rootElement) {
   throw new Error("Renderer root element is missing");
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <DocNestApp />
-  </StrictMode>,
-);
+const root = createRoot(rootElement);
+
+async function renderApp() {
+  const reviewSurface = new URLSearchParams(window.location.search).get("review");
+
+  if (import.meta.env.DEV && reviewSurface) {
+    const { FrontendReviewApp } = await import("./review/FrontendReviewApp");
+    root.render(
+      <StrictMode>
+        <FrontendReviewApp initialSurface={reviewSurface} />
+      </StrictMode>,
+    );
+    return;
+  }
+
+  root.render(
+    <StrictMode>
+      <DocNestApp />
+    </StrictMode>,
+  );
+}
+
+void renderApp();

@@ -1,0 +1,101 @@
+.dn-detailed-progress {
+  display: grid;
+  min-height: 100vh;
+  padding: var(--dn-space-xl);
+  color: var(--dn-color-text-primary);
+  background: var(--dn-color-window);
+  place-items: center;
+}
+
+.dn-detailed-progress__window {
+  display: grid;
+  width: min(100%, 620px);
+  gap: var(--dn-space-lg);
+}
+
+.dn-detailed-progress__header {
+  display: flex;
+  gap: var(--dn-space-lg);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dn-detailed-progress__eyebrow {
+  margin: 0 0 var(--dn-space-xs);
+  color: var(--dn-color-text-tertiary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+  text-transform: uppercase;
+}
+
+.dn-detailed-progress__metadata,
+.dn-detailed-progress__counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dn-space-md);
+  margin: 0;
+}
+
+.dn-detailed-progress__metadata div,
+.dn-detailed-progress__counts div {
+  display: grid;
+  gap: var(--dn-space-xs);
+}
+
+.dn-detailed-progress__metadata dt,
+.dn-detailed-progress__counts dt {
+  color: var(--dn-color-text-tertiary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+}
+
+.dn-detailed-progress__metadata dd,
+.dn-detailed-progress__counts dd {
+  margin: 0;
+  font-family: var(--dn-font-data);
+}
+
+.dn-detailed-progress__panel {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-detailed-progress__counts {
+  grid-template-columns: repeat(3, 1fr);
+  padding-top: var(--dn-space-lg);
+  border-top: 1px solid var(--dn-color-border);
+}
+
+.dn-detailed-progress__counts dd {
+  font-size: var(--dn-type-title-small-size);
+}
+
+.dn-detailed-progress__summary {
+  margin: 0;
+  color: var(--dn-color-text-secondary);
+}
+
+.dn-detailed-progress__footer {
+  display: flex;
+  gap: var(--dn-space-sm);
+  justify-content: flex-end;
+}
+
+.dn-detailed-progress-loading {
+  display: grid;
+  min-height: 100vh;
+  color: var(--dn-color-text-secondary);
+  background: var(--dn-color-window);
+  place-items: center;
+}
+
+@media (max-width: 540px) {
+  .dn-detailed-progress {
+    padding: var(--dn-space-lg);
+  }
+
+  .dn-detailed-progress__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
