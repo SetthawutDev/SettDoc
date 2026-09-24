@@ -20,7 +20,13 @@ Stitch HTML have no product or integration authority.
 
 ## Start of an implementation run
 
-Read this file once, then read `agents/frontend/implementation-run-state.yaml`.
+Read this file once. Do **not** read the complete implementation run state at
+startup; the compact surface router reports the target's owner and implementation
+status. Read `agents/frontend/implementation-run-state.yaml` only when resuming an
+interrupted task, investigating a state discrepancy, or recording final results.
+Never load `agents/frontend/archive/implementation-run-history.yaml` during normal
+implementation.
+
 For every run:
 
 1. Confirm branch `dev/frontend` and read the root and frontend `AGENTS.md` files.
@@ -37,8 +43,9 @@ For every run:
    strategy, or dependency set that is not present in local code or explicitly
    approved technical sources.
 
-Record exact command results, changed paths, blockers, and Integration needs in
-the implementation run state before stopping.
+Record concise current command results, changed paths, blockers, and Integration
+needs in the active implementation run state before stopping. Archive superseded
+run history instead of growing the active state indefinitely.
 
 ## Compact context routing
 
@@ -54,8 +61,9 @@ Integration reminders, and prohibitions. Normal routing reads **zero HTML files*
 and does not print full source excerpts.
 
 Read `design/DESIGN.md` once per implementation run. Do not reread it, this
-workflow, AGENTS files, run state, or another unchanged shared file without a
-concrete reason. Never preload future surfaces.
+workflow, AGENTS files, or another unchanged shared file without a concrete
+reason. Do not read the active state unless one of the cases above applies. Never
+preload future surfaces.
 
 ### Recovery only
 

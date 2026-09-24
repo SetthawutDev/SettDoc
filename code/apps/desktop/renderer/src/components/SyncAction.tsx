@@ -23,6 +23,12 @@ export function SyncAction({ disabled = false, label, onSync }: SyncActionProps)
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (disabled) {
+      setOpen(false);
+    }
+  }, [disabled]);
+
+  useEffect(() => {
     if (!open) {
       return undefined;
     }
@@ -43,8 +49,8 @@ export function SyncAction({ disabled = false, label, onSync }: SyncActionProps)
         {label}
       </Button>
       <IconButton
-        aria-controls={open ? menuId : undefined}
-        aria-expanded={open}
+        aria-controls={open && !disabled ? menuId : undefined}
+        aria-expanded={open && !disabled}
         disabled={disabled}
         label={`Choose ${label.toLowerCase()} mode`}
         variant="primary"
@@ -52,7 +58,7 @@ export function SyncAction({ disabled = false, label, onSync }: SyncActionProps)
       >
         <span aria-hidden="true">⌄</span>
       </IconButton>
-      {open ? (
+      {open && !disabled ? (
         <div className="dn-sync-action__menu" id={menuId} role="menu">
           {syncModes.map((mode) => (
             <Button

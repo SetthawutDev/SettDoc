@@ -1,426 +1,88 @@
-schema_version: 1
+schema_version: 2
+purpose: >-
+  Compact current frontend implementation state. Normal per-surface startup uses
+  implementation_context.rb and does not read this file directly.
 run:
-  scope: ui_02_project_details
+  scope: renderer_harness_maintenance
   branch: dev/frontend
-  status: ui_02_complete
-  numbered_ui_started: true
-  started_on: "2026-09-24"
-  completed_on: "2026-09-24"
+  status: complete
+  updated_on: "2026-09-24"
 approvals:
-  design:
-    path: design/DESIGN.md
-    status: OWNER APPROVED
+  design: OWNER APPROVED
   surfaces:
-    expected: 11
     approved: 11
-    ids:
-      - UI-01
-      - UI-02
-      - UI-03
-      - UI-04
-      - UI-05
-      - UI-06
-      - UI-07
-      - UI-08
-      - UI-09
-      - UI-10
-      - UI-11
+    ids: [UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10, UI-11]
 reference_policy:
   mode: local_text_only
-  prohibited:
-    - Stitch MCP
-    - Stitch website
-    - screenshots
-    - image inspection
-    - Computer Use
-    - browser automation
+  normal_entry_point: ruby agents/frontend/tools/implementation_context.rb UI-N
+  normal_html_reads: 0
+  prohibited: [Stitch MCP, Stitch website, screenshots, image inspection, Computer Use, browser automation]
 toolchain:
-  approved_record:
-    desktop: Electron 39
-    language: TypeScript 5.9 strict
-    renderer: React 19
-    build: Vite 6
-    tests: Vitest
-    package_manager: npm
-    packaging: electron-builder 26.0.12 on Node 20
-  owner_decision: >-
-    Group 1 owns an isolated production React renderer package under
-    code/apps/desktop/renderer. Electron main/preload, packaging, shared
-    contracts, backend access, and privileged platform access remain excluded.
-  local_configuration_present: true
-  gate: passed
-  runtime:
-    node: 20.17.0
-    npm: 10.8.2
-  resolved_dependencies:
-    react: 19.3.0
-    react-dom: 19.3.0
-    typescript: 5.9.3
-    vite: 6.4.3
-    vitest: 4.1.11
-    "@vitejs/plugin-react": 4.7.0
-    jsdom: 26.1.0
-    "@testing-library/react": 16.3.3
-    "@testing-library/user-event": 14.6.7
-    "@testing-library/jest-dom": 6.9.1
-    "@types/react": 19.3.0
-    "@types/react-dom": 19.3.0
+  status: configured
+  package: code/apps/desktop/renderer
+  package_manager: npm
+  renderer: React 19.3.0
+  language: TypeScript 5.9.3 strict
+  build: Vite 6.4.3
+  tests: Vitest 4.1.11
   dependency_baseline: code/apps/desktop/renderer/package-lock.json
 foundation:
   status: complete
-  ready_for_ui_01: true
-  numbered_ui_implemented:
-    - UI-01
-    - UI-02
-  primitives:
-    - Button
-    - IconButton
-    - StatusBadge
-    - Panel
-    - PathRow
-    - ProgressBlock
-    - Callout
-    - DialogShell
-  design_tokens:
-    path: code/apps/desktop/renderer/src/styles/theme.css
-    groups:
-      - semantic colors
-      - interface and data typography roles
-      - compact spacing
-      - radii
-      - focus and interaction states
   service_boundary: code/apps/desktop/renderer/src/services/FrontendService.ts
   mock_adapter: code/apps/desktop/renderer/src/mocks/createMockFrontendService.ts
-  render_test_utilities:
-    - code/apps/desktop/renderer/src/test/setup.ts
-    - code/apps/desktop/renderer/src/test/render.tsx
-context_optimization:
-  status: complete
-  normal_entry_point: ruby agents/frontend/tools/implementation_context.rb UI-N
-  normal_html_reads: 0
-  recovery_policy: >-
-    Read only the target normalized HTML after compact context and relevant code
-    inspection leave a specific visual/composition ambiguity; record the reason
-    before the read. Raw Stitch exports remain prohibited.
-  compact_output:
-    UI-01:
-      before: "382 lines; 3,115 words; 21,759 bytes"
-      after: "47 lines; 350 words; 2,652 bytes"
-    UI-02:
-      before: "321 lines; 2,721 words; 19,124 bytes"
-      after: "47 lines; 358 words; 2,642 bytes"
-  test_output:
-    debug_print_limit: 3000
-    console_trace_on_failure: false
-  ui_01_product_files_changed: false
-  ui_02_implemented: true
+  shared_primitives: [Button, IconButton, StatusBadge, Panel, PathRow, ProgressBlock, Callout, DialogShell, MainWindowShell, SyncAction]
 implementations:
   UI-01:
     name: Dashboard
     owner: approved
     implementation: complete
-    reference: views/stitch-approved/screens/UI-01-Dashboard.html
-    data_source: renderer mock service
-    visual_refinements:
-      - Syncing uses the primary-blue active badge treatment.
-      - Determinate progress uses an explicit primary-blue bar fill.
-    verification:
-      typecheck: passed
-      tests: "3 files passed; 10 tests passed"
-      build: passed
+    visual_review: approved
+    verification: passed
   UI-02:
     name: Project Details
     owner: approved
     implementation: complete
-    reference: views/stitch-approved/screens/UI-02-Project-Details.html
-    data_source: renderer mock service
-    structure:
-      - shared persistent main-window shell with Back navigation
-      - project identity, read-only Notion root URL and retained local path
-      - expandable local folder/Markdown hierarchy without file contents
-      - current synchronization and latest outcome/counts
-      - separated Remove Project action leading to future UI-07
-    shared_components_added:
-      - MainWindowShell
-      - SyncAction
-    feature_components:
-      - ProjectDetails
-      - ProjectDetailsController
-      - ProjectTree
-    integration_requirements:
-      - FRONTEND-INT-002
-      - FRONTEND-INT-005
-    mock_states:
-      - Not synced yet
-      - Queued
-      - Syncing with known or unknown progress
-      - Canceling
-      - Success
-      - Partial Success
-      - Failed with Retry
-      - Paused
-      - Conflict needs attention
-      - Offline
-      - Storage Unavailable
-    verification:
-      typecheck: passed
-      targeted_tests: "1 file passed; 10 tests passed"
-      full_tests: "4 files passed; 20 tests passed"
-      build: passed
-  UI-03:
-    implementation: not_started
-  UI-04:
-    implementation: not_started
-  UI-05:
-    implementation: not_started
-  UI-06:
-    implementation: not_started
-  UI-07:
-    implementation: not_started
-  UI-08:
-    implementation: not_started
-  UI-09:
-    implementation: not_started
-  UI-10:
-    implementation: not_started
-  UI-11:
-    implementation: not_started
+    visual_review: pending
+    verification: passed
+  UI-03: { owner: approved, implementation: not_started }
+  UI-04: { owner: approved, implementation: not_started }
+  UI-05: { owner: approved, implementation: not_started }
+  UI-06: { owner: approved, implementation: not_started }
+  UI-07: { owner: approved, implementation: not_started }
+  UI-08: { owner: approved, implementation: not_started }
+  UI-09: { owner: approved, implementation: not_started }
+  UI-10: { owner: approved, implementation: not_started }
+  UI-11: { owner: approved, implementation: not_started }
 integration_requirements:
   path: agents/frontend/integration-requirements.yaml
-  resolved:
-    - FRONTEND-INT-001
-  open:
-    - FRONTEND-INT-002
-    - FRONTEND-INT-003
-    - FRONTEND-INT-004
-    - FRONTEND-INT-005
-commands:
-  - command: ruby agents/frontend/tools/ux_context.rb --validate
-    exit_code: 0
-    result: "VALID; documentation_root=/Users/setthawut/notion-sync/mirror/Project/DocNest; sources=6; surfaces=11"
-  - command: ruby agents/frontend/tools/stitch_reference.rb validate
-    exit_code: 1
-    result: >-
-      Initial installed-wrapper run failed on Ruby 2.6.10 because the approved
-      bundled analyzer uses Enumerable#filter_map. No normalized output was
-      written by this failed run.
-  - command: ruby --version
-    exit_code: 0
-    result: "ruby 2.6.10p210 (2022-04-12 revision 67958) [universal.arm64e-darwin24]"
-  - command: ruby agents/frontend/tools/stitch_reference.rb validate
-    exit_code: 0
-    result: >-
-      VALID; documents=11; missing=none; duplicates=none;
-      image_references=0. Known approved-export mapping warnings remain for
-      UI-03 and UI-06 through UI-11.
-  - command: ruby agents/frontend/tools/stitch_reference.rb all
-    exit_code: 0
-    result: "documents=11; output=views/stitch-approved; image_references=0"
-  - command: ruby agents/frontend/tools/implementation_context.rb UI-04
-    exit_code: 0
-    result: >-
-      Generated 195 lines containing the mapped UI-04 UX context and local
-      Stitch composition context; no image access.
-  - command: ruby -c agents/frontend/tools/stitch_reference.rb
-    exit_code: 0
-    result: Syntax OK
-  - command: ruby -c agents/frontend/tools/implementation_context.rb
-    exit_code: 0
-    result: Syntax OK
-  - command: YAML safe-load validation for state, requirements, and three generated inventories
-    exit_code: 0
-    result: All five YAML files loaded successfully.
-  - command: git diff --check
-    exit_code: 0
-    result: No whitespace errors in tracked diffs.
-  - command: foundation typecheck/build/render tests
-    exit_code: null
-    result: >-
-      Not run. No canonical package, scripts, configs, renderer entrypoint, or
-      installed dependency set exists locally; the toolchain gate prohibits
-      reconstructing them.
-  - command: npm install --save-exact react@19 react-dom@19 && npm install --save-dev --save-exact typescript@5.9 vite@6 vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom @types/react @types/react-dom
-    exit_code: 1
-    result: >-
-      Initial sandboxed attempt failed with ENOTFOUND for registry.npmjs.org.
-      No dependency choice was changed.
-  - command: npm install --save-exact react@19 react-dom@19 && npm install --save-dev --save-exact typescript@5.9 vite@6 vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom @types/react @types/react-dom
-    exit_code: 0
-    result: >-
-      Approved network retry installed the owner-approved dependencies. npm
-      audited 162 packages and reported 0 vulnerabilities. The initial jsdom 27
-      graph emitted Node >=20.19 warnings from transitive CSS packages.
-  - command: npm install --save-dev --save-exact jsdom@26
-    exit_code: 0
-    result: >-
-      Resolved jsdom to 26.1.0 for compatibility with the local Node 20.17 host;
-      npm audited 154 packages and reported 0 vulnerabilities.
-  - command: npm run typecheck
-    exit_code: 2
-    result: >-
-      Initial run found two local React prop collisions between component title
-      props and the native HTML title attribute. Both were corrected.
-  - command: npm run typecheck
-    exit_code: 0
-    result: Strict TypeScript check passed.
-  - command: npm run test:run
-    exit_code: 1
-    result: >-
-      Initial run passed 5 of 6 tests and exposed that DialogShell was not a
-      programmatic focus target for Escape handling. The shell now uses
-      tabIndex=-1.
-  - command: npm run test:run
-    exit_code: 0
-    result: "Final verification: 2 test files passed; 6 tests passed; duration 644ms."
-  - command: npm run build
-    exit_code: 0
-    result: >-
-      Strict typecheck passed; Vite 6.4.3 transformed 28 modules and produced
-      dist/index.html plus CSS and JavaScript assets in 403ms during final verification.
-  - command: npm install
-    exit_code: 0
-    result: "Lockfile installation verified up to date in 276ms."
-  - command: ruby agents/frontend/tools/stitch_reference.rb validate
-    exit_code: 0
-    result: >-
-      Ruby 2.6-compatible validation passed without a compatibility shim;
-      documents=11, missing=none, duplicates=none, image_references=0, with the
-      existing approved-export mapping warnings unchanged.
-  - command: ruby agents/frontend/tools/implementation_context.rb UI-01
-    exit_code: 0
-    result: >-
-      Loaded only the mapped UI-01 UX sections and normalized text-only UI-01
-      composition context; no raw bundle or image access.
-  - command: npm run typecheck && npm run test:run
-    exit_code: 1
-    result: >-
-      TypeScript passed. The first UI-01 test run passed 9 of 10 tests; one
-      assertion expected a single conflict label while the accessible badge and
-      contextual callout both correctly rendered the canonical text. The test was
-      corrected without changing product behavior.
-  - command: npm run typecheck
-    exit_code: 0
-    result: Strict TypeScript check passed for the completed UI-01 implementation.
-  - command: npm run test:run
-    exit_code: 0
-    result: "Final UI-01 verification: 3 test files passed; 10 tests passed; duration 764ms."
-  - command: npm run build
-    exit_code: 0
-    result: >-
-      Vite 6.4.3 transformed 47 modules and produced the production renderer
-      bundle in 419ms after its included strict typecheck passed.
-  - command: npm run typecheck && npm run test:run && npm run build
-    exit_code: 0
-    result: >-
-      UI-01 blue synchronization refinement verified: strict typecheck passed;
-      3 test files and 10 tests passed in 818ms; Vite transformed 47 modules and
-      completed the production build in 427ms.
-  - command: ruby agents/frontend/tools/implementation_context.rb --validate
-    exit_code: 0
-    result: "VALID; surfaces=11; normal_html_reads=0."
-  - command: ruby agents/frontend/tools/ux_context.rb --validate
-    exit_code: 0
-    result: "VALID; sources=6; surfaces=11."
-  - command: ruby agents/frontend/tools/stitch_reference.rb validate
-    exit_code: 0
-    result: >-
-      VALID; documents=11; missing=none; duplicates=none; image_references=0;
-      approved-export mapping warnings unchanged.
-  - command: ruby -c agents/frontend/tools/implementation_context.rb; ruby -c agents/frontend/tools/ux_context.rb; ruby -c agents/frontend/tools/stitch_reference.rb
-    exit_code: 0
-    result: All three Ruby files reported Syntax OK.
-  - command: YAML safe-load validation for compact context, run/source/reference states and Integration requirements
-    exit_code: 0
-    result: All six YAML files loaded successfully.
-  - command: ruby agents/frontend/tools/implementation_context.rb UI-01 and UI-02
-    exit_code: 0
-    result: >-
-      Each output contained all required compact sections in 47 lines. UI-01
-      measured 350 words/2,652 bytes; UI-02 measured 358 words/2,642 bytes.
-  - command: npm run test:run -- src/features/dashboard/dashboard.test.tsx
-    exit_code: 0
-    result: "Focused verification: 1 test file passed; 4 tests passed; duration 751ms."
-  - command: npm run typecheck
-    exit_code: 0
-    result: Strict TypeScript check passed.
-  - command: npm run test:run
-    exit_code: 0
-    result: "Final verification: 3 test files passed; 10 tests passed; duration 750ms."
-  - command: npm run build
-    exit_code: 0
-    result: >-
-      Included strict typecheck passed; Vite 6.4.3 transformed 47 modules and
-      produced the production renderer bundle in 428ms.
-  - command: ruby agents/frontend/tools/implementation_context.rb UI-02
-    exit_code: 0
-    result: >-
-      Loaded the approved compact UI-02 identity, behavior, visible information,
-      actions, states, composition, reuse, Integration reminders and prohibitions;
-      normalized HTML reads=0.
-  - command: ruby agents/frontend/tools/ux_context.rb --validate
-    exit_code: 0
-    result: "VALID; sources=6; surfaces=11."
-  - command: ruby agents/frontend/tools/stitch_reference.rb validate
-    exit_code: 0
-    result: >-
-      VALID; documents=11; missing=none; duplicates=none; image_references=0;
-      approved-export mapping warnings unchanged.
-  - command: npm run test:run -- src/features/project-details/project-details.test.tsx
-    exit_code: 0
-    result: >-
-      Final focused UI-02 verification: 1 test file passed; 10 tests passed;
-      duration 722ms. An earlier focused run passed 9 tests before the final
-      queued/canceling/outcome coverage was added.
-  - command: npm run typecheck
-    exit_code: 0
-    result: Strict TypeScript check passed for UI-02.
-  - command: npm run test:run
-    exit_code: 0
-    result: "Final verification: 4 test files passed; 20 tests passed; duration 836ms."
-  - command: npm run build
-    exit_code: 0
-    result: >-
-      Included strict typecheck passed; Vite 6.4.3 transformed 56 modules and
-      produced the production renderer bundle in 450ms.
+  resolved: [FRONTEND-INT-001]
+  open: [FRONTEND-INT-002, FRONTEND-INT-003, FRONTEND-INT-004, FRONTEND-INT-005]
+maintenance:
+  sync_action_disabled_open_fix: implemented
+  shared_sync_presentation_types: code/apps/desktop/renderer/src/features/projects/project-sync.types.ts
+  shared_snapshot_hook: code/apps/desktop/renderer/src/services/useFrontendSnapshot.ts
+  active_state_compacted: true
+  history_archive: agents/frontend/archive/implementation-run-history.yaml
+  stitch_runtime_policy: retain only the analyzer and unique raw source bundle inside the runtime directory
+  visual_changes: none
+  ui_03_implemented: false
+verification:
+  focused_tests: "passed; 4 files, 22 tests"
+  typecheck: passed
+  full_tests: "passed; 4 files, 22 tests; 1.00s"
+  build: "passed; 59 modules transformed; 438ms"
 changed_paths:
   - agents/frontend/IMPLEMENTATION_WORKFLOW.md
-  - agents/frontend/implementation-context.yaml
+  - agents/frontend/archive/implementation-run-history.yaml
   - agents/frontend/implementation-run-state.yaml
-  - agents/frontend/integration-requirements.yaml
-  - agents/frontend/tools/implementation_context.rb
   - agents/frontend/tools/stitch_reference.rb
-  - views/stitch-approved/reference-manifest.yaml
-  - views/stitch-approved/component-inventory.yaml
-  - views/stitch-approved/integration-inventory.yaml
-  - views/stitch-approved/screens/UI-01-Dashboard.html
-  - views/stitch-approved/screens/UI-02-Project-Details.html
-  - views/stitch-approved/screens/UI-03-Settings.html
-  - views/stitch-approved/screens/UI-04-Add-Project.html
-  - views/stitch-approved/screens/UI-05-Detailed-Progress.html
-  - views/stitch-approved/screens/UI-06-Conflict-Resolution.html
-  - views/stitch-approved/screens/UI-07-Remove-Project.html
-  - views/stitch-approved/screens/UI-08-Change-Storage.html
-  - views/stitch-approved/screens/UI-09-Update-Approval.html
-  - views/stitch-approved/screens/UI-10-Explicit-Quit-Confirmation.html
-  - views/stitch-approved/screens/UI-11-Menu-Bar.html
-  - agents/frontend/tools/docnest-stitch-reference-package/tools/stitch_reference.rb
-  - code/apps/desktop/renderer/src/.gitkeep (deleted)
-  - code/apps/desktop/renderer/package.json
-  - code/apps/desktop/renderer/package-lock.json
-  - code/apps/desktop/renderer/tsconfig.json
-  - code/apps/desktop/renderer/vite.config.ts
-  - code/apps/desktop/renderer/vitest.config.ts
-  - code/apps/desktop/renderer/index.html
-  - code/apps/desktop/renderer/src/main.tsx
-  - code/apps/desktop/renderer/src/vite-env.d.ts
-  - code/apps/desktop/renderer/src/components/**
-  - code/apps/desktop/renderer/src/services/**
-  - code/apps/desktop/renderer/src/mocks/**
-  - code/apps/desktop/renderer/src/styles/theme.css
-  - code/apps/desktop/renderer/src/test/**
-  - code/apps/desktop/renderer/src/features/dashboard/**
-  - code/apps/desktop/renderer/src/app/DocNestApp.tsx
-  - code/apps/desktop/renderer/src/components/MainWindowShell.tsx
+  - agents/frontend/tools/docnest-stitch-reference-package/** (duplicate artifacts removed; analyzer/raw retained)
   - code/apps/desktop/renderer/src/components/SyncAction.tsx
-  - code/apps/desktop/renderer/src/features/project-details/**
+  - code/apps/desktop/renderer/src/features/dashboard/DashboardController.tsx
+  - code/apps/desktop/renderer/src/features/dashboard/dashboard.types.ts
+  - code/apps/desktop/renderer/src/features/project-details/ProjectDetailsController.tsx
+  - code/apps/desktop/renderer/src/features/project-details/project-details.types.ts
+  - code/apps/desktop/renderer/src/features/projects/**
+  - code/apps/desktop/renderer/src/services/**
+  - code/apps/desktop/renderer/src/test/components.test.tsx
 blockers: []

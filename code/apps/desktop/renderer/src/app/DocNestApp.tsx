@@ -4,20 +4,35 @@ import {
   createProjectDetailsMockService,
   ProjectDetailsController,
 } from "../features/project-details";
+import { SettingsController, settingsMockService } from "../features/settings";
+
+type AppSurface =
+  | { type: "dashboard" }
+  | { type: "project"; projectKey: string }
+  | { type: "settings" };
 
 export function DocNestApp() {
-  const [selectedProjectKey, setSelectedProjectKey] = useState<string | null>(null);
+  const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
   const projectService = useMemo(
     () =>
-      selectedProjectKey ? createProjectDetailsMockService(selectedProjectKey) : null,
-    [selectedProjectKey],
+      surface.type === "project" ? createProjectDetailsMockService(surface.projectKey) : null,
+    [surface],
   );
 
   if (projectService) {
     return (
       <ProjectDetailsController
         service={projectService}
-        onBack={() => setSelectedProjectKey(null)}
+        onBack={() => setSurface({ type: "dashboard" })}
+      />
+    );
+  }
+
+  if (surface.type === "settings") {
+    return (
+      <SettingsController
+        service={settingsMockService}
+        onBack={() => setSurface({ type: "dashboard" })}
       />
     );
   }
@@ -25,7 +40,8 @@ export function DocNestApp() {
   return (
     <DashboardController
       service={dashboardMockService}
-      onOpenProject={setSelectedProjectKey}
+      onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}
+      onOpenSettings={() => setSurface({ type: "settings" })}
     />
   );
 }

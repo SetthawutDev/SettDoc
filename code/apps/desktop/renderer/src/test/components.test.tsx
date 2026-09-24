@@ -10,6 +10,7 @@ import {
   PathRow,
   ProgressBlock,
   StatusBadge,
+  SyncAction,
 } from "../components";
 import { renderWithFoundation } from "./render";
 
@@ -113,5 +114,47 @@ describe("renderer foundation components", () => {
     dialog.focus();
     await user.keyboard("{Escape}");
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("closes an open sync menu when the action becomes disabled", async () => {
+    const user = userEvent.setup();
+    const onSync = vi.fn();
+    const { rerender } = renderWithFoundation(
+      <SyncAction label="Sync" onSync={onSync} />,
+    );
+
+    const modeButton = screen.getByRole("button", { name: "Choose sync mode" });
+    await user.click(modeButton);
+    expect(screen.getByRole("menu")).toBeVisible();
+    expect(modeButton).toHaveAttribute("aria-expanded", "true");
+
+    rerender(
+      <div data-theme="dark">
+        <SyncAction disabled label="Sync" onSync={onSync} />
+      </div>,
+    );
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose sync mode" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Choose sync mode" })).toBeDisabled();
+    expect(onSync).not.toHaveBeenCalled();
+  });
+
+  it("keeps primary and alternate sync modes explicit", async () => {
+    const user = userEvent.setup();
+    const onSync = vi.fn();
+    renderWithFoundation(<SyncAction label="Sync" onSync={onSync} />);
+
+    await user.click(screen.getByRole("button", { name: "Sync" }));
+    await user.click(screen.getByRole("button", { name: "Choose sync mode" }));
+    await user.click(screen.getByRole("menuitem", { name: "Refresh Hierarchy" }));
+
+    expect(onSync).toHaveBeenNthCalledWith(1, "incremental");
+    expect(onSync).toHaveBeenNthCalledWith(2, "refreshHierarchy");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
