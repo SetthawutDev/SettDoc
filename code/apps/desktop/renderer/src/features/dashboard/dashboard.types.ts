@@ -1,37 +1,24 @@
-import type { FrontendService } from "../../services";
+import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type { SyncMode } from "../../components";
+import type {
+  LatestRun,
+  ProjectActivity,
+  ProjectCondition,
+  ProjectProgress,
+} from "../projects";
 
 export type { SyncMode } from "../../components";
+export type {
+  LatestRun,
+  PageCounts,
+  ProjectActivity,
+  ProjectCondition,
+  ProjectProgress,
+  RunOutcome,
+} from "../projects";
 export type DashboardConnection = "connected" | "disconnected";
 export type DashboardBackground = "running" | "paused" | "unableToStart";
 export type DashboardStorage = "available" | "unavailable";
-export type ProjectActivity = "idle" | "queued" | "syncing" | "canceling";
-export type ProjectCondition =
-  | "normal"
-  | "pausedProject"
-  | "pausedGlobally"
-  | "conflict"
-  | "offline"
-  | "storageUnavailable";
-export type RunOutcome = "success" | "partialSuccess" | "failed";
-
-export interface PageCounts {
-  successful: number;
-  skipped: number;
-  failed: number;
-}
-
-export interface LatestRun {
-  outcome: RunOutcome;
-  when: string;
-  counts: PageCounts;
-  explanation?: string;
-  retryAvailable?: boolean;
-}
-
-export type ProjectProgress =
-  | { kind: "determinate"; completed: number; total: number; stage: string }
-  | { kind: "indeterminate"; stage?: string };
 
 export interface DashboardProject {
   key: string;
@@ -66,10 +53,7 @@ export type DashboardIntent =
   | { type: "retryProject"; projectKey: string }
   | { type: "reviewConflict"; projectKey: string };
 
-export interface DashboardEvent {
-  type: "snapshotChanged";
-  snapshot: DashboardSnapshot;
-}
+export type DashboardEvent = SnapshotChangedEvent<DashboardSnapshot>;
 
 export type DashboardService = FrontendService<
   DashboardSnapshot,

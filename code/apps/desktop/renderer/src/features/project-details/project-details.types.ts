@@ -1,33 +1,20 @@
 import type { SyncMode } from "../../components";
-import type { FrontendService } from "../../services";
+import type { FrontendService, SnapshotChangedEvent } from "../../services";
+import type {
+  LatestRun,
+  ProjectActivity,
+  ProjectCondition,
+  ProjectProgress,
+} from "../projects";
 
-export type ProjectActivity = "idle" | "queued" | "syncing" | "canceling";
-export type ProjectCondition =
-  | "normal"
-  | "pausedProject"
-  | "pausedGlobally"
-  | "conflict"
-  | "offline"
-  | "storageUnavailable";
-export type RunOutcome = "success" | "partialSuccess" | "failed";
-
-export interface PageCounts {
-  successful: number;
-  skipped: number;
-  failed: number;
-}
-
-export interface LatestRun {
-  outcome: RunOutcome;
-  when: string;
-  counts: PageCounts;
-  explanation?: string;
-  retryAvailable?: boolean;
-}
-
-export type ProjectProgress =
-  | { kind: "determinate"; completed: number; total: number; stage: string }
-  | { kind: "indeterminate"; stage?: string };
+export type {
+  LatestRun,
+  PageCounts,
+  ProjectActivity,
+  ProjectCondition,
+  ProjectProgress,
+  RunOutcome,
+} from "../projects";
 
 export interface ProjectTreeNode {
   key: string;
@@ -62,10 +49,7 @@ export type ProjectDetailsIntent =
   | { type: "reviewConflict" }
   | { type: "removeProject" };
 
-export interface ProjectDetailsEvent {
-  type: "snapshotChanged";
-  snapshot: ProjectDetailsSnapshot;
-}
+export type ProjectDetailsEvent = SnapshotChangedEvent<ProjectDetailsSnapshot>;
 
 export type ProjectDetailsService = FrontendService<
   ProjectDetailsSnapshot,

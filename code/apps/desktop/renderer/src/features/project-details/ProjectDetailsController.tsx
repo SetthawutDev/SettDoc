@@ -1,9 +1,6 @@
-import { useEffect, useState } from "react";
+import { useFrontendSnapshot } from "../../services";
 import { ProjectDetails } from "./ProjectDetails";
-import type {
-  ProjectDetailsService,
-  ProjectDetailsSnapshot,
-} from "./project-details.types";
+import type { ProjectDetailsService } from "./project-details.types";
 
 export function ProjectDetailsController({
   onBack,
@@ -12,27 +9,7 @@ export function ProjectDetailsController({
   onBack: () => void;
   service: ProjectDetailsService;
 }) {
-  const [snapshot, setSnapshot] = useState<ProjectDetailsSnapshot | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    const unsubscribe = service.subscribe((event) => {
-      if (mounted && event.type === "snapshotChanged") {
-        setSnapshot(event.snapshot);
-      }
-    });
-
-    void service.getSnapshot().then((initialSnapshot) => {
-      if (mounted) {
-        setSnapshot(initialSnapshot);
-      }
-    });
-
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, [service]);
+  const snapshot = useFrontendSnapshot(service);
 
   if (!snapshot) {
     return (
