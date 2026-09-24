@@ -3,11 +3,13 @@ import { Dashboard } from "./Dashboard";
 import type { DashboardService } from "./dashboard.types";
 
 export function DashboardController({
+  onAddProject,
   onOpenProject,
   onOpenSettings,
   service,
 }: {
   service: DashboardService;
+  onAddProject?: () => void;
   onOpenProject?: (projectKey: string) => void;
   onOpenSettings?: () => void;
 }) {
@@ -23,7 +25,9 @@ export function DashboardController({
 
   const handleIntent = async (intent: Parameters<typeof service.perform>[0]) => {
     await service.perform(intent);
-    if (intent.type === "openProject") {
+    if (intent.type === "addProject") {
+      onAddProject?.();
+    } else if (intent.type === "openProject") {
       onOpenProject?.(intent.projectKey);
     } else if (intent.type === "openSettings") {
       onOpenSettings?.();

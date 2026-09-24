@@ -1,0 +1,106 @@
+.dn-add-project {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-add-project__field,
+.dn-add-project__destination {
+  display: grid;
+  gap: var(--dn-space-sm);
+}
+
+.dn-add-project__field > label,
+.dn-add-project__destination > span,
+.dn-add-project__sync-choice legend {
+  font-weight: 600;
+}
+
+.dn-add-project__field input {
+  width: 100%;
+  min-height: 30px;
+  padding: var(--dn-space-xs) var(--dn-space-md);
+  border: 1px solid var(--dn-color-border);
+  border-radius: var(--dn-radius-compact);
+  color: var(--dn-color-text-primary);
+  background: var(--dn-color-window);
+}
+
+.dn-add-project__field input:disabled {
+  color: var(--dn-color-text-tertiary);
+}
+
+.dn-add-project__field input::placeholder {
+  color: var(--dn-color-text-tertiary);
+}
+
+.dn-add-project__field > span,
+.dn-add-project__sync-choice small {
+  color: var(--dn-color-text-secondary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+}
+
+.dn-add-project__confirmation {
+  padding: var(--dn-space-lg);
+  background: var(--dn-color-window);
+}
+
+.dn-add-project__confirmation dl {
+  display: grid;
+  gap: var(--dn-space-md);
+  margin: 0;
+}
+
+.dn-add-project__confirmation dl > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: var(--dn-space-lg);
+}
+
+.dn-add-project__confirmation dt {
+  color: var(--dn-color-text-secondary);
+}
+
+.dn-add-project__confirmation dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dn-add-project__sync-choice {
+  display: grid;
+  gap: var(--dn-space-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dn-add-project__sync-choice legend {
+  margin-bottom: var(--dn-space-sm);
+}
+
+.dn-add-project__sync-choice label {
+  display: flex;
+  gap: var(--dn-space-md);
+  align-items: start;
+  padding: var(--dn-space-md);
+  border: 1px solid var(--dn-color-border);
+  border-radius: var(--dn-radius-compact);
+  background: var(--dn-color-window);
+}
+
+.dn-add-project__sync-choice input {
+  margin: 2px 0 0;
+  accent-color: var(--dn-color-primary);
+}
+
+.dn-add-project__sync-choice span {
+  display: grid;
+  gap: 2px;
+}
+
+@media (max-width: 520px) {
+  .dn-add-project__confirmation dl > div {
+    grid-template-columns: 1fr;
+  }
+}
