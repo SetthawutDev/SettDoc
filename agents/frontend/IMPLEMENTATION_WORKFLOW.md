@@ -87,12 +87,23 @@ implementation reference.
 
 ## File-read discipline
 
-Before opening renderer code:
+The following is a hard source-read budget before the first production edit:
 
-1. list candidate filenames narrowly with `rg --files <target directories>`;
-2. inspect imports/exports with targeted `rg -n` queries;
-3. read only the target feature, directly reused components/services, and relevant tests;
-4. expand to another file only for a concrete dependency or failing assertion.
+1. map candidate filenames and imports first with narrow `rg --files` and `rg -n`
+   queries;
+2. inspect exports, component props, types, and function signatures before reading
+   full implementations;
+3. use at most one existing feature as the implementation precedent, reading only
+   the portions relevant to the target surface;
+4. do not read whole CSS files; locate selectors and tokens first, then inspect only
+   the necessary ranges;
+5. read no more than approximately 400 lines of renderer source before the first
+   edit unless Codex first states the specific unresolved question that requires
+   exceeding the budget.
+
+Within that budget, read only the target feature, directly reused
+components/services, and relevant tests. Expand to another file only for a
+concrete dependency or failing assertion.
 
 Do not dump or inspect the entire renderer tree. Broad repository searches must
 exclude session transcripts, for example:

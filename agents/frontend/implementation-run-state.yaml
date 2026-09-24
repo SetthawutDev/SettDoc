@@ -70,7 +70,6 @@ maintenance:
   history_archive: agents/frontend/archive/implementation-run-history.yaml
   stitch_runtime_policy: retain only the analyzer and unique raw source bundle inside the runtime directory
   visual_changes: none
-  ui_03_implemented: false
 verification:
   focused_tests: "passed; 4 files, 22 tests"
   typecheck: passed
