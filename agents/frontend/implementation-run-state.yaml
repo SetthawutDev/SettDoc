@@ -26,17 +26,22 @@ approvals:
         UI-11,
       ]
 reference_policy:
-  mode: local_text_only
+  mode: current_surface_normalized_html
   normal_entry_point: ruby agents/frontend/tools/implementation_context.rb UI-N
-  normal_html_reads: 0
+  normal_html_reads: 1
+  read_scope: complete_current_surface_file_once
+  renderer_source_budget: excluded
+  localhost_renderer_review: allowed_after_implementation
+  browser_output_authority: none
   prohibited:
     [
-      Stitch MCP,
       Stitch website,
-      screenshots,
-      image inspection,
+      Stitch MCP during implementation,
+      screenshots of Stitch,
+      external browser retrieval,
       Computer Use,
-      browser automation,
+      future-surface HTML preloading,
+      raw Stitch bundle reads,
     ]
 toolchain:
   status: configured
@@ -209,6 +214,23 @@ development_review:
     both widths; selection remained local until confirmation.
     Production bundle contains no development review harness markers.
   visual_review: approved
+workflow_maintenance:
+  status: complete
+  updated_on: "2026-09-25"
+  purpose: >-
+    Permanently adopt the successful UI-05 through UI-11 normalized-reference,
+    interaction, focused-testing and localhost-review workflow.
+  changed_paths:
+    - agents/frontend/IMPLEMENTATION_WORKFLOW.md
+    - agents/frontend/implementation-context.yaml
+    - agents/frontend/tools/implementation_context.rb
+    - agents/frontend/implementation-run-state.yaml
+    - agents/frontend/AGENTS.md
+  validation:
+    yaml: passed
+    implementation_context: passed
+    diff_check: passed
+  renderer_implementation_changed: false
 changed_paths:
   - agents/frontend/implementation-run-state.yaml
   - agents/frontend/integration-requirements.yaml

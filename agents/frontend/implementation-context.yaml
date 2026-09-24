@@ -1,14 +1,45 @@
-schema_version: 1
+schema_version: 2
 authority_note: >-
   Compact derived implementation routing. UI Structure, UI Specification and
-  User Flow remain behavioral authority; DESIGN.md remains shared visual
-  authority; normalized Stitch HTML remains composition-only recovery material.
+  User Flow remain behavioral authority; DESIGN.md remains shared semantic and
+  canonical visual authority; the complete current-surface owner-approved
+  normalized Stitch HTML is exact surface-specific visual/composition authority.
+visual_reference_policy:
+  normalized_html_reads: 1
+  scope: current_surface_only
+  read_mode: complete_file_once
+  renderer_source_budget: excluded
+  future_surface_preload: prohibited
+  raw_stitch_bundles: prohibited
+  external_stitch_retrieval: prohibited
+  localhost_renderer_review: allowed_after_implementation
+  browser_output_authority: none
+interaction_policy:
+  applies_to:
+    - radio choice
+    - selectable card
+    - checkbox
+    - disclosure
+    - segmented choice
+  rules:
+    - Do not implement an approved interactive-looking control as decorative-only UI.
+    - When approved UX supports the choice, implement accessible renderer-local selection semantics.
+    - Make the whole choice card usable when appropriate.
+    - Selection alone must not dispatch a destructive or business action unless approved UX explicitly requires it.
+    - Confirmation dispatches the existing approved intent; do not invent an intent merely for selection.
+    - When approved UX does not support the apparent interaction, do not invent behavior from prototype Stitch code.
+testing_policy:
+  - Run focused tests while iterating the current surface.
+  - Use localhost visual/runtime review for the current implemented surface when useful.
+  - Run final typecheck, full tests and build once after the final surface in a multi-surface batch.
+  - Rerun the full gate earlier only when shared infrastructure changes.
 shared_prohibitions:
   - Do not invent surfaces, fields, actions, statuses, settings, contracts or backend behavior.
   - Do not expose credentials, internal IDs, diagnostics, raw errors, process/queue terms or IPC/preload details.
   - Do not add editing, Markdown preview, search, history, logs, analytics or Notion write-back.
-  - Do not access Stitch, screenshots, images, Computer Use or browser automation during implementation.
-  - Do not read raw Stitch exports; normalized per-surface HTML is recovery-only.
+  - Do not use the Stitch website, Stitch MCP, screenshots of Stitch, external browser retrieval or Computer Use during implementation.
+  - Do not read raw Stitch bundles or generated Stitch package/runtime artifacts.
+  - Browser output is never product or design authority.
 surfaces:
   UI-01:
     name: Dashboard

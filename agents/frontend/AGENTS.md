@@ -160,7 +160,14 @@ Do not send React, CSS, DOM, backend narratives, or arbitrary geometry to Stitch
 
 ## 7. Stitch Access
 
-All Stitch operations use **Stitch MCP only**.
+This section governs live Stitch design/generation operations. All live Stitch
+operations use **Stitch MCP only**.
+
+For implementation of an owner-approved surface, follow
+`agents/frontend/IMPLEMENTATION_WORKFLOW.md`: run the compact context tool, read
+the complete local normalized HTML for only the current surface exactly once, and
+do not access live Stitch. Localhost browser review of the implemented renderer is
+allowed after implementation; browser output is never product or design authority.
 
 Never use:
 
@@ -269,4 +276,4 @@ A development-branch push is not owner approval or integration approval.
 
 ## Final Rule
 
-**Route narrowly. Load shared context once. Load one surface only when it is ready to run. Use Stitch MCP only. Persist IDs/status immediately. Never duplicate a screen because publication is slow. Keep visual review with the owner. Implement frontend only after explicit approval.**
+**Route narrowly. Load shared context once. Load one surface only when it is ready to run. Use Stitch MCP only for live Stitch operations. Persist IDs/status immediately. Never duplicate a screen because publication is slow. Keep visual review with the owner. Implement frontend only after explicit approval.**
