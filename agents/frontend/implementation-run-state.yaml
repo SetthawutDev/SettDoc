@@ -42,9 +42,14 @@ implementations:
     name: Project Details
     owner: approved
     implementation: complete
-    visual_review: pending
+    visual_review: approved
     verification: passed
-  UI-03: { owner: approved, implementation: not_started }
+  UI-03:
+    name: Settings
+    owner: approved
+    implementation: complete
+    visual_review: approved
+    verification: passed
   UI-04: { owner: approved, implementation: not_started }
   UI-05: { owner: approved, implementation: not_started }
   UI-06: { owner: approved, implementation: not_started }
