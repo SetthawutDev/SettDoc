@@ -1,4 +1,4 @@
-import { Button, Callout, Panel, ProgressBlock, StatusBadge } from "../../components";
+import { Button, Callout, ProgressBlock, StatusBadge } from "../../components";
 import type { StatusTone } from "../../components";
 import type {
   DetailedProgressIntent,
@@ -8,7 +8,7 @@ import "./detailed-progress.css";
 
 const modeLabels = {
   incremental: "Incremental",
-  refreshHierarchy: "Refresh hierarchy",
+  refreshHierarchy: "Refresh Hierarchy",
   full: "Full",
 } as const;
 
@@ -65,77 +65,94 @@ export function DetailedProgress({ snapshot, onClose, onIntent }: DetailedProgre
   return (
     <main className="dn-detailed-progress" data-theme="dark">
       <section className="dn-detailed-progress__window" aria-labelledby="progress-title">
-        <header className="dn-detailed-progress__header">
-          <div>
-            <p className="dn-detailed-progress__eyebrow">Detailed progress</p>
-            <h1 className="dn-type-title-large" id="progress-title">
-              {snapshot.projectName}
-            </h1>
+        <header className="dn-detailed-progress__titlebar">
+          <div className="dn-detailed-progress__traffic-lights" aria-hidden="true">
+            <span />
+            <span />
+            <span />
           </div>
-          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          <p className="dn-detailed-progress__window-title">
+            <span>UI-05 —</span> Detailed Progress
+          </p>
+          <span className="dn-detailed-progress__shortcut" aria-hidden="true">⌘W</span>
         </header>
 
-        <dl className="dn-detailed-progress__metadata">
-          <div>
-            <dt>Requested mode</dt>
-            <dd>{modeLabels[snapshot.requestedMode]}</dd>
-          </div>
-          <div>
-            <dt>Elapsed</dt>
-            <dd>{snapshot.elapsedTime}</dd>
-          </div>
-        </dl>
+        <div className="dn-detailed-progress__content">
+          <section className="dn-detailed-progress__identity">
+            <span className="dn-detailed-progress__project-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3.75 7.5h6l1.5 1.75h9v8.5a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2V7.5Z" /><path d="M3.75 8V6.25a2 2 0 0 1 2-2h3.5l1.5 1.75h7.5a2 2 0 0 1 2 2v1.25" /></svg>
+            </span>
+            <div className="dn-detailed-progress__identity-copy">
+              <h1 id="progress-title">{snapshot.projectName}</h1>
+              <p>Detailed progress</p>
+            </div>
+            <div className="dn-detailed-progress__badges">
+              <span className="dn-detailed-progress__mode">{modeLabels[snapshot.requestedMode]}</span>
+              <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+            </div>
+          </section>
 
-        <ConditionCallout condition={snapshot.condition} />
+          <ConditionCallout condition={snapshot.condition} />
 
-        <Panel className="dn-detailed-progress__panel" title="Synchronization">
-          <ProgressBlock
-            label="Project progress"
-            progress={snapshot.progress ?? { kind: "indeterminate" }}
-            stage={
-              snapshot.activity === "queued"
-                ? "Waiting to start"
-                : snapshot.activity === "canceling"
-                  ? "Canceling…"
-                  : snapshot.progress?.stage
-            }
-          />
+          <section className="dn-detailed-progress__progress" aria-label="Synchronization">
+            <ProgressBlock
+              label="Project progress"
+              progress={snapshot.progress ?? { kind: "indeterminate" }}
+              stage={
+                snapshot.activity === "queued"
+                  ? "Waiting to start"
+                  : snapshot.activity === "canceling"
+                    ? "Canceling…"
+                    : snapshot.progress?.stage
+              }
+            />
+          </section>
 
+          <dl className="dn-detailed-progress__stats">
+            <div>
+              <dt>Elapsed time</dt>
+              <dd>{snapshot.elapsedTime}</dd>
+            </div>
           {finalCounts ? (
-            <dl className="dn-detailed-progress__counts" aria-label="Final page counts">
-              <div>
-                <dt>Successful</dt>
-                <dd>{finalCounts.successful}</dd>
+              <div className="dn-detailed-progress__final-counts" aria-label="Final page counts">
+                <dt>Final page counts</dt>
+                <dd>
+                  <span><strong>{finalCounts.successful}</strong> successful</span>
+                  <span><strong>{finalCounts.skipped}</strong> skipped</span>
+                  <span><strong>{finalCounts.failed}</strong> failed</span>
+                </dd>
               </div>
-              <div>
-                <dt>Skipped</dt>
-                <dd>{finalCounts.skipped}</dd>
-              </div>
-              <div>
-                <dt>Failed</dt>
-                <dd>{finalCounts.failed}</dd>
-              </div>
-            </dl>
-          ) : null}
+            ) : null}
+          </dl>
 
           {snapshot.latestRun?.explanation ? (
             <p className="dn-detailed-progress__summary">
               {snapshot.latestRun.explanation}
             </p>
           ) : null}
-        </Panel>
+
+          {isActive ? (
+            <div className="dn-detailed-progress__safety-note">
+              <span aria-hidden="true">✓</span>
+              <p>Canceling stops at a safe boundary and retains synced files.</p>
+            </div>
+          ) : null}
+        </div>
 
         <footer className="dn-detailed-progress__footer">
           {isActive ? (
-            <Button
-              disabled={!canCancel}
-              variant="destructive"
-              onClick={() => onIntent({ type: "cancelRun" })}
-            >
-              {snapshot.activity === "canceling" ? "Canceling…" : "Cancel"}
-            </Button>
-          ) : (
             <>
+              <Button
+                disabled={!canCancel}
+                variant="destructive"
+                onClick={() => onIntent({ type: "cancelRun" })}
+              >
+                {snapshot.activity === "canceling" ? "Canceling…" : "Cancel"}
+              </Button>
+              <span>Closing will not interrupt sync</span>
+            </>
+          ) : (
+            <div className="dn-detailed-progress__terminal-actions">
               {snapshot.latestRun?.outcome === "failed" &&
               snapshot.latestRun.retryAvailable ? (
                 <Button variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
@@ -143,7 +160,7 @@ export function DetailedProgress({ snapshot, onClose, onIntent }: DetailedProgre
                 </Button>
               ) : null}
               <Button onClick={onClose}>Close</Button>
-            </>
+            </div>
           )}
         </footer>
       </section>

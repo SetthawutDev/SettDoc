@@ -6,7 +6,7 @@ run:
   scope: UI-05_through_UI-11
   branch: dev/frontend
   status: complete
-  updated_on: "2026-09-24"
+  updated_on: "2026-09-25"
 approvals:
   design: OWNER APPROVED
   surfaces:
@@ -94,77 +94,77 @@ implementations:
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 5 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 7 files, 39 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-06:
     name: Conflict Resolution
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 5 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 8 files, 44 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-07:
     name: Remove Project
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 5 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 9 files, 49 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-08:
     name: Change Storage
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 5 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 10 files, 54 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-09:
     name: Update Approval
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
+    visual_review: approved
     targeted_tests: "passed; 1 file, 5 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 11 files, 59 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-10:
     name: Explicit Quit Confirmation
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 5 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 12 files, 64 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
   UI-11:
     name: Menu Bar
     owner: approved
     implementation: complete
     verification: passed
-    visual_review: pending
-    targeted_tests: "passed; 1 file, 16 tests"
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 17 tests"
     final_gate:
       typecheck: passed
-      full_tests: "passed; 13 files, 80 tests"
+      full_tests: "passed; 14 files, 88 tests"
       build: "passed; 71 modules transformed"
 integration_requirements:
   path: agents/frontend/integration-requirements.yaml
@@ -184,7 +184,12 @@ maintenance:
   active_state_compacted: true
   history_archive: agents/frontend/archive/implementation-run-history.yaml
   stitch_runtime_policy: retain only the analyzer and unique raw source bundle inside the runtime directory
-  visual_changes: none
+  visual_changes: >-
+    UI-05 through UI-11 refactored to match their owner-approved normalized
+    Stitch compositions; owner visual re-review is approved.
+  selectable_choice_cards: >-
+    UI-06, UI-07, UI-08 and UI-10 now use renderer-local accessible radio
+    selection; existing intents are dispatched only by footer confirmation.
 development_review:
   status: passed
   root_cause: >-
@@ -195,15 +200,19 @@ development_review:
   targeted_tests: "passed; 1 file, 2 tests"
   full_gate:
     typecheck: passed
-    full_tests: "passed; 14 files, 82 tests"
+    full_tests: "passed; 14 files, 88 tests"
     build: "passed; 71 modules transformed"
   browser_runtime: >-
     UI-05 through UI-11 actions and important mock states passed at normal and
     390px widths with no page console/runtime errors or horizontal overflow.
-  visual_review: pending
+    Both selectable outcomes on UI-06, UI-07, UI-08 and UI-10 were exercised at
+    both widths; selection remained local until confirmation.
+    Production bundle contains no development review harness markers.
+  visual_review: approved
 changed_paths:
   - agents/frontend/implementation-run-state.yaml
   - agents/frontend/integration-requirements.yaml
+  - code/apps/desktop/renderer/index.html
   - code/apps/desktop/renderer/src/main.tsx
   - code/apps/desktop/renderer/src/review/**
   - code/apps/desktop/renderer/src/features/change-storage/**

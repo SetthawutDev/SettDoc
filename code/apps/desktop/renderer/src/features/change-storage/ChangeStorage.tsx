@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Button,
   Callout,
@@ -16,67 +17,124 @@ export interface ChangeStorageProps {
 }
 
 export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStorageProps) {
+  const [preferredStrategy, setPreferredStrategy] = useState<"move" | "fresh">(
+    snapshot.phase === "creatingFresh" ||
+      snapshot.phase === "createdFresh" ||
+      snapshot.phase === "originalUnavailable"
+      ? "fresh"
+      : "move",
+  );
   const isActive = snapshot.phase === "moving" || snapshot.phase === "creatingFresh";
   const isSuccess = snapshot.phase === "moved" || snapshot.phase === "createdFresh";
   const canMove = snapshot.phase !== "originalUnavailable" && !isActive && !isSuccess;
   const canCreateFresh = snapshot.phase !== "invalidDestination" && !isActive && !isSuccess;
+  const selectedStrategy = preferredStrategy === "move" && canMove
+    ? "move"
+    : preferredStrategy === "fresh" && canCreateFresh
+      ? "fresh"
+      : canMove
+        ? "move"
+        : canCreateFresh
+          ? "fresh"
+          : preferredStrategy;
+  const canConfirm = selectedStrategy === "move" ? canMove : canCreateFresh;
 
   return (
     <DialogShell
       open
-      title="Change Main Storage"
+      title={
+        <>
+          <span aria-hidden="true">Change Storage Location</span>
+          <span className="dn-change-storage__accessible-title">Change Main Storage</span>
+        </>
+      }
       description="Choose how DocNest should use the validated new main folder."
       onDismiss={isActive ? undefined : onCancel}
       actions={
         <>
-          <Button disabled={isActive} onClick={onCancel}>
-            Cancel
-          </Button>
-          {!isSuccess ? (
-            <>
+          <Button disabled={isActive} onClick={onCancel}>Cancel</Button>
+          <div className="dn-change-storage__action-group">
+            {!isSuccess ? (
               <Button
-                disabled={!canMove}
+                disabled={!canConfirm}
                 variant="primary"
-                onClick={() => onIntent({ type: "moveExistingMirrors" })}
+                onClick={() => onIntent({
+                  type: selectedStrategy === "move"
+                    ? "moveExistingMirrors"
+                    : "createFreshMirrors",
+                })}
               >
-                {snapshot.phase === "moving" ? "Moving…" : "Move Existing Mirrors"}
+                {snapshot.phase === "moving"
+                  ? "Moving…"
+                  : snapshot.phase === "creatingFresh"
+                    ? "Creating…"
+                    : selectedStrategy === "move"
+                      ? "Move Existing Mirrors"
+                      : "Create Fresh Mirrors"}
               </Button>
-              <Button
-                disabled={!canCreateFresh}
-                onClick={() => onIntent({ type: "createFreshMirrors" })}
-              >
-                {snapshot.phase === "creatingFresh"
-                  ? "Creating…"
-                  : "Create Fresh Mirrors"}
-              </Button>
-            </>
-          ) : null}
+            ) : null}
+          </div>
         </>
       }
     >
       <div className="dn-change-storage">
+        <StatusBadge tone="success">Validated &amp; Writable</StatusBadge>
+
         <div className="dn-change-storage__paths">
           <div>
-            <span>Current main folder</span>
+            <span>Current main folder · Current destination</span>
             <PathRow label="Current main folder" path={snapshot.currentPath} />
           </div>
+          <div className="dn-change-storage__path-connector" aria-hidden="true">
+            <span /> ↓ Relocating mirror pool <span />
+          </div>
           <div>
-            <span>New main folder</span>
+            <span>New main folder · Target selected</span>
             <PathRow label="New main folder" path={snapshot.newPath} />
           </div>
         </div>
 
         {!isSuccess ? (
-          <div className="dn-change-storage__choices">
-            <section>
-              <h3 className="dn-type-title-small">Move Existing Mirrors</h3>
-              <p>Move current project mirrors to the new shared main folder.</p>
-            </section>
-            <section>
-              <h3 className="dn-type-title-small">Create Fresh Mirrors</h3>
-              <p>Create new mirrors in the selected folder and keep the existing folder unchanged.</p>
-            </section>
-          </div>
+          <fieldset className="dn-change-storage__strategy">
+            <legend className="dn-change-storage__strategy-label">Storage migration policy</legend>
+            <div className="dn-change-storage__choices">
+              <label className="dn-change-storage__choice dn-change-storage__choice--recommended">
+                <input
+                  aria-label="Move Existing Mirrors"
+                  checked={selectedStrategy === "move"}
+                  disabled={!canMove}
+                  name="change-storage-strategy"
+                  type="radio"
+                  value="move"
+                  onChange={() => setPreferredStrategy("move")}
+                />
+                <div>
+                  <header>
+                    <h3>Move Existing Mirrors</h3>
+                    <StatusBadge tone="active">Safe &amp; Recommended</StatusBadge>
+                  </header>
+                  <p>Move current project mirrors to the new shared main folder.</p>
+                  <small>Original path remains active until the move completes.</small>
+                </div>
+              </label>
+              <label className="dn-change-storage__choice">
+                <input
+                  aria-label="Create Fresh Mirrors"
+                  checked={selectedStrategy === "fresh"}
+                  disabled={!canCreateFresh}
+                  name="change-storage-strategy"
+                  type="radio"
+                  value="fresh"
+                  onChange={() => setPreferredStrategy("fresh")}
+                />
+                <div>
+                  <h3>Create Fresh Mirrors</h3>
+                  <p>Create new mirrors in the selected folder and keep the existing folder unchanged.</p>
+                  <small>Previous files stay at the original path.</small>
+                </div>
+              </label>
+            </div>
+          </fieldset>
         ) : null}
 
         {isActive ? (
@@ -117,6 +175,13 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
               ? "Existing mirrors are now in the new main folder."
               : "Fresh mirrors will use the new main folder; the original folder was retained."}
           </Callout>
+        ) : null}
+
+        {!isSuccess ? (
+          <p className="dn-change-storage__safety">
+            <span aria-hidden="true">◇</span>
+            Local modifications remain protected while DocNest coordinates active writes.
+          </p>
         ) : null}
       </div>
     </DialogShell>

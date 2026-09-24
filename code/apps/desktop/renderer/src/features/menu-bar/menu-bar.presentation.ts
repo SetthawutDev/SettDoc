@@ -8,13 +8,13 @@ const statusPresentation: Record<
   MenuBarOperatingStatus,
   MenuBarPresentation["status"]
 > = {
-  connected: { label: "Idle · Connected", tone: "normal" },
-  syncing: { label: "Syncing", tone: "active" },
-  paused: { label: "Paused", tone: "attention" },
-  offline: { label: "Offline", tone: "attention" },
-  storageUnavailable: { label: "Storage Unavailable", tone: "error" },
-  disconnected: { label: "Disconnected", tone: "error" },
-  unableToStart: { label: "Unable to Start", tone: "error" },
+  connected: { label: "Idle · Connected", detail: "Ready to synchronize", tone: "normal" },
+  syncing: { label: "Syncing", detail: "Synchronizing active work", tone: "active" },
+  paused: { label: "Paused", detail: "Automatic synchronization is paused", tone: "normal" },
+  offline: { label: "Offline", detail: "Waiting for a connection", tone: "attention" },
+  storageUnavailable: { label: "Storage Unavailable", detail: "Local storage needs attention", tone: "error" },
+  disconnected: { label: "Disconnected", detail: "Connection needs attention", tone: "error" },
+  unableToStart: { label: "Unable to Start", detail: "DocNest could not start", tone: "error" },
 };
 
 export function getMenuBarPresentation(snapshot: MenuBarSnapshot): MenuBarPresentation {

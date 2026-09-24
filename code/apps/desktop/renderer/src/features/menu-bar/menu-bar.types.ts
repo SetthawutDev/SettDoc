@@ -25,6 +25,7 @@ export type MenuBarService = FrontendService<MenuBarSnapshot, MenuBarIntent, Men
 
 export interface MenuBarStatusPresentation {
   label: string;
+  detail: string;
   tone: "normal" | "active" | "attention" | "error";
 }
 

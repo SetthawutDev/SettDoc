@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button, Callout, DialogShell, StatusBadge } from "../../components";
 import type {
   QuitConfirmationIntent,
@@ -12,8 +13,23 @@ export interface QuitConfirmationProps {
 }
 
 export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmationProps) {
+  const [selectedOutcome, setSelectedOutcome] = useState<"continue" | "quit">(
+    snapshot.phase === "stopping" ? "quit" : "continue",
+  );
   const isWorking = snapshot.phase === "stopping" || snapshot.phase === "continuing";
   const hasContinued = snapshot.phase === "continued";
+  const confirmSelection = () => {
+    if (selectedOutcome === "quit") {
+      onIntent({ type: "quitAndStopSyncing" });
+      return;
+    }
+
+    onIntent({
+      type: snapshot.phase === "unableToStart"
+        ? "retryContinueInBackground"
+        : "continueInBackground",
+    });
+  };
 
   return (
     <DialogShell
@@ -24,34 +40,24 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
       actions={
         !hasContinued ? (
           <>
-            <Button disabled={isWorking} onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button
-              disabled={isWorking}
-              variant="destructive"
-              onClick={() => onIntent({ type: "quitAndStopSyncing" })}
-            >
-              {snapshot.phase === "stopping" ? "Stopping…" : "Quit and Stop Syncing"}
-            </Button>
-            {snapshot.phase === "unableToStart" ? (
-              <Button
-                variant="primary"
-                onClick={() => onIntent({ type: "retryContinueInBackground" })}
-              >
-                Try Again
-              </Button>
-            ) : (
+            <Button disabled={isWorking} onClick={onCancel}>Cancel</Button>
+            <div className="dn-quit-confirmation__action-group">
               <Button
                 disabled={isWorking}
-                variant="primary"
-                onClick={() => onIntent({ type: "continueInBackground" })}
+                variant={selectedOutcome === "quit" ? "destructive" : "primary"}
+                onClick={confirmSelection}
               >
-                {snapshot.phase === "continuing"
-                  ? "Confirming…"
-                  : "Continue Syncing in Background"}
+                {snapshot.phase === "stopping"
+                  ? "Stopping…"
+                  : snapshot.phase === "continuing"
+                    ? "Confirming…"
+                    : selectedOutcome === "quit"
+                      ? "Quit and Stop Syncing"
+                      : snapshot.phase === "unableToStart"
+                        ? "Try Again"
+                        : "Continue Syncing in Background"}
               </Button>
-            )}
+            </div>
           </>
         ) : null
       }
@@ -59,21 +65,64 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
       <div className="dn-quit-confirmation">
         {snapshot.activeProjectName ? (
           <div className="dn-quit-confirmation__activity">
-            <StatusBadge tone="active">Syncing</StatusBadge>
+            <header>
+              <h3>Current synchronization state</h3>
+              <StatusBadge tone="active">Syncing</StatusBadge>
+            </header>
             <p>{snapshot.activeProjectName} is currently synchronizing.</p>
+            <small>Closing the window keeps synchronization available in the background.</small>
           </div>
         ) : null}
 
-        <div className="dn-quit-confirmation__choices">
-          <section>
-            <h3 className="dn-type-title-small">Continue in Background</h3>
-            <p>Close this window after DocNest confirms background synchronization is available.</p>
-          </section>
-          <section>
-            <h3 className="dn-type-title-small">Quit and Stop</h3>
-            <p>Stop background synchronization and quit DocNest.</p>
-          </section>
-        </div>
+        <fieldset
+          className="dn-quit-confirmation__choice-group"
+          disabled={isWorking || hasContinued}
+        >
+          <legend className="dn-quit-confirmation__choice-label">Choose quit behavior</legend>
+          <div className="dn-quit-confirmation__choices">
+            <label className="dn-quit-confirmation__choice">
+              <input
+                aria-label="Continue Syncing in Background"
+                checked={selectedOutcome === "continue"}
+                name="quit-outcome"
+                type="radio"
+                value="continue"
+                onChange={() => setSelectedOutcome("continue")}
+              />
+              <div>
+                <header>
+                  <h3>Continue Syncing in Background</h3>
+                  <StatusBadge tone="active">Recommended</StatusBadge>
+                </header>
+                <p>Close this window after DocNest confirms background synchronization is available.</p>
+              </div>
+            </label>
+            <label className="dn-quit-confirmation__choice">
+              <input
+                aria-label="Quit and Stop Syncing"
+                checked={selectedOutcome === "quit"}
+                name="quit-outcome"
+                type="radio"
+                value="quit"
+                onChange={() => setSelectedOutcome("quit")}
+              />
+              <div>
+                <header>
+                  <h3>Quit and Stop Syncing</h3>
+                  <StatusBadge tone="neutral">Full shutdown</StatusBadge>
+                </header>
+                <p>Stop background synchronization and quit DocNest. Local mirrored files remain intact.</p>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+
+        {!hasContinued ? (
+          <p className="dn-quit-confirmation__availability">
+            <span aria-hidden="true">◇</span>
+            Background continuation is confirmed before the window closes.
+          </p>
+        ) : null}
 
         {snapshot.phase === "unableToStart" ? (
           <Callout title="Unable to Start Background Syncing" tone="error">

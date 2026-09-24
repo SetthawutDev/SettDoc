@@ -32,6 +32,19 @@ describe("UI-05 Detailed Progress", () => {
     expect(container).not.toHaveTextContent(forbiddenTerms);
   });
 
+  it("uses the canonical Refresh Hierarchy mode label", () => {
+    renderWithFoundation(
+      <DetailedProgress
+        snapshot={{ ...detailedProgressMockSnapshot, requestedMode: "refreshHierarchy" }}
+        onClose={vi.fn()}
+        onIntent={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText("Refresh Hierarchy")).not.toHaveLength(0);
+    expect(screen.queryByText("Refresh hierarchy")).not.toBeInTheDocument();
+  });
+
   it("routes cancel once and disables duplicate cancellation", async () => {
     const user = userEvent.setup();
     const service = createMockFrontendService<DetailedProgressSnapshot, DetailedProgressIntent, never>({

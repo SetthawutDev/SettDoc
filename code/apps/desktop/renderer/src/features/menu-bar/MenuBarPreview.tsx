@@ -12,27 +12,40 @@ export function MenuBarPreview({ snapshot, onIntent }: MenuBarPreviewProps) {
 
   return (
     <div className="dn-menu-bar-preview" data-theme="dark">
-      <div className="dn-menu-bar" role="menu" aria-label="DocNest menu">
-        <div className="dn-menu-bar__status" data-tone={presentation.status.tone}>
-          <span aria-hidden="true" />
-          <strong>{presentation.status.label}</strong>
+      <header className="dn-menu-bar-preview__system-bar" aria-hidden="true">
+        <span>DocNest</span>
+        <span className="dn-menu-bar-preview__trigger">▣ DocNest</span>
+      </header>
+      <div className="dn-menu-bar-preview__anchor">
+        <div className="dn-menu-bar" role="menu" aria-label="DocNest menu">
+          <div className="dn-menu-bar__status" data-tone={presentation.status.tone}>
+            <div className="dn-menu-bar__brand">
+              <span className="dn-menu-bar__icon" aria-hidden="true">▤</span>
+              <strong>DocNest</strong>
+              <span className="dn-menu-bar__badge">
+                <i aria-hidden="true" /> {presentation.status.label}
+              </span>
+            </div>
+            <p>{presentation.status.detail}</p>
+          </div>
+          <button
+            className="dn-menu-bar__sync"
+            disabled={!presentation.syncAllEnabled}
+            role="menuitem"
+            type="button"
+            onClick={() => onIntent({ type: "syncAll", mode: "incremental" })}
+          >
+            Sync All
+          </button>
+          <div className="dn-menu-bar__separator" role="separator" />
+          <button className="dn-menu-bar__open" role="menuitem" type="button" onClick={() => onIntent({ type: "openApp" })}>
+            Open App
+          </button>
+          <div className="dn-menu-bar__separator" role="separator" />
+          <button className="dn-menu-bar__quit" role="menuitem" type="button" onClick={() => onIntent({ type: "quit" })}>
+            Quit
+          </button>
         </div>
-        <div className="dn-menu-bar__separator" role="separator" />
-        <button
-          disabled={!presentation.syncAllEnabled}
-          role="menuitem"
-          type="button"
-          onClick={() => onIntent({ type: "syncAll", mode: "incremental" })}
-        >
-          Sync All
-        </button>
-        <button role="menuitem" type="button" onClick={() => onIntent({ type: "openApp" })}>
-          Open App
-        </button>
-        <div className="dn-menu-bar__separator" role="separator" />
-        <button role="menuitem" type="button" onClick={() => onIntent({ type: "quit" })}>
-          Quit
-        </button>
       </div>
     </div>
   );

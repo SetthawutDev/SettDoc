@@ -18,23 +18,51 @@ describe("UI-10 Explicit Quit Confirmation", () => {
       "data-variant",
       "primary",
     );
-    expect(screen.getByRole("button", { name: "Quit and Stop Syncing" })).toHaveAttribute(
-      "data-variant",
-      "destructive",
-    );
+    expect(screen.getByRole("radio", { name: "Quit and Stop Syncing" })).not.toBeChecked();
   });
 
-  it("routes the two explicit outcomes separately", async () => {
+  it("selects whole cards without submitting and confirms the selected outcome", async () => {
     const user = userEvent.setup();
     const onIntent = vi.fn();
     renderWithFoundation(
       <QuitConfirmation snapshot={quitConfirmationMockSnapshot} onCancel={vi.fn()} onIntent={onIntent} />,
     );
 
+    const group = screen.getByRole("group", { name: "Choose quit behavior" });
+    const continueRadio = screen.getByRole("radio", { name: "Continue Syncing in Background" });
+    const quitRadio = screen.getByRole("radio", { name: "Quit and Stop Syncing" });
+    expect(group).toBeVisible();
+    expect(continueRadio).toBeChecked();
+    expect(quitRadio).not.toBeChecked();
+
+    await user.click(screen.getByText("Stop background synchronization and quit DocNest. Local mirrored files remain intact."));
+    expect(quitRadio).toBeChecked();
+    expect(onIntent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Quit and Stop Syncing" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
     await user.click(screen.getByRole("button", { name: "Quit and Stop Syncing" }));
+    expect(onIntent).toHaveBeenLastCalledWith({ type: "quitAndStopSyncing" });
+
+    await user.click(screen.getByText("Close this window after DocNest confirms background synchronization is available."));
+    expect(continueRadio).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Continue Syncing in Background" }));
-    expect(onIntent).toHaveBeenNthCalledWith(1, { type: "quitAndStopSyncing" });
-    expect(onIntent).toHaveBeenNthCalledWith(2, { type: "continueInBackground" });
+    expect(onIntent).toHaveBeenLastCalledWith({ type: "continueInBackground" });
+    expect(onIntent).toHaveBeenCalledTimes(2);
+  });
+
+  it("supports normal keyboard radio navigation", async () => {
+    const user = userEvent.setup();
+    renderWithFoundation(
+      <QuitConfirmation snapshot={quitConfirmationMockSnapshot} onCancel={vi.fn()} onIntent={vi.fn()} />,
+    );
+
+    const continueRadio = screen.getByRole("radio", { name: "Continue Syncing in Background" });
+    const quitRadio = screen.getByRole("radio", { name: "Quit and Stop Syncing" });
+    continueRadio.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(quitRadio).toBeChecked();
   });
 
   it("dismissal changes nothing", async () => {
@@ -62,7 +90,7 @@ describe("UI-10 Explicit Quit Confirmation", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Stopping…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Continue Syncing in Background" })).toBeDisabled();
+    screen.getAllByRole("radio").forEach((radio) => expect(radio).toBeDisabled());
 
     rerender(
       <QuitConfirmation
@@ -88,6 +116,11 @@ describe("UI-10 Explicit Quit Confirmation", () => {
     expect(screen.getByText(/has not closed/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onIntent).toHaveBeenCalledWith({ type: "retryContinueInBackground" });
+
+    await user.click(screen.getByText("Stop background synchronization and quit DocNest. Local mirrored files remain intact."));
+    expect(screen.getByRole("radio", { name: "Quit and Stop Syncing" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Quit and Stop Syncing" }));
+    expect(onIntent).toHaveBeenLastCalledWith({ type: "quitAndStopSyncing" });
 
     rerender(
       <QuitConfirmation
