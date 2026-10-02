@@ -33,8 +33,14 @@ export function DocNestApp() {
     () => {
       if (projectKey === null) return null;
 
-      return typeof window !== "undefined" && window.docnest?.projectDetails
-        ? createProjectDetailsLiveService(projectKey, window.docnest.projectDetails)
+      return typeof window !== "undefined"
+        && window.docnest?.projectDetails
+        && window.docnest.sync
+        ? createProjectDetailsLiveService(
+            projectKey,
+            window.docnest.projectDetails,
+            window.docnest.sync,
+          )
         : createProjectDetailsMockService(projectKey);
     },
     [projectKey],
@@ -59,8 +65,13 @@ export function DocNestApp() {
   );
   const dashboardService = useMemo(
     () =>
-      typeof window !== "undefined" && window.docnest?.dashboard
-        ? createDashboardLiveService(window.docnest.dashboard)
+      typeof window !== "undefined"
+        && window.docnest?.dashboard
+        && window.docnest.sync
+        ? createDashboardLiveService(
+            window.docnest.dashboard,
+            window.docnest.sync,
+          )
         : dashboardMockService,
     [],
   );

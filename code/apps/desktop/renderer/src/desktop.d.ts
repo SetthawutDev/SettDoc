@@ -89,6 +89,28 @@ declare global {
     | { type: "chooseMainFolder" }
     | { type: "copyMainFolderPath" };
 
+  interface DocNestDesktopSyncSnapshot {
+    projectKey: string;
+    activity: "idle" | "syncing";
+    latestRun: null | {
+      outcome: "success" | "partialSuccess" | "failed";
+      completedAt: string;
+      counts: {
+        successful: number;
+        skipped: number;
+        failed: number;
+      };
+      hasConflict: boolean;
+      retryAvailable: boolean;
+    };
+  }
+
+  type DocNestDesktopSyncCommand = {
+    type: "runProject";
+    projectKey: string;
+    mode: "incremental" | "refresh_hierarchy" | "full";
+  };
+
   interface Window {
     docnest?: {
       addProject: {
@@ -117,6 +139,12 @@ declare global {
         perform(
           command: DocNestDesktopSettingsCommand,
         ): Promise<DocNestDesktopSettingsSnapshot>;
+      };
+      sync: {
+        getSnapshot(projectKey: string): Promise<DocNestDesktopSyncSnapshot>;
+        perform(
+          command: DocNestDesktopSyncCommand,
+        ): Promise<DocNestDesktopSyncSnapshot>;
       };
     };
   }
