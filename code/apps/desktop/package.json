@@ -1,0 +1,13 @@
+{
+  "name": "@docnest/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main/src/main.cjs",
+  "scripts": {
+    "build": "npm --prefix renderer run build",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}
