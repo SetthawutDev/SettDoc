@@ -99,7 +99,7 @@ function resolveProjectRoot(project, settings) {
   return rootPath;
 }
 
-function registerProjectDetailsIpc() {
+function registerProjectDetailsIpc({ syncCoordinator } = {}) {
   if (registered) return;
   registered = true;
 
@@ -155,11 +155,18 @@ function registerProjectDetailsIpc() {
       switch (command.type) {
         case "removeProjectKeepLocal": {
           const localPath = await getProjectPath(normalizedProjectKey);
+          if (syncCoordinator) {
+            await syncCoordinator.setProjectAutomaticPaused(normalizedProjectKey, true);
+          }
           await repository.removeProject(normalizedProjectKey);
           return { status: "removed", localPath };
         }
         case "setProjectPause":
-          await repository.setProjectPause(normalizedProjectKey, command.paused);
+          if (syncCoordinator) {
+            await syncCoordinator.setProjectAutomaticPaused(normalizedProjectKey, command.paused);
+          } else {
+            await repository.setProjectPause(normalizedProjectKey, command.paused);
+          }
           break;
         case "copyProjectPath": {
           const projectPath = await getProjectPath(normalizedProjectKey);

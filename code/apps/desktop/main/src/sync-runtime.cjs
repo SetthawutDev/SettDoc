@@ -239,7 +239,7 @@ function createSyncRuntime(options = {}) {
     return nativeHelperBuildPromise;
   }
 
-  const repository = new SettingsRepository({
+  const repository = options.repository ?? new SettingsRepository({
     stateDirectory: options.stateDirectory,
   });
   const credentialStore = new MacOSKeychainCredentialStore({
@@ -250,24 +250,14 @@ function createSyncRuntime(options = {}) {
     throw new TypeError("A fetch implementation is required.");
   }
 
-  async function runProject(input) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
-      throw new TypeError("A project sync request is required.");
-    }
-    if (typeof input.projectKey !== "string" || input.projectKey.length === 0) {
-      throw new TypeError("projectKey must be a non-empty string.");
-    }
-    if (!SYNC_MODES.has(input.mode)) {
-      throw new TypeError("mode must be incremental, refresh_hierarchy, or full.");
-    }
-
-    const project = await repository.getProject(input.projectKey);
+  async function prepareProjectStorage(projectKey, requireConnection = false) {
+    const project = await repository.getProject(projectKey);
     if (project === null) {
       throw runtimeError("PROJECT_NOT_FOUND", "The project is not configured.");
     }
 
     const settings = await repository.load();
-    if (settings.connection.status !== "connected") {
+    if (requireConnection && settings.connection.status !== "connected") {
       throw runtimeError("NOTION_DISCONNECTED", "Notion is disconnected.");
     }
     if (settings.mainFolder === null) {
@@ -287,6 +277,21 @@ function createSyncRuntime(options = {}) {
         executor: createSafeFilesystemCommandExecutor(helperExecutable),
       });
     const storage = new SyncProjectStorage({ safeFilesystemFactory });
+    return { project, settings, storageRoot, storage };
+  }
+
+  async function runProject(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new TypeError("A project sync request is required.");
+    }
+    if (typeof input.projectKey !== "string" || input.projectKey.length === 0) {
+      throw new TypeError("projectKey must be a non-empty string.");
+    }
+    if (!SYNC_MODES.has(input.mode)) {
+      throw new TypeError("mode must be incremental, refresh_hierarchy, or full.");
+    }
+
+    const { project, storageRoot, storage } = await prepareProjectStorage(input.projectKey, true);
     const existing = await storage.load({
       storageRoot,
       projectId: project.rootPageId,
@@ -324,7 +329,25 @@ function createSyncRuntime(options = {}) {
     });
   }
 
-  return { runProject };
+  async function getCommittedState(projectKey) {
+    const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
+    const snapshot = await storage.load({
+      storageRoot,
+      projectId: project.rootPageId,
+      rootPageId: project.rootPageId,
+    });
+    if (snapshot.status !== "ready") {
+      throw runtimeError("STORAGE_UNAVAILABLE", "The committed sync state is unavailable.");
+    }
+    return snapshot.project;
+  }
+
+  async function applyRemovalCandidate(projectKey, candidate) {
+    const { storageRoot, storage } = await prepareProjectStorage(projectKey);
+    return storage.applyRemovalCandidate({ storageRoot, candidate });
+  }
+
+  return { runProject, getCommittedState, applyRemovalCandidate };
 }
 
 module.exports = {

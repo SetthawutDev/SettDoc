@@ -63,7 +63,7 @@ async function validateNotionConnection(token) {
   }
 }
 
-function registerSettingsIpc() {
+function registerSettingsIpc({ syncCoordinator } = {}) {
   if (registered) return;
   registered = true;
 
@@ -117,7 +117,11 @@ function registerSettingsIpc() {
         await repository.setStartAtLogin(command.enabled);
         break;
       case "setGlobalPause":
-        await repository.setGlobalPause(command.paused);
+        if (syncCoordinator) {
+          await syncCoordinator.setGlobalAutomaticPaused(command.paused);
+        } else {
+          await repository.setGlobalPause(command.paused);
+        }
         break;
       case "chooseMainFolder": {
         const result = await dialog.showOpenDialog({
