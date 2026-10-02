@@ -14,11 +14,15 @@ function hasExactKeys(value, expectedKeys) {
 
 function validateSyncCommand(command) {
   if (command === null || typeof command !== "object" || Array.isArray(command)
-    || !hasExactKeys(command, ["type", "projectKey", "mode"])
-    || command.type !== "runProject"
     || typeof command.projectKey !== "string"
-    || command.projectKey.length === 0
-    || !SYNC_MODES.has(command.mode)) {
+    || command.projectKey.length === 0) {
+    throw new TypeError("Invalid sync command.");
+  }
+  const valid = command.type === "runProject"
+    ? hasExactKeys(command, ["type", "projectKey", "mode"]) && SYNC_MODES.has(command.mode)
+    : (command.type === "cancelProject" || command.type === "retryProject")
+      && hasExactKeys(command, ["type", "projectKey"]);
+  if (!valid) {
     throw new TypeError("Invalid sync command.");
   }
   return command;

@@ -7,6 +7,7 @@ import {
 const idleSnapshot: DocNestDesktopSyncSnapshot = {
   projectKey: "project-1",
   activity: "idle",
+  activeMode: null,
   latestRun: null,
 };
 
@@ -14,6 +15,8 @@ describe("project sync live mapping", () => {
   it("maps idle and syncing activity", () => {
     expect(mapDesktopProjectSyncSnapshot(idleSnapshot)).toEqual({
       activity: "idle",
+      activeMode: null,
+      cancelable: false,
       latestRun: undefined,
       hasConflict: false,
       progress: undefined,
@@ -21,8 +24,11 @@ describe("project sync live mapping", () => {
     expect(mapDesktopProjectSyncSnapshot({
       ...idleSnapshot,
       activity: "syncing",
+      activeMode: "incremental",
     })).toEqual({
       activity: "syncing",
+      activeMode: "incremental",
+      cancelable: true,
       latestRun: undefined,
       hasConflict: false,
       progress: {
@@ -32,7 +38,7 @@ describe("project sync live mapping", () => {
     });
   });
 
-  it("maps latest run data without retry metadata", () => {
+  it("preserves latest run retry metadata", () => {
     const mapped = mapDesktopProjectSyncSnapshot({
       ...idleSnapshot,
       latestRun: {
@@ -48,8 +54,9 @@ describe("project sync live mapping", () => {
       outcome: "partialSuccess",
       when: "2026-10-02T12:00:00.000Z",
       counts: { successful: 3, skipped: 2, failed: 1 },
+      retryAvailable: true,
     });
-    expect(mapped.latestRun).not.toHaveProperty("retryAvailable");
+    expect(mapped.latestRun?.retryAvailable).toBe(true);
   });
 
   it("maps conflict state from the latest run", () => {
@@ -94,3 +101,18 @@ describe("project sync live mapping", () => {
     expect(resolveLiveProjectCondition(input)).toBe(expected);
   });
 });
+
+ it("maps canceling with its active mode and disables Cancel", () => {
+   expect(mapDesktopProjectSyncSnapshot({
+     ...idleSnapshot,
+     activity: "canceling",
+     activeMode: "refresh_hierarchy",
+   })).toEqual({
+     activity: "canceling",
+     activeMode: "refresh_hierarchy",
+     cancelable: false,
+     latestRun: undefined,
+     hasConflict: false,
+     progress: { kind: "indeterminate", stage: "Canceling…" },
+   });
+ });

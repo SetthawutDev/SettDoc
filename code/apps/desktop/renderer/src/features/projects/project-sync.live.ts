@@ -1,8 +1,6 @@
 import type {
-  LatestRun,
-  ProjectActivity,
+  LiveProjectSyncSnapshot,
   ProjectCondition,
-  ProjectProgress,
 } from "./project-sync.types";
 
 export type DesktopSyncApi = NonNullable<Window["docnest"]>["sync"];
@@ -14,18 +12,13 @@ export function toDesktopSyncMode(mode: SyncMode) {
     : mode;
 }
 
-interface LiveProjectSyncSnapshot {
-  activity: ProjectActivity;
-  latestRun?: LatestRun;
-  hasConflict: boolean;
-  progress?: ProjectProgress;
-}
-
 export function mapDesktopProjectSyncSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
 ): LiveProjectSyncSnapshot {
   return {
     activity: snapshot.activity,
+    cancelable: snapshot.activity === "syncing",
+    activeMode: snapshot.activeMode,
     latestRun: snapshot.latestRun === null
       ? undefined
       : {
@@ -36,11 +29,14 @@ export function mapDesktopProjectSyncSnapshot(
             skipped: snapshot.latestRun.counts.skipped,
             failed: snapshot.latestRun.counts.failed,
           },
+          retryAvailable: snapshot.latestRun.retryAvailable,
         },
     hasConflict: snapshot.latestRun?.hasConflict === true,
     progress: snapshot.activity === "syncing"
       ? { kind: "indeterminate", stage: "Synchronizing…" }
-      : undefined,
+      : snapshot.activity === "canceling"
+        ? { kind: "indeterminate", stage: "Canceling…" }
+        : undefined,
   };
 }
 

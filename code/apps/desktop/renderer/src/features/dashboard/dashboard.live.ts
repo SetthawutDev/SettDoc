@@ -91,6 +91,7 @@ export function createDashboardLiveService(
         return {
           ...project,
           activity: sync.activity,
+          cancelable: sync.cancelable,
           condition: resolveLiveProjectCondition({
             storage: snapshot.storage,
             connection: snapshot.connection,
@@ -119,6 +120,7 @@ export function createDashboardLiveService(
           ? {
               ...project,
               activity: "syncing",
+              cancelable: true,
               progress: { kind: "indeterminate", stage: "Synchronizing…" },
             }
           : project
@@ -133,14 +135,23 @@ export function createDashboardLiveService(
     },
 
     async perform(intent) {
-      if (intent.type === "syncProject") {
+      if (intent.type === "cancelRun") {
+        await syncApi.perform({ type: "cancelProject", projectKey: intent.projectKey });
+        cachedSnapshot = await loadSnapshot();
+        emitSnapshot(cachedSnapshot);
+        return;
+      }
+
+      if (intent.type === "syncProject" || intent.type === "retryProject") {
         if (cachedSnapshot === null) await loadSnapshot();
         emitProjectSyncing(intent.projectKey);
-        await syncApi.perform({
-          type: "runProject",
-          projectKey: intent.projectKey,
-          mode: toDesktopSyncMode(intent.mode),
-        });
+        await syncApi.perform(intent.type === "retryProject"
+          ? { type: "retryProject", projectKey: intent.projectKey }
+          : {
+              type: "runProject",
+              projectKey: intent.projectKey,
+              mode: toDesktopSyncMode(intent.mode),
+            });
         cachedSnapshot = await loadSnapshot();
         emitSnapshot(cachedSnapshot);
         return;

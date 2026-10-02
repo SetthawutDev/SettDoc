@@ -128,17 +128,18 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   const gate = deferred();
   const result = { mode: "full", outcome: "success", summary: { committed: 2 }, removalCandidates: [] };
   const h = harness({ run: () => gate.promise });
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", latestResult: null });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, latestResult: null });
   const first = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
   const second = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
   assert.equal(first, second);
   await h.coordinator.evaluate();
   assert.equal(h.calls.length, 1);
   assert.equal(h.coordinator.getProjectState("root-a").activity, "syncing");
+  assert.equal(h.coordinator.getProjectState("root-a").activeMode, "full");
   gate.resolve(result);
   assert.deepEqual(await first, result);
   await h.coordinator.whenIdle();
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", latestResult: result });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, latestResult: result });
 });
 
 test("successful automatic Full applies each removal once and clears candidates", async () => {
@@ -179,6 +180,8 @@ test("cancelProject aborts the active runtime signal and clears the active write
   await Promise.resolve();
   assert.equal(h.coordinator.cancelProject("root-a"), true);
   assert.equal(h.calls[0].signal.aborted, true);
+  assert.equal(h.coordinator.getProjectState("root-a").activity, "canceling");
+  assert.equal(h.coordinator.getProjectState("root-a").activeMode, "full");
   await running;
   assert.equal(h.coordinator.getProjectState("root-a").activity, "idle");
   assert.equal(h.coordinator.cancelProject("root-a"), false);
@@ -191,4 +194,48 @@ test("runtime rejection retains a failure result and allows a subsequent writer"
   assert.equal(h.coordinator.getProjectState("root-a").latestResult.outcome, "failed");
   await assert.rejects(h.coordinator.runProject({ projectKey: "root-a", mode: "full" }), /sync failed/);
   assert.equal(h.calls.length, 2);
+});
+
+for (const mode of ["incremental", "refresh_hierarchy", "full"]) {
+  test(`retry preserves the previous ${mode} mode, including canceled runs`, async () => {
+    const h = harness({ run: (input) => ({ mode: input.mode, outcome: "canceled", removalCandidates: [] }) });
+    await h.coordinator.runProject({ projectKey: "root-a", mode });
+    await h.coordinator.retryProject("root-a");
+    assert.deepEqual(h.calls.map((input) => input.mode), [mode, mode]);
+    assert.notEqual(h.calls[0].signal, h.calls[1].signal);
+  });
+}
+
+test("retry rejects missing or invalid previous modes without guessing", async () => {
+  const h = harness({ run: () => ({ mode: "invalid", outcome: "failed", removalCandidates: [] }) });
+  await assert.rejects(h.coordinator.retryProject("root-a"), { code: "NO_RETRY_AVAILABLE" });
+  assert.equal(h.calls.length, 0);
+  await h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
+  await assert.rejects(h.coordinator.retryProject("root-a"), { code: "NO_RETRY_AVAILABLE" });
+  assert.equal(h.calls.length, 1);
+});
+
+test("retry while active shares the active promise", async () => {
+  const gate = deferred();
+  const h = harness({ run: () => gate.promise });
+  const running = h.coordinator.runProject({ projectKey: "root-a", mode: "refresh_hierarchy" });
+  assert.equal(h.coordinator.retryProject("root-a"), running);
+  await Promise.resolve();
+  assert.equal(h.calls.length, 1);
+  gate.resolve({ mode: "refresh_hierarchy", outcome: "success", removalCandidates: [] });
+  await running;
+});
+
+test("sync commands accept only their exact keys", () => {
+  const { validateSyncCommand } = require("../../code/packages/shared-contracts/src/desktop-sync.cjs");
+  for (const type of ["runProject", "cancelProject", "retryProject"]) {
+    const command = { type, projectKey: "root-a", ...(type === "runProject" ? { mode: "full" } : {}) };
+    assert.equal(validateSyncCommand(command), command);
+    assert.throws(() => validateSyncCommand({ ...command, extra: true }), TypeError);
+    assert.throws(() => validateSyncCommand({ ...command, projectKey: "" }), TypeError);
+  }
+  assert.throws(() => validateSyncCommand({ type: "cancelProject", projectKey: "root-a", mode: "full" }), TypeError);
+  assert.throws(() => validateSyncCommand({ type: "runProject", projectKey: "root-a" }), TypeError);
+  assert.throws(() => validateSyncCommand({ type: "runProject", projectKey: "root-a", mode: "invalid" }), TypeError);
+  assert.throws(() => validateSyncCommand({ type: "other", projectKey: "root-a" }), TypeError);
 });
