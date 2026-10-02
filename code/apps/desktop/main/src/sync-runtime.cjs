@@ -238,6 +238,20 @@ function createSyncRuntime(options = {}) {
       realMainFolder,
       project.relativeMirrorFolder,
     );
+    const storage = new SyncProjectStorage();
+    const existing = await storage.load({
+      storageRoot,
+      projectId: project.rootPageId,
+      rootPageId: project.rootPageId,
+    });
+    let effectiveMode = input.mode;
+    if (input.mode === "incremental"
+      && existing.status === "ready"
+      && existing.project
+      && Array.isArray(existing.project.authoritativeHierarchy)
+      && existing.project.authoritativeHierarchy.length === 0) {
+      effectiveMode = "full";
+    }
     const token = await credentialStore.readToken();
     const notionApi = createNotionApi(fetchImpl, token);
     const reader = new NotionReader({ api: notionApi });
@@ -246,7 +260,6 @@ function createSyncRuntime(options = {}) {
       notionApi,
       download: createDownloadAdapter(fetchImpl),
     });
-    const storage = new SyncProjectStorage();
     const engine = new SyncEngine({
       reader,
       hierarchyDiscovery,
@@ -258,7 +271,7 @@ function createSyncRuntime(options = {}) {
       projectId: project.rootPageId,
       rootPageId: project.rootPageId,
       storageRoot,
-      mode: input.mode,
+      mode: effectiveMode,
       signal: input.signal,
     });
   }
