@@ -51,3 +51,11 @@ tasks:
     prepared_against: 1d3d878661545918e168dfa7096c7a5c2058005f
     prompt: agents/integration/implementation-queue/I28-macos-system-appearance-and-ui-polish.md
     expected_commit: "feat(desktop): support system appearance and polish macOS UI"
+
+  - id: I29
+    title: Persistence and Restart Recovery
+    status: queued
+    depends_on: [I28]
+    prepared_against: 4c8ae42fa473f82e1b5e333b1d0e90c1b332c12d
+    prompt: agents/integration/implementation-queue/I29-persistence-and-restart-recovery.md
+    expected_commit: "feat(desktop): persist run state and harden restart recovery"
