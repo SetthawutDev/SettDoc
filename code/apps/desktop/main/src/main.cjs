@@ -39,7 +39,20 @@ app.whenReady().then(async () => {
   const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData") });
   syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
   registerConflictsIpc({ runtime });
-  registerSettingsIpc({ syncCoordinator });
+  const { createStorageChangeService } = require("./storage-change.cjs");
+  const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
+  const { dialog } = require("electron");
+  const { registerStorageChangeIpc } = require("./storage-change-ipc.cjs");
+  const storageChange = createStorageChangeService({
+    repository: new SettingsRepository({ stateDirectory: app.getPath("userData") }), syncCoordinator,
+    createFilesystem: runtime.createMigrationFilesystem,
+    pickFolder: async () => {
+      const result = await dialog.showOpenDialog({ properties: ["openDirectory"] });
+      return result.canceled ? null : result.filePaths[0];
+    },
+  });
+  registerStorageChangeIpc({ service: storageChange });
+  registerSettingsIpc({ syncCoordinator, storageChange });
   registerAddProjectIpc({ syncCoordinator });
   registerDashboardIpc({ syncCoordinator, runtime });
   registerProjectDetailsIpc({ syncCoordinator, runtime });

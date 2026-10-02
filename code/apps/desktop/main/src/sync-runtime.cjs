@@ -425,9 +425,11 @@ function createSyncRuntime(options = {}) {
     catch { return false; }
   }
 
+  let storageChanging = false;
   const removingProjects = new Set();
   const projectOperations = new Map();
   function trackProjectOperation(projectKey, operation) {
+    if (storageChanging) return Promise.reject(runtimeError("STORAGE_BUSY", "Storage is being changed."));
     if (removingProjects.has(projectKey)) {
       return Promise.reject(runtimeError("PROJECT_REMOVING", "The project is being removed."));
     }
@@ -442,6 +444,7 @@ function createSyncRuntime(options = {}) {
   }
   function beginProjectRemoval(projectKey) {
     validateConflictProjectKey(projectKey);
+    if (storageChanging) throw runtimeError("STORAGE_BUSY", "Storage is being changed.");
     if (removingProjects.has(projectKey)) throw runtimeError("PROJECT_REMOVING", "The project is being removed.");
     removingProjects.add(projectKey);
     return {
@@ -464,7 +467,19 @@ function createSyncRuntime(options = {}) {
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
     return storage.cleanupProject({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
   }
-  return { runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
+  function beginStorageChange() {
+    if (storageChanging || removingProjects.size > 0) throw runtimeError("STORAGE_BUSY", "Storage is busy.");
+    storageChanging = true;
+    return {
+      wait: () => Promise.allSettled([...projectOperations.values()].flatMap((operations) => [...operations])),
+      release: () => { storageChanging = false; displayedConflicts.clear(); },
+    };
+  }
+  async function createMigrationFilesystem(rootPath) {
+    const helperExecutable = await ensureNativeHelper();
+    return new MacOSSafeFilesystem({ rootPath, helperExecutable, executor: createSafeFilesystemCommandExecutor(helperExecutable) });
+  }
+  return { beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
     resolveConflict, hasUnresolvedConflict, beginProjectRemoval, cleanupProject };
 }
 

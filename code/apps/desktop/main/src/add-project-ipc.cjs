@@ -262,13 +262,16 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
     }
     const projectKey = validated.rootPageId;
     try {
-      await repository.addProject({
+      if (syncCoordinator.isStorageChanging?.()) throw new Error("Storage is busy");
+      const register = () => repository.addProject({
         rootPageId: validated.rootPageId,
         rootPageUrl: validated.notionRootUrl,
         displayTitle: validated.pageTitle,
         relativeMirrorFolder: validated.mirrorFolderName,
         paused: false,
       });
+      if (syncCoordinator.withProjectRegistration) await syncCoordinator.withProjectRegistration(register);
+      else await register();
     } catch {
       const existing = (await repository.listProjects()).find((project) => identity(project.rootPageId) === identity(projectKey));
       if (existing) setDuplicate(existing);
@@ -316,10 +319,11 @@ function registerAddProjectIpc({ syncCoordinator }) {
   ipcMain.handle(ADD_PROJECT_IPC_CHANNELS.perform, async (_event, input) => {
     const command = validateAddProjectCommand(input);
     if (command.type !== "chooseDestination") return service.perform(command);
+    if ((await repository.load()).mainFolder !== null || syncCoordinator.isStorageChanging()) return service.getSnapshot();
     const result = await dialog.showOpenDialog({ properties: ["openDirectory"] });
     const selectedPath = result.filePaths[0];
     if (!result.canceled && typeof selectedPath === "string" && selectedPath.length > 0) {
-      await repository.setMainFolder(path.resolve(selectedPath));
+      if ((await repository.load()).mainFolder === null && !syncCoordinator.isStorageChanging()) await repository.setMainFolder(await fs.realpath(selectedPath));
     }
     return service.getSnapshot();
   });

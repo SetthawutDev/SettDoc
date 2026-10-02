@@ -5,9 +5,10 @@ import type { SettingsIntent, SettingsService } from "./settings.types";
 export interface SettingsControllerProps {
   service: SettingsService;
   onBack: () => void;
+  onStorageSelected?: () => Promise<void>;
 }
 
-export function SettingsController({ onBack, service }: SettingsControllerProps) {
+export function SettingsController({ onBack, service, onStorageSelected }: SettingsControllerProps) {
   const snapshot = useFrontendSnapshot(service);
 
   if (!snapshot) {
@@ -20,6 +21,7 @@ export function SettingsController({ onBack, service }: SettingsControllerProps)
 
   const handleIntent = async (intent: SettingsIntent) => {
     await service.perform(intent);
+    if (intent.type === "changeStorageLocation") await onStorageSelected?.();
   };
 
   return (

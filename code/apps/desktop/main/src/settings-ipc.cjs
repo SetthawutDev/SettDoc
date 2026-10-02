@@ -2,8 +2,7 @@
 
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
-const path = require("node:path");
-const { app, clipboard, dialog, ipcMain } = require("electron");
+const { app, clipboard, ipcMain } = require("electron");
 const {
   SETTINGS_IPC_CHANNELS,
   validateSettingsCommand,
@@ -63,7 +62,7 @@ async function validateNotionConnection(token) {
   }
 }
 
-function registerSettingsIpc({ syncCoordinator } = {}) {
+function registerSettingsIpc({ syncCoordinator, storageChange } = {}) {
   if (registered) return;
   registered = true;
 
@@ -124,13 +123,7 @@ function registerSettingsIpc({ syncCoordinator } = {}) {
         }
         break;
       case "chooseMainFolder": {
-        const result = await dialog.showOpenDialog({
-          properties: ["openDirectory"],
-        });
-        const selectedPath = result.filePaths[0];
-        if (!result.canceled && typeof selectedPath === "string" && selectedPath.length > 0) {
-          await repository.setMainFolder(path.resolve(selectedPath));
-        }
+        if (storageChange) await storageChange.perform({ type: "selectCandidate" });
         break;
       }
       case "copyMainFolderPath": {

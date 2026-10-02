@@ -16,6 +16,7 @@ export interface ChangeStorageSnapshot {
   newPath: string;
   phase: ChangeStoragePhase;
   progress?: ProgressValue;
+  recoveryRequired?: boolean;
 }
 
 export type ChangeStorageIntent =
