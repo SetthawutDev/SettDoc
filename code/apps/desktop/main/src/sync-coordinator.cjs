@@ -13,8 +13,19 @@ function createDesktopSyncCoordinator(options = {}) {
   const runtime = options.runtime ?? createSyncRuntime({ stateDirectory: options.stateDirectory, repository });
   const activeRuns = new Map();
   const latestRuns = new Map();
+  const removalBarriers = new Set();
+  const removedProjects = new Set();
+  const removingError = () => Object.assign(new Error("The project is being removed."), { code: "PROJECT_REMOVING" });
 
   function executeProject({ projectKey, mode, signal }) {
+    if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
+    if (removedProjects.has(projectKey)) {
+      return repository.getProject(projectKey).then((project) => {
+        if (!project) throw Object.assign(new Error("The project is not registered."), { code: "PROJECT_NOT_FOUND" });
+        removedProjects.delete(projectKey);
+        return executeProject({ projectKey, mode, signal });
+      });
+    }
     const active = activeRuns.get(projectKey);
     if (active) return active.promise;
     const controller = new AbortController();
@@ -24,6 +35,7 @@ function createDesktopSyncCoordinator(options = {}) {
     else signal?.addEventListener("abort", abort, { once: true });
     const promise = Promise.resolve().then(async () => {
       try {
+        if (removalBarriers.has(projectKey)) throw removingError();
         const result = await runtime.runProject({
           projectKey, mode, signal: controller.signal,
           onProgress(progress, effectiveMode) {
@@ -75,7 +87,7 @@ function createDesktopSyncCoordinator(options = {}) {
       async listProjects() {
         const settings = await repository.load();
         if (settings.connection.status !== "connected" || settings.mainFolder === null) return [];
-        return settings.projects.map((project) => ({
+        return settings.projects.filter((project) => !removalBarriers.has(project.rootPageId)).map((project) => ({
           projectId: project.rootPageId,
           rootPageId: project.rootPageId,
           storageRoot: path.join(settings.mainFolder, project.relativeMirrorFolder),
@@ -111,6 +123,7 @@ function createDesktopSyncCoordinator(options = {}) {
     },
     runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
     retryProject(projectKey) {
+      if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
       const active = activeRuns.get(projectKey);
       if (active) return active.promise;
       const latestResult = latestRuns.get(projectKey);
@@ -137,6 +150,40 @@ function createDesktopSyncCoordinator(options = {}) {
       active.cancelRequested = true;
       active.controller.abort();
       return true;
+    },
+    async withProjectRemoval(projectKey, operation) {
+      if (removalBarriers.has(projectKey)) throw removingError();
+      removalBarriers.add(projectKey);
+      let previousPaused;
+      let removed = false;
+      let runtimeBarrier;
+      try {
+        runtimeBarrier = runtime.beginProjectRemoval(projectKey);
+        const project = await repository.getProject(projectKey);
+        if (!project) throw Object.assign(new Error("The project is not registered."), { code: "PROJECT_NOT_FOUND" });
+        previousPaused = project.paused;
+        await scheduler.setProjectAutomaticPaused(projectKey, true);
+        const active = activeRuns.get(projectKey);
+        if (active) {
+          active.cancelRequested = true;
+          active.controller.abort();
+          await active.promise.catch(() => {});
+        }
+        await runtimeBarrier?.wait();
+        const result = await operation();
+        removed = true;
+        removedProjects.add(projectKey);
+        return result;
+      } finally {
+        try {
+          if (!removed && previousPaused !== undefined && await repository.getProject(projectKey)) {
+            await scheduler.setProjectAutomaticPaused(projectKey, previousPaused);
+          }
+        } finally {
+          runtimeBarrier?.release();
+          removalBarriers.delete(projectKey);
+        }
+      }
     },
     setGlobalAutomaticPaused: (paused) => scheduler.setGlobalAutomaticPaused(paused),
     setProjectAutomaticPaused: (projectKey, paused) => scheduler.setProjectAutomaticPaused(projectKey, paused),

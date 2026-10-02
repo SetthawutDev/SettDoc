@@ -16,6 +16,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
   const isFirstStep = snapshot.phase === "confirm";
   const isChoosing = snapshot.phase === "chooseFiles";
   const isDeleting = snapshot.phase === "deleting";
+  const isPending = isDeleting || snapshot.pending === true;
   const isComplete = snapshot.phase === "keptFiles" || snapshot.phase === "deletedManagedFiles";
   const deletionAvailable = snapshot.managedDeletionAvailable !== false;
   const effectiveChoice = deletionAvailable ? localFilesChoice : "keep";
@@ -38,10 +39,10 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
           </span>
         </>
       }
-      onDismiss={isDeleting ? undefined : isComplete ? onRemoved ?? onCancel : onCancel}
+      onDismiss={isPending ? undefined : isComplete ? onRemoved ?? onCancel : onCancel}
       actions={
         <>
-          {!isComplete ? <Button disabled={isDeleting} onClick={onCancel}>Cancel</Button> : null}
+          {!isComplete ? <Button disabled={isPending} onClick={onCancel}>Cancel</Button> : null}
           <div className="dn-remove-project__primary-actions">
             {isFirstStep ? (
               <Button variant="primary" onClick={() => onIntent({ type: "continue" })}>
@@ -50,6 +51,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
             ) : null}
             {isChoosing ? (
               <Button
+                disabled={isPending}
                 variant={effectiveChoice === "deleteManaged" ? "destructive" : "primary"}
                 onClick={() => onIntent({ type: "removeProject", localFiles: effectiveChoice })}
               >
@@ -90,7 +92,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
             <Callout title="Notion Content Is Unchanged" tone="neutral">
               Removing this project never deletes Notion pages or remote content.
             </Callout>
-            <fieldset className="dn-remove-project__choice-group">
+            <fieldset className="dn-remove-project__choice-group" disabled={isPending}>
               <legend className="dn-remove-project__choice-label">Select local mirror action</legend>
               <div className="dn-remove-project__choices">
               <label className="dn-remove-project__choice dn-remove-project__safe-choice">
@@ -159,7 +161,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
 
         {snapshot.phase === "failure" ? (
           <Callout title="Project Was Not Removed" tone="error">
-            The project configuration and local files are unchanged. Cancel and try again later.
+            The project is still registered. Some managed files may already have been removed. Cancel and try again later.
           </Callout>
         ) : null}
       </div>

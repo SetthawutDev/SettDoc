@@ -8,6 +8,7 @@ const NATIVE_PATH_MAX_BYTES = 1024;
 
 const SAFE_FILESYSTEM_ERROR_CODES = Object.freeze({
   NOT_FOUND: "NOT_FOUND",
+  DIRECTORY_NOT_EMPTY: "DIRECTORY_NOT_EMPTY",
   ALREADY_EXISTS: "ALREADY_EXISTS",
   IDENTITY_CHANGED: "IDENTITY_CHANGED",
   UNSUPPORTED_FILESYSTEM: "UNSUPPORTED_FILESYSTEM",
@@ -304,6 +305,12 @@ class MacOSSafeFilesystem {
       ),
       operation,
     );
+  }
+
+  async removeEmptyDirectory(relativePath) {
+    const operation = "remove_empty_directory";
+    return validateMutation(await this.execute(operation,
+      ["remove-empty-directory", this.rootPath, requireRelativePath(relativePath, operation)], true), operation);
   }
 
   async publishExclusive(candidateRelativePath, targetRelativePath) {

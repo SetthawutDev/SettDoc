@@ -858,6 +858,17 @@ class SafePageCommitter {
     }));
   }
 
+  async cleanupProject({ storageRoot, projectId, rootPageId }) {
+    if (!this.safeManagedMutationCommitter) {
+      throw new SafePageCommitError("SAFE_FILESYSTEM_REQUIRED", "Project cleanup requires SafeFilesystem.");
+    }
+    return this.withSyncRunLock(storageRoot, (root) => this.withProjectLock(root, async () => {
+      const recovery = await this.recoverLocked(root);
+      if (recovery.status === "conflict") throw new SafePageCommitError("RECOVERY_REQUIRED", "Project cleanup requires recovery.");
+      return this.safeManagedMutationCommitter.cleanupProject({ storageRoot: root, projectId, rootPageId });
+    }));
+  }
+
   async recover(storageRoot) {
     const root = await this.requireStorageRoot(storageRoot);
     return this.withProjectLock(root, () => this.recoverLocked(root));

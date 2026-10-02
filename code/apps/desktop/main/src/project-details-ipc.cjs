@@ -154,13 +154,22 @@ function registerProjectDetailsIpc({ syncCoordinator, runtime } = {}) {
       const command = validateProjectDetailsCommand(input);
 
       switch (command.type) {
-        case "removeProjectKeepLocal": {
-          const localPath = await getProjectPath(normalizedProjectKey);
-          if (syncCoordinator) {
-            await syncCoordinator.setProjectAutomaticPaused(normalizedProjectKey, true);
+        case "removeProjectKeepLocal":
+        case "removeProjectDeleteManaged": {
+          try {
+            if (!syncCoordinator?.withProjectRemoval) throw new Error("Project removal is unavailable.");
+            return await syncCoordinator.withProjectRemoval(normalizedProjectKey, async () => {
+              await getProjectAndSettings(normalizedProjectKey);
+              if (command.type === "removeProjectDeleteManaged") {
+                const result = await runtime.cleanupProject(normalizedProjectKey);
+                if (result.status !== "cleaned") throw new Error("Project cleanup is incomplete.");
+              }
+              await repository.removeProject(normalizedProjectKey);
+              return { status: "removed", localFiles: command.type === "removeProjectKeepLocal" ? "kept" : "deletedManaged" };
+            });
+          } catch {
+            return { status: "failed" };
           }
-          await repository.removeProject(normalizedProjectKey);
-          return { status: "removed", localPath };
         }
         case "setProjectPause":
           if (syncCoordinator) {

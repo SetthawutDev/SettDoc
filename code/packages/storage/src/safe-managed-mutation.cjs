@@ -160,6 +160,12 @@ function validateAuthority(value, operation) {
     if (value !== null) throw new SafeManagedMutationError("INVALID_TRANSACTION", "Relocation authority is invalid.");
     return null;
   }
+  if (operation === "project_cleanup") {
+    if (!exactKeys(value, new Set(["rootPageId"])) || typeof value.rootPageId !== "string" || !value.rootPageId) {
+      throw new SafeManagedMutationError("INVALID_TRANSACTION", "Project cleanup authority is invalid.");
+    }
+    return Object.freeze({ ...value });
+  }
   const keys = new Set(["rootPageId", "completedAt", "generation"]);
   if (!exactKeys(value, keys)
     || typeof value.rootPageId !== "string" || !value.rootPageId
@@ -179,12 +185,12 @@ function validateParticipant(input, operation, transactionId, index) {
   const sourceRelativePath = requirePath(input.sourceRelativePath);
   const destinationRelativePath = requirePath(
     input.destinationRelativePath,
-    operation === "managed_removal",
+    operation !== "relocation",
   );
   if (sourceRelativePath === destinationRelativePath) {
     throw new SafeManagedMutationError("INVALID_TRANSACTION", "A managed mutation cannot move onto itself.");
   }
-  if (operation === "managed_removal") {
+  if (operation !== "relocation") {
     const expectedPrefix = `${QUARANTINE_DIRECTORY}/${transactionId}-${String(index)
       .padStart(4, "0")}-`;
     if (!destinationRelativePath.startsWith(expectedPrefix)) {
@@ -226,7 +232,7 @@ function validateRecord(input) {
   if (!exactKeys(input, RECORD_KEYS)
     || input.schemaVersion !== SCHEMA_VERSION
     || !Number.isInteger(input.recordSequence) || input.recordSequence < 1
-    || !["relocation", "managed_removal"].includes(input.operation)
+    || !["relocation", "managed_removal", "project_cleanup"].includes(input.operation)
     || !Array.isArray(input.participants)
     || !HASH_PATTERN.test(input.nextManifestSha256 || "")
     || !Number.isInteger(input.completedCount) || input.completedCount < 0) {
@@ -247,7 +253,7 @@ function validateRecord(input) {
   }
   const previousEntry = validateEntry(input.previousEntry);
   const nextEntry = input.operation === "relocation" ? validateEntry(input.nextEntry) : null;
-  if ((input.operation === "managed_removal" && input.nextEntry !== null)
+  if ((input.operation !== "relocation" && input.nextEntry !== null)
     || previousEntry.projectId !== input.projectId
     || previousEntry.pageId !== input.pageId
     || previousEntry.ownershipId !== input.ownershipGeneration
@@ -486,6 +492,18 @@ class SafeManagedMutationCommitter {
       };
     }
     const project = (current.projects || []).find((item) => item.projectId === record.projectId);
+    if (record.operation === "project_cleanup") {
+      if (project && project.rootPageId !== record.authority.rootPageId) {
+        throw new SafeManagedMutationError("STALE_AUTHORITY", "Project cleanup authority changed.");
+      }
+      return {
+        ...current,
+        pages: current.pages.filter((entry) => entry.projectId !== record.projectId || entry.pageId !== record.pageId),
+        projects: (current.projects || []).map((item) => item.projectId === record.projectId
+          ? { ...item, content: item.content.filter((page) => page.pageId !== record.pageId) }
+          : item),
+      };
+    }
     if (!project
       || project.rootPageId !== record.authority.rootPageId
       || project.lastFullReconciliationAt !== record.authority.completedAt
@@ -552,11 +570,11 @@ class SafeManagedMutationCommitter {
     });
     await this.publishRecord(root, advanced, safeFilesystem);
     return Object.freeze({
-      status: record.operation === "managed_removal" ? "removed" : "committed",
+      status: record.operation !== "relocation" ? "removed" : "committed",
       operation: record.operation,
       projectId: record.projectId,
       pageId: record.pageId,
-      filesRemoved: record.operation === "managed_removal" ? record.participants.length : undefined,
+      filesRemoved: record.operation !== "relocation" ? record.participants.length : undefined,
       generatedHash: record.nextEntry?.generatedHash,
       transactionId: record.transactionId,
     });
@@ -738,6 +756,80 @@ class SafeManagedMutationCommitter {
     return Object.freeze(results);
   }
 
+  async cleanupProject({ storageRoot, projectId, rootPageId }) {
+    requireIdentity(projectId, "projectId");
+    requireIdentity(rootPageId, "rootPageId");
+    const root = await this.metadata.requireStorageRoot(storageRoot);
+    const recovery = await this.recover({ storageRoot: root });
+    if (recovery.some((item) => !["complete", "committed", "removed"].includes(item.status))) {
+      throw new SafeManagedMutationError("RECOVERY_REQUIRED", "Project cleanup requires recovery.");
+    }
+    const safeFilesystem = await this.safeFilesystem(root);
+    const initial = await this.metadata.observeManifest(root, safeFilesystem);
+    if (!initial) return { status: "cleaned", removed: 0, preserved: 0 };
+    const project = (initial.manifest.projects || []).find((item) => item.projectId === projectId);
+    if (project && project.rootPageId !== rootPageId) {
+      throw new SafeManagedMutationError("STALE_AUTHORITY", "Project cleanup authority changed.");
+    }
+    const entries = initial.manifest.pages.filter((entry) => entry.projectId === projectId)
+      .sort((a, b) => a.targetRelativePath < b.targetRelativePath ? -1 : a.targetRelativePath > b.targetRelativePath ? 1 : 0);
+    let removed = 0, preserved = 0;
+    const directories = new Set();
+    for (const entry of entries) {
+      if (entry.conflict) { preserved += 1; continue; }
+      const current = await this.metadata.observeManifest(root, safeFilesystem);
+      if (!entriesEqual(findEntry(current?.manifest || { pages: [] }, projectId, entry.pageId), entry)) {
+        preserved += 1;
+        continue;
+      }
+      const files = [
+        { kind: "page", sourceRelativePath: entry.targetRelativePath, contentHash: entry.generatedHash },
+        ...(entry.assets || []).map((asset) => ({ kind: "asset", referenceId: asset.referenceId, sourceRelativePath: asset.targetRelativePath, contentHash: asset.contentHash })),
+      ];
+      let verified = true;
+      for (const file of files) {
+        try {
+          const observed = await this.metadata.observeFile(root, file.sourceRelativePath, safeFilesystem);
+          if (!observed || observed.sha256 !== file.contentHash) { verified = false; break; }
+        } catch (error) {
+          if (["PATH_UNSAFE", "UNSAFE_PATH", "INVALID_PATH", "UNEXPECTED_METADATA_OBJECT", "EVIDENCE_UNSTABLE", "IDENTITY_CHANGED", "NOT_FOUND"].includes(error?.code)) { verified = false; break; }
+          throw error;
+        }
+      }
+      if (!verified) { preserved += 1; continue; }
+      const nextManifest = {
+        ...current.manifest,
+        pages: current.manifest.pages.filter((item) => item.projectId !== projectId || item.pageId !== entry.pageId),
+        projects: (current.manifest.projects || []).map((item) => item.projectId === projectId
+          ? { ...item, content: item.content.filter((page) => page.pageId !== entry.pageId) } : item),
+      };
+      const result = await this.commit({ storageRoot: root, operation: "project_cleanup", projectId,
+        pageId: entry.pageId, previousEntry: entry, expectedManifest: current.manifest, nextManifest,
+        authority: { rootPageId }, files });
+      if (result.status === "conflict" && ["unexpected_local_edit", "stale_evidence"].includes(result.reason)) {
+        preserved += 1;
+        continue;
+      }
+      if (result.status !== "removed") throw new SafeManagedMutationError("RECOVERY_REQUIRED", "Project cleanup could not complete safely.");
+      removed += 1;
+      for (const file of files) {
+        let directory = path.posix.dirname(file.sourceRelativePath);
+        while (directory !== ".") {
+          directories.add(directory);
+          directory = path.posix.dirname(directory);
+        }
+      }
+    }
+    // Only ancestors of successfully removed managed files are candidates. Never the root or metadata.
+    for (const directory of [...directories].sort((a, b) => b.split("/").length - a.split("/").length || a.localeCompare(b))) {
+      try { await safeFilesystem.removeEmptyDirectory(directory); }
+      catch (error) {
+        if (!["NOT_FOUND", "DIRECTORY_NOT_EMPTY", "PATH_UNSAFE", "IDENTITY_CHANGED"].includes(error?.code)) throw error;
+      }
+    }
+    return { status: "cleaned", removed, preserved };
+  }
+
   async commit(input) {
     const root = await this.metadata.requireStorageRoot(input.storageRoot);
     const priorRecovery = await this.recover({ storageRoot: root });
@@ -760,7 +852,7 @@ class SafeManagedMutationCommitter {
     );
     const files = input.files;
     const participants = [];
-    await this.ensureLayout(root, safeFilesystem, transactionId);
+    await this.ensureLayout(root, safeFilesystem);
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index];
       const source = requirePath(file.sourceRelativePath);
@@ -769,7 +861,7 @@ class SafeManagedMutationCommitter {
         return Object.freeze({ status: "conflict", reason: "unexpected_local_edit", fileKind: file.kind });
       }
       let destination;
-      if (input.operation === "managed_removal") {
+      if (input.operation !== "relocation") {
         const basename = path.posix.basename(source).replace(/[^A-Za-z0-9._-]/g, "_");
         destination = `${QUARANTINE_DIRECTORY}/${transactionId}-${String(index)
           .padStart(4, "0")}-${basename}`;

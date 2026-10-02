@@ -41,6 +41,10 @@ class SyncProjectStorage {
     this.committer = options.committer || new SafePageCommitter(options);
   }
 
+  cleanupProject(input) {
+    return this.committer.cleanupProject(input);
+  }
+
   runExclusive(storageRoot, operation) {
     return this.committer.withSyncRunLock(storageRoot, operation);
   }

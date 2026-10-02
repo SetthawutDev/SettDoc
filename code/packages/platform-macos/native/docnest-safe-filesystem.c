@@ -745,6 +745,70 @@ static int operation_mutate(
     return DOCNEST_EXIT_OK;
 }
 
+/* Remove only an empty directory via a no-follow, root-anchored parent handle. */
+static int operation_remove_empty_directory(const char *root_path, const char *relative_path) {
+    const char *operation = "remove_empty_directory";
+    char parent_path[PATH_MAX];
+    char *separator;
+    const char *basename;
+    int root_fd;
+    int parent_fd;
+    int saved_errno;
+    struct stat status;
+
+    if (!valid_relative_path(relative_path)) {
+        emit_error(operation, "INVALID_ARGUMENT", 0, MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+        return DOCNEST_EXIT_INVALID_REQUEST;
+    }
+    root_fd = open_root(root_path, operation);
+    if (root_fd < 0) return DOCNEST_EXIT_OPERATION_FAILED;
+    (void)strcpy(parent_path, relative_path);
+    separator = strrchr(parent_path, '/');
+    basename = relative_path;
+    parent_fd = root_fd;
+    if (separator != NULL) {
+        *separator = '\0';
+        basename = strrchr(relative_path, '/') + 1;
+        parent_fd = openat(root_fd, parent_path,
+            O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW_ANY | O_RESOLVE_BENEATH);
+        if (parent_fd < 0) {
+            saved_errno = errno;
+            (void)close(root_fd);
+            return fail_errno(operation, saved_errno, ERROR_CONTEXT_GENERAL,
+                MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+        }
+    }
+    if (fstatat(parent_fd, basename, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+        saved_errno = errno;
+        if (parent_fd != root_fd) (void)close(parent_fd);
+        (void)close(root_fd);
+        return fail_errno(operation, saved_errno, ERROR_CONTEXT_GENERAL,
+            MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+    }
+    if (!S_ISDIR(status.st_mode)) {
+        if (parent_fd != root_fd) (void)close(parent_fd);
+        (void)close(root_fd);
+        emit_error(operation, "PATH_UNSAFE", 0, MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+        return DOCNEST_EXIT_OPERATION_FAILED;
+    }
+    if (unlinkat(parent_fd, basename, AT_REMOVEDIR) != 0) {
+        saved_errno = errno;
+        if (parent_fd != root_fd) (void)close(parent_fd);
+        (void)close(root_fd);
+        if (saved_errno == ENOTEMPTY || saved_errno == EEXIST) {
+            emit_error(operation, "DIRECTORY_NOT_EMPTY", saved_errno, MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+            return DOCNEST_EXIT_OPERATION_FAILED;
+        }
+        return fail_errno(operation, saved_errno, ERROR_CONTEXT_GENERAL,
+            MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+    }
+    if (parent_fd != root_fd) (void)close(parent_fd);
+    (void)close(root_fd);
+    (void)printf("{\"ok\":true,\"operation\":\"remove_empty_directory\",\"atomic\":true,"
+        "\"mutationState\":\"applied\",\"durability\":\"unknown\"}\n");
+    return DOCNEST_EXIT_OK;
+}
+
 static int invalid_request(const char *operation) {
     emit_error(
         operation,
@@ -759,6 +823,10 @@ static int invalid_request(const char *operation) {
 int main(int argc, char *argv[]) {
     if (argc < 2) {
         return invalid_request("request");
+    }
+    if (strcmp(argv[1], "remove-empty-directory") == 0) {
+        if (argc != 4) return invalid_request("remove_empty_directory");
+        return operation_remove_empty_directory(argv[2], argv[3]);
     }
     if (strcmp(argv[1], "capability") == 0) {
         if (argc != 3) {
