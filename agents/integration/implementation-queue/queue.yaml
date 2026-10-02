@@ -1,0 +1,37 @@
+schema_version: 1
+workflow: docnest-core-completion
+session_policy: one_task_per_codex_session
+
+tasks:
+  - id: I23
+    title: Add Project Completeness
+    status: done
+    depends_on: [I22]
+    prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
+    prompt: external_chat
+    expected_commit: "feat(desktop): complete add project flow"
+    completed_commit: ff00d98dedae4adbdc0ea0b23285c05dfd557cf0
+
+  - id: I24
+    title: Storage Location and Coordination
+    status: queued
+    depends_on: [I23]
+    prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
+    prompt: agents/integration/implementation-queue/I24-storage-location-and-coordination.md
+    expected_commit: "feat(desktop): wire safe storage relocation"
+
+  - id: I25
+    title: Frontend UX and NFR Hardening
+    status: queued
+    depends_on: [I24]
+    prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
+    prompt: agents/integration/implementation-queue/I25-frontend-ux-nfr-hardening.md
+    expected_commit: "feat(desktop): harden frontend interaction feedback"
+
+  - id: I26
+    title: Full Core System Testing
+    status: queued
+    depends_on: [I25]
+    prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
+    prompt: agents/integration/implementation-queue/I26-full-core-system-testing.md
+    expected_commit: "test(system): complete core system validation"
