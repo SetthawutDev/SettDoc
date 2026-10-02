@@ -13,8 +13,8 @@ const { planPageAssets } = require("../../code/packages/sync-core/src/asset-plan
 const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
 const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
 const { SyncEngine, SYNC_MODES } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
+
+const { createCommitter, createStorage } = require("../helpers/native-storage.cjs");
 
 const PROJECT_ID = "project-conflict";
 const ROOT_ID = "root-page";
@@ -103,7 +103,7 @@ function entry(value) {
   return value.pages.find((page) => page.projectId === PROJECT_ID && page.pageId === ROOT_ID);
 }
 
-async function seed(root, storage = new SyncProjectStorage()) {
+async function seed(root, storage = createStorage()) {
   const page = normalized("Project", "generated-v1");
   const targetRelativePath = "index.md";
   const assetPlan = planPageAssets({ page, pageRelativeMarkdownPath: targetRelativePath });
@@ -223,7 +223,7 @@ test("Keep Local preserves the bundle and generated baseline across reconstructi
   assert.deepEqual(subject.reader.calls, { metadata: [], content: [] });
   assert.deepEqual(await fs.readFile(path.join(state.root, state.conflicted.targetRelativePath)), markdown);
   assert.deepEqual(await fs.readFile(path.join(state.root, state.conflicted.assets[0].targetRelativePath)), asset);
-  const reconstructed = await new SyncProjectStorage().load({
+  const reconstructed = await createStorage().load({
     storageRoot: state.root,
     projectId: PROJECT_ID,
     rootPageId: ROOT_ID,
@@ -258,7 +258,7 @@ test("Later leaves unresolved protection active for future automatic sync", asyn
     reader,
     hierarchyDiscovery: fakeDiscovery(),
     assetRetriever: assets,
-    storage: new SyncProjectStorage(),
+    storage: createStorage(),
   }).run({
     projectId: PROJECT_ID,
     rootPageId: ROOT_ID,
@@ -285,7 +285,7 @@ for (const mode of Object.values(SYNC_MODES)) {
       reader,
       hierarchyDiscovery: fakeDiscovery(),
       assetRetriever: assets,
-      storage: new SyncProjectStorage(),
+      storage: createStorage(),
       clock: () => FIXED_TIME,
     }).run({
       projectId: PROJECT_ID,
@@ -365,19 +365,15 @@ test("Safe Commit failure preserves the protected local bundle and conflict", as
   const beforePage = await fs.readFile(path.join(state.root, state.conflicted.targetRelativePath));
   const beforeAsset = await fs.readFile(path.join(state.root, state.conflicted.assets[0].targetRelativePath));
   let failed = false;
-  const failingFs = {
-    ...fs,
-    async rename(source, destination) {
-      if (!failed && String(source).includes(".docnest-stage-")
-        && destination === path.join(await fs.realpath(state.root), state.conflicted.targetRelativePath)) {
-        failed = true;
-        throw Object.assign(new Error("synthetic activation failure"), { code: "EIO" });
-      }
-      return fs.rename(source, destination);
-    },
-  };
-  const storage = new SyncProjectStorage({
-    committer: new SafePageCommitter({ fileSystem: failingFs }),
+  const storage = createStorage({
+    committer: createCommitter({
+      safeCommitCheckpoint: async (name) => {
+        if (!failed && name === "before_bundle_participant_mutation") {
+          failed = true;
+          throw Object.assign(new Error("synthetic activation failure"), { code: "ACTIVATION_FAILED" });
+        }
+      },
+    }),
   });
 
   const result = await resolverFor(state, { storage }).resolver.resolve(
@@ -386,6 +382,7 @@ test("Safe Commit failure preserves the protected local bundle and conflict", as
 
   assert.equal(result.status, "failed");
   assert.equal(result.category, "ACTIVATION_FAILED");
+  assert.equal(failed, true);
   assert.deepEqual(await fs.readFile(path.join(state.root, state.conflicted.targetRelativePath)), beforePage);
   assert.deepEqual(await fs.readFile(path.join(state.root, state.conflicted.assets[0].targetRelativePath)), beforeAsset);
   assert.equal(entry(await readManifest(state.root)).conflict.state, "unresolved");

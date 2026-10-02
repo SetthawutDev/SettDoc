@@ -12,8 +12,8 @@ const { planPageAssets } = require("../../code/packages/sync-core/src/asset-plan
 const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
 const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
 const { AssetRetriever } = require("../../code/packages/sync-core/src/asset-retriever.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
+
+const { createCommitter, createStorage } = require("../helpers/native-storage.cjs");
 
 const PROJECT_ID = "project-1";
 const ROOT_ID = "root";
@@ -127,13 +127,13 @@ function engineFor({ reader, discovery, assets, storage, clock = () => FIXED_TIM
     reader,
     hierarchyDiscovery: discovery,
     assetRetriever: assets || fakeAssets(),
-    storage: storage || new SyncProjectStorage(),
+    storage: storage || createStorage(),
     clock,
   });
 }
 
 async function seedProject(root, nodes, records, options = {}) {
-  const storage = options.storage || new SyncProjectStorage();
+  const storage = options.storage || createStorage();
   const plan = planHierarchyPaths({ pages: nodes });
   const content = [];
   for (const planned of plan.pages) {
@@ -826,7 +826,7 @@ test("cancellation during Safe Commit lets the commit reach safety and returns c
   assert.equal(projectState(await manifest(root)).content[0].revision, "r2");
 });
 
-test("failed safe relocation rolls back to the prior committed path", async (t) => {
+test("interruption before native relocation preserves the prior committed path", async (t) => {
   const root = await temporaryStorage(t);
   const nodes = hierarchy(
     { pageId: ROOT_ID, parentPageId: null, title: "Project" },
@@ -837,17 +837,14 @@ test("failed safe relocation rolls back to the prior committed path", async (t) 
   const resolvedRoot = await fs.realpath(root);
   const newTarget = path.join(resolvedRoot, "New", "index.md");
   let failed = false;
-  const failingFs = {
-    ...fs,
-    async rename(source, destination) {
-      if (!failed && destination === newTarget) {
+  const storage = createStorage({ committer: createCommitter({
+    safeCommitCheckpoint: async (name, context) => {
+      if (!failed && name === "before_managed_mutation" && context.operation === "relocation") {
         failed = true;
         throw Object.assign(new Error("Synthetic relocation failure."), { code: "EIO" });
       }
-      return fs.rename(source, destination);
     },
-  };
-  const storage = new SyncProjectStorage({ committer: new SafePageCommitter({ fileSystem: failingFs }) });
+  }) });
   const renamed = nodes.map((node) => node.pageId === "page-1" ? { ...node, title: "New" } : node);
   const result = await engineFor({
     reader: fakeReader(records),
@@ -855,6 +852,7 @@ test("failed safe relocation rolls back to the prior committed path", async (t) 
     storage,
   }).run(request(root, SYNC_MODES.REFRESH_HIERARCHY));
 
+  assert.equal(failed, true);
   assert.equal(result.outcome, "partial_success");
   assert.equal(manifestPage(await manifest(root), "page-1").targetRelativePath,
     seeded.plan.pageTargets["page-1"]);

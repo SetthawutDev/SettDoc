@@ -8,8 +8,8 @@ const { planPageAssets } = require("../../code/packages/sync-core/src/asset-plan
 const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
 const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
 const { SyncEngine, SYNC_MODES } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
+
+const { nativeFilesystem, createCommitter, createStorage } = require("../helpers/native-storage.cjs");
 
 const PROJECT_ID = "project-1";
 const ROOT_ID = "root";
@@ -102,7 +102,7 @@ function candidateFromEntry(entry, overrides = {}) {
 
 async function setupConfirmed(t, options = {}) {
   const root = await temporaryStorage(t);
-  const storage = new SyncProjectStorage();
+  const storage = createStorage();
   await commitPage(storage, root, page(ROOT_ID, "Project"), "index.md");
   const blocks = options.blocks || [
     paragraph("removed-text", "Managed body"),
@@ -353,7 +353,7 @@ test("an unmanaged file inside assets survives removal", async (t) => {
 
 test("a child page directory and files are not recursively removed with its parent", async (t) => {
   const state = await setupConfirmed(t, { assetCount: 0 });
-  const childStorage = new SyncProjectStorage();
+  const childStorage = createStorage();
   await commitPage(
     childStorage,
     state.root,
@@ -367,11 +367,11 @@ test("a child page directory and files are not recursively removed with its pare
   assert.ok(entryFor(await readManifest(state.root), "child"));
 });
 
-test("page and asset directories are removed only when empty", async (t) => {
+test("normal managed removal retains empty mirror directories", async (t) => {
   const state = await setupConfirmed(t);
   await state.storage.applyRemovalCandidate({ storageRoot: state.root, candidate: state.candidate });
-  assert.equal(await exists(path.join(state.root, "Removed", "assets")), false);
-  assert.equal(await exists(path.join(state.root, "Removed")), false);
+  assert.deepEqual(await fs.readdir(path.join(state.root, "Removed", "assets")), []);
+  assert.deepEqual(await fs.readdir(path.join(state.root, "Removed")), ["assets"]);
   await fs.access(state.root);
 });
 
@@ -400,179 +400,149 @@ test("relocation and current hierarchy membership invalidate removal evidence", 
   await fs.access(path.join(state.root, "Renamed", "index.md"));
 });
 
-function crashingCommitter(baseFs, behavior) {
-  return new SafePageCommitter({
-    fileSystem: {
-      ...baseFs,
-      ...behavior,
+// Wrap native methods only; transaction metadata and mutations still use the production helper.
+function observedCommitter(calls, options = {}) {
+  return createCommitter({
+    ...options,
+    safeFilesystemFactory(root) {
+      const native = nativeFilesystem(root);
+      return {
+        inspectEntry: native.inspectEntry.bind(native),
+        publishExclusive: native.publishExclusive.bind(native),
+        exchangeEntries: native.exchangeEntries.bind(native),
+        async moveExclusive(source, destination) {
+          calls.set(source, (calls.get(source) || 0) + 1);
+          if (options.failMove) {
+            throw Object.assign(new Error("stop before native move"), {
+              mutationState: "not_applied", durability: "not_attempted",
+            });
+          }
+          return native.moveExclusive(source, destination);
+        },
+      };
     },
   });
 }
 
-test("interruption before any managed file move restores the prior committed state", async (t) => {
-  const state = await setupConfirmed(t);
-  let failed = false;
-  const committer = crashingCommitter(fs, {
-    async rename(source, destination) {
-      if (!failed && String(destination).includes(".docnest-remove-")) {
-        failed = true;
-        throw Object.assign(new Error("stop before move"), { code: "EIO" });
-      }
-      return fs.rename(source, destination);
-    },
-  });
-  await assert.rejects(
-    committer.removeManagedPage({ storageRoot: state.root, candidate: state.candidate }),
-    (error) => error.code === "REMOVAL_FAILED",
-  );
-  for (const relativePath of state.managedPaths) await fs.access(path.join(state.root, relativePath));
-  assert.equal((await new SafePageCommitter().recover(state.root)).status, "none");
-});
-
-function partialMoveCrashFs(moveCountBeforeCrash) {
-  let removalMoves = 0;
-  let activationFailed = false;
-  let rollbackFailed = false;
-  return {
-    ...fs,
-    async rename(source, destination) {
-      if (!activationFailed && String(destination).includes(".docnest-remove-")) {
-        if (removalMoves === moveCountBeforeCrash) {
-          activationFailed = true;
-          throw Object.assign(new Error("synthetic removal interruption"), { code: "EIO" });
-        }
-        removalMoves += 1;
-      } else if (activationFailed && !rollbackFailed && String(source).includes(".docnest-remove-")) {
-        rollbackFailed = true;
-        throw Object.assign(new Error("process stopped during restoration"), { code: "EIO" });
-      }
-      return fs.rename(source, destination);
-    },
-  };
+async function managedBytes(state) {
+  return Promise.all(state.managedPaths.map((relative) => fs.readFile(path.join(state.root, relative))));
 }
 
-for (const [name, movedBeforeCrash] of [
-  ["Markdown move", 1],
-  ["partial asset moves", 2],
-]) {
-  test(`crash after ${name} is recoverable`, async (t) => {
-    const state = await setupConfirmed(t, { assetCount: 2 });
-    const committer = new SafePageCommitter({ fileSystem: partialMoveCrashFs(movedBeforeCrash) });
-    await assert.rejects(
-      committer.removeManagedPage({ storageRoot: state.root, candidate: state.candidate }),
-    );
-
-    const recovery = await new SafePageCommitter().recover(state.root);
-    assert.equal(recovery.status, "rolled_back");
-    assert.equal(recovery.operation, "managed_removal");
-    for (const relativePath of state.managedPaths) await fs.access(path.join(state.root, relativePath));
-    assert.ok(entryFor(await readManifest(state.root), REMOVED_ID));
-  });
-}
-
-test("crash after all moves before manifest advancement is recoverable", async (t) => {
-  const state = await setupConfirmed(t, { assetCount: 2 });
-  const resolvedRoot = await fs.realpath(state.root);
-  const manifestPath = path.join(resolvedRoot, ".docnest", "manifest.json");
-  let manifestFailed = false;
-  let rollbackFailed = false;
-  const crashingFs = {
-    ...fs,
-    async rename(source, destination) {
-      if (!manifestFailed && destination === manifestPath) {
-        manifestFailed = true;
-        throw Object.assign(new Error("manifest interrupted"), { code: "EIO" });
-      }
-      if (manifestFailed && !rollbackFailed && String(source).includes(".docnest-remove-")) {
-        rollbackFailed = true;
-        throw Object.assign(new Error("restore interrupted"), { code: "EIO" });
-      }
-      return fs.rename(source, destination);
-    },
-  };
-  await assert.rejects(
-    new SafePageCommitter({ fileSystem: crashingFs }).removeManagedPage({
-      storageRoot: state.root,
-      candidate: state.candidate,
-    }),
-  );
-
-  assert.equal((await new SafePageCommitter().recover(state.root)).status, "rolled_back");
-  for (const relativePath of state.managedPaths) await fs.access(path.join(state.root, relativePath));
-  assert.ok(entryFor(await readManifest(state.root), REMOVED_ID));
-});
-
-test("crash after manifest advancement finishes cleanup safely", async (t) => {
-  const state = await setupConfirmed(t);
-  let cleanupFailed = false;
-  const cleanupFs = {
-    ...fs,
-    async rm(target, options) {
-      if (!cleanupFailed && String(target).includes(".docnest-remove-")) {
-        cleanupFailed = true;
-        throw Object.assign(new Error("cleanup interrupted"), { code: "EIO" });
-      }
-      return fs.rm(target, options);
-    },
-  };
-  const result = await new SafePageCommitter({ fileSystem: cleanupFs }).removeManagedPage({
-    storageRoot: state.root,
-    candidate: state.candidate,
-  });
-  assert.equal(result.status, "removed");
-  assert.equal(result.recoveryPending, true);
+async function assertCaptured(state, expected) {
+  for (const relative of state.managedPaths) assert.equal(await exists(path.join(state.root, relative)), false);
+  const directory = path.join(state.root, ".docnest", "quarantine");
+  const captures = await Promise.all((await fs.readdir(directory)).map((name) => fs.readFile(path.join(directory, name))));
+  for (const bytes of expected) assert.ok(captures.some((capture) => capture.equals(bytes)));
   assert.equal(entryFor(await readManifest(state.root), REMOVED_ID), undefined);
+}
 
-  const recovery = await new SafePageCommitter().recover(state.root);
-  assert.equal(recovery.status, "recovered");
-  assert.equal(recovery.operation, "managed_removal");
-  assert.equal((await new SafePageCommitter().recover(state.root)).status, "none");
-});
-
-test("interruption during empty-directory cleanup is idempotently recoverable", async (t) => {
+test("native failure before mutation preserves committed state and recovery evidence", async (t) => {
   const state = await setupConfirmed(t);
-  let cleanupFailed = false;
-  const removedDirectory = path.join(await fs.realpath(state.root), "Removed");
-  const cleanupFs = {
-    ...fs,
-    async rmdir(target) {
-      if (!cleanupFailed && target === removedDirectory) {
-        cleanupFailed = true;
-        throw Object.assign(new Error("directory cleanup interrupted"), { code: "EIO" });
-      }
-      return fs.rmdir(target);
-    },
-  };
-  const result = await new SafePageCommitter({ fileSystem: cleanupFs }).removeManagedPage({
-    storageRoot: state.root,
-    candidate: state.candidate,
+  const before = await managedBytes(state);
+  const manifestBefore = await readManifest(state.root);
+  const calls = new Map();
+  const result = await observedCommitter(calls, { failMove: true }).removeManagedPage({
+    storageRoot: state.root, candidate: state.candidate,
   });
-  assert.equal(result.recoveryPending, true);
-  assert.equal((await new SafePageCommitter().recover(state.root)).status, "recovered");
-  assert.equal(await exists(removedDirectory), false);
-  assert.equal((await new SafePageCommitter().recover(state.root)).status, "none");
+  assert.equal(result.status, "conflict");
+  assert.equal(result.reason, "managed_mutation_not_applied");
+  assert.equal(calls.size, 1);
+  assert.deepEqual(await managedBytes(state), before);
+  assert.deepEqual(await readManifest(state.root), manifestBefore);
+  assert.equal((await createCommitter().recover(state.root)).status, "conflict");
+  assert.deepEqual(await managedBytes(state), before);
+  assert.deepEqual(await readManifest(state.root), manifestBefore);
+  assert.ok((await fs.readdir(path.join(state.root, ".docnest", "managed-mutations"))).length);
 });
 
-test("manifest advances only after every managed active path is absent", async (t) => {
-  const state = await setupConfirmed(t, { assetCount: 2 });
-  const resolvedRoot = await fs.realpath(state.root);
-  const manifestPath = path.join(resolvedRoot, ".docnest", "manifest.json");
-  let safeAtManifest = false;
-  const observingFs = {
-    ...fs,
-    async rename(source, destination) {
-      if (destination === manifestPath) {
-        safeAtManifest = (await Promise.all(state.managedPaths.map((relativePath) =>
-          exists(path.join(resolvedRoot, relativePath))))).every((present) => present === false);
-      }
-      return fs.rename(source, destination);
-    },
-  };
-  await new SafePageCommitter({ fileSystem: observingFs }).removeManagedPage({
-    storageRoot: state.root,
-    candidate: state.candidate,
+for (const [name, checkpoint, index] of [
+  ["Markdown move", "after_managed_mutation", 0],
+  ["partial asset moves", "after_managed_mutation", 1],
+  ["all moves before manifest advancement", "before_managed_manifest_publication", null],
+]) {
+  test(`native interruption after ${name} recovers without replaying proven moves`, async (t) => {
+    const state = await setupConfirmed(t, { assetCount: 2 });
+    const before = await managedBytes(state);
+    const manifestBefore = await readManifest(state.root);
+    const neighbor = path.join(state.root, "Removed", "assets", "user.txt");
+    await fs.writeFile(neighbor, "keep");
+    const calls = new Map();
+    let stopped = false;
+    const committer = observedCommitter(calls, {
+      safeCommitCheckpoint: async (name, context) => {
+        if (name === checkpoint && (index === null || context.participantIndex === index)) {
+          stopped = true;
+          throw new Error("synthetic process stop");
+        }
+      },
+    });
+    await assert.rejects(committer.removeManagedPage({
+      storageRoot: state.root, candidate: state.candidate,
+    }), /synthetic process stop/);
+    assert.equal(stopped, true);
+    assert.deepEqual(await readManifest(state.root), manifestBefore);
+    assert.equal(calls.size, index === null ? state.managedPaths.length : index + 1);
+    assert.equal((await observedCommitter(calls).recover(state.root)).status, "recovered");
+    await assertCaptured(state, before);
+    assert.equal(await fs.readFile(neighbor, "utf8"), "keep");
+    for (const relative of state.managedPaths) assert.equal(calls.get(relative), 1);
+    assert.equal((await observedCommitter(calls).recover(state.root)).status, "none");
+    for (const relative of state.managedPaths) assert.equal(calls.get(relative), 1);
   });
-  assert.equal(safeAtManifest, true);
+}
+
+test("interruption after native manifest advancement preserves quarantine and finishes recovery", async (t) => {
+  const state = await setupConfirmed(t);
+  const before = await managedBytes(state);
+  const calls = new Map();
+  let stopped = false;
+  await assert.rejects(observedCommitter(calls, {
+    manifestCheckpoint: async (name) => {
+      if (name === "after_native_applied_before_record") {
+        stopped = true;
+        throw new Error("synthetic manifest record stop");
+      }
+    },
+  }).removeManagedPage({ storageRoot: state.root, candidate: state.candidate }), /synthetic manifest record stop/);
+  assert.equal(stopped, true);
+  await assertCaptured(state, before);
+  assert.equal((await observedCommitter(calls).recover(state.root)).status, "recovered");
+  await assertCaptured(state, before);
+  assert.equal((await observedCommitter(calls).recover(state.root)).status, "none");
+  for (const relative of state.managedPaths) assert.equal(calls.get(relative), 1);
+});
+
+test("completed removal recovery retains empty directories and quarantine evidence", async (t) => {
+  const state = await setupConfirmed(t);
+  const before = await managedBytes(state);
+  await state.storage.applyRemovalCandidate({ storageRoot: state.root, candidate: state.candidate });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    assert.equal((await createCommitter().recover(state.root)).status, "none");
+    await assertCaptured(state, before);
+    assert.deepEqual(await fs.readdir(path.join(state.root, "Removed", "assets")), []);
+    assert.deepEqual(await fs.readdir(path.join(state.root, "Removed")), ["assets"]);
+  }
+});
+
+test("manifest advances only after every managed active path is absent and captured", async (t) => {
+  const state = await setupConfirmed(t, { assetCount: 2 });
+  const before = await managedBytes(state);
+  const manifestBefore = await readManifest(state.root);
+  let observed = false;
+  await createCommitter({
+    safeCommitCheckpoint: async (name) => {
+      if (name === "before_managed_manifest_publication") {
+        observed = true;
+        assert.deepEqual(await readManifest(state.root), manifestBefore);
+        for (const relative of state.managedPaths) assert.equal(await exists(path.join(state.root, relative)), false);
+        const directory = path.join(state.root, ".docnest", "quarantine");
+        const captures = await Promise.all((await fs.readdir(directory)).map((file) => fs.readFile(path.join(directory, file))));
+        for (const bytes of before) assert.ok(captures.some((capture) => capture.equals(bytes)));
+      }
+    },
+  }).removeManagedPage({ storageRoot: state.root, candidate: state.candidate });
+  assert.equal(observed, true);
+  await assertCaptured(state, before);
 });
 
 test("committed manifest and content state no longer describe a removed page", async (t) => {
@@ -587,7 +557,7 @@ test("committed manifest and content state no longer describe a removed page", a
 
 test("removal execution has no Notion dependency and returns no private content", async (t) => {
   const state = await setupConfirmed(t);
-  const result = await new SafePageCommitter().removeManagedPage({
+  const result = await createCommitter().removeManagedPage({
     storageRoot: state.root,
     candidate: state.candidate,
   });
@@ -599,7 +569,7 @@ test("a repeated stale candidate cannot remove a newly recreated page ownership"
   const state = await setupConfirmed(t, { assetCount: 0 });
   await state.storage.applyRemovalCandidate({ storageRoot: state.root, candidate: state.candidate });
   await commitPage(
-    new SyncProjectStorage(),
+    createStorage(),
     state.root,
     page(REMOVED_ID, "Removed", [paragraph("removed-text", "Managed body")]),
     "Removed/index.md",
