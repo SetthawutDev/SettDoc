@@ -326,6 +326,7 @@ function createSyncRuntime(options = {}) {
       storageRoot,
       mode: effectiveMode,
       signal: input.signal,
+      onProgress: (progress) => input.onProgress?.(progress, effectiveMode),
     });
   }
 

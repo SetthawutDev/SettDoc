@@ -128,7 +128,7 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   const gate = deferred();
   const result = { mode: "full", outcome: "success", summary: { committed: 2 }, removalCandidates: [] };
   const h = harness({ run: () => gate.promise });
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, latestResult: null });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: null });
   const first = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
   const second = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
   assert.equal(first, second);
@@ -137,9 +137,10 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   assert.equal(h.coordinator.getProjectState("root-a").activity, "syncing");
   assert.equal(h.coordinator.getProjectState("root-a").activeMode, "full");
   gate.resolve(result);
-  assert.deepEqual(await first, result);
+  const final = await first;
+  assert.deepEqual({ ...final, startedAt: undefined, completedAt: undefined }, { ...result, startedAt: undefined, completedAt: undefined });
   await h.coordinator.whenIdle();
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, latestResult: result });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: final });
 });
 
 test("successful automatic Full applies each removal once and clears candidates", async () => {
@@ -239,3 +240,38 @@ test("sync commands accept only their exact keys", () => {
   assert.throws(() => validateSyncCommand({ type: "runProject", projectKey: "root-a", mode: "invalid" }), TypeError);
   assert.throws(() => validateSyncCommand({ type: "other", projectKey: "root-a" }), TypeError);
 });
+
+test("coordinator exposes only active progress and start metadata", async () => {
+  const gate = deferred();
+  let report;
+  const h = harness({ run(input) { report = input.onProgress; return gate.promise; } });
+  const pending = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+  await Promise.resolve();
+  const initial = h.coordinator.getProjectState("root-a");
+  assert.ok(Number.isFinite(Date.parse(initial.startedAt)));
+  assert.deepEqual(initial.progress, { stage: "Discovering pages…" });
+  report({ completed: 17, total: 42, stage: "Synchronizing pages…" }, "full");
+  assert.deepEqual(h.coordinator.getProjectState("root-a").progress, { completed: 17, total: 42, stage: "Synchronizing pages…" });
+  h.coordinator.cancelProject("root-a");
+  assert.deepEqual(h.coordinator.getProjectState("root-a").progress, { completed: 17, total: 42, stage: "Canceling…" });
+  gate.resolve({ mode: "full", outcome: "canceled", removalCandidates: [] });
+  const final = await pending;
+  assert.equal(final.startedAt, initial.startedAt);
+  assert.ok(Date.parse(final.completedAt) >= Date.parse(final.startedAt));
+  assert.equal(h.coordinator.getProjectState("root-a").progress, null);
+  report({ completed: 42, total: 42, stage: "Synchronizing pages…" });
+  assert.equal(h.coordinator.getProjectState("root-a").progress, null);
+});
+
+ test("runtime progress reports the effective bootstrapped mode", async () => {
+   const gate = deferred();
+   const h = harness({ run(input) {
+     input.onProgress({ stage: "Discovering pages…" }, "full");
+     return gate.promise;
+   } });
+   const pending = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
+   await Promise.resolve();
+   assert.equal(h.coordinator.getProjectState("root-a").activeMode, "full");
+   gate.resolve({ mode: "full", outcome: "success", removalCandidates: [] });
+   await pending;
+ });

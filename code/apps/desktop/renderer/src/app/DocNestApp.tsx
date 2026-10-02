@@ -21,15 +21,28 @@ import {
   settingsMockService,
 } from "../features/settings";
 
+import {
+  createDetailedProgressLiveService,
+  DetailedProgressController,
+  detailedProgressMockService,
+} from "../features/detailed-progress";
+
 type AppSurface =
   | { type: "dashboard" }
   | { type: "addProject" }
   | { type: "project"; projectKey: string }
   | { type: "removeProject"; projectKey: string }
-  | { type: "settings" };
+  | { type: "settings" }
+  | { type: "progress"; projectKey: string; origin: "dashboard" | "project" };
 
 export function DocNestApp() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
+  const progressService = useMemo(() => {
+    if (surface.type !== "progress") return null;
+    return window.docnest?.projectDetails && window.docnest.sync
+      ? createDetailedProgressLiveService(surface.projectKey, window.docnest.projectDetails, window.docnest.sync)
+      : detailedProgressMockService;
+  }, [surface]);
   const projectKey = surface.type === "project" || surface.type === "removeProject" ? surface.projectKey : null;
   const removeProjectService = useMemo(() => {
     if (surface.type !== "removeProject" || !window.docnest?.projectDetails) return null;
@@ -82,12 +95,20 @@ export function DocNestApp() {
     [],
   );
 
+  if (surface.type === "progress" && progressService) {
+    return <DetailedProgressController service={progressService} onClose={() =>
+      setSurface(surface.origin === "project"
+        ? { type: "project", projectKey: surface.projectKey }
+        : { type: "dashboard" })} />;
+  }
+
   if (projectService) {
     return (
       <>
       <ProjectDetailsController
         service={projectService}
         onBack={() => setSurface({ type: "dashboard" })}
+        onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "project" })}
         onRemoveProject={(projectKey) => setSurface({ type: "removeProject", projectKey })}
       />
       {removeProjectService && projectKey ? (
@@ -111,7 +132,8 @@ export function DocNestApp() {
   if (addProjectService) {
     return (
       <>
-        <DashboardController service={dashboardService} />
+        <DashboardController service={dashboardService}
+          onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "dashboard" })} />
         <AddProjectController
           service={addProjectService}
           onAdded={() => setSurface({ type: "dashboard" })}
@@ -129,6 +151,7 @@ export function DocNestApp() {
     <DashboardController
       service={dashboardService}
       onAddProject={() => setSurface({ type: "addProject" })}
+      onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "dashboard" })}
       onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}
       onOpenSettings={() => setSurface({ type: "settings" })}
     />

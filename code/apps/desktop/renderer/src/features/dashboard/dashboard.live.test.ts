@@ -142,6 +142,7 @@ describe("dashboard live service", () => {
       projectKey: "project-1",
       activity: "syncing",
       activeMode: "full",
+      progress: { completed: 17, total: 42, stage: "Synchronizing pages…" },
       latestRun: {
         outcome: "partialSuccess",
         completedAt: "2026-10-02T12:00:00.000Z",
@@ -160,7 +161,7 @@ describe("dashboard live service", () => {
         when: "2026-10-02T12:00:00.000Z",
         counts: { successful: 2, skipped: 1, failed: 1 },
       },
-      progress: { kind: "indeterminate", stage: "Synchronizing…" },
+      progress: { kind: "determinate", completed: 17, total: 42, stage: "Synchronizing pages…" },
     });
   });
 
@@ -316,6 +317,8 @@ describe("dashboard live service", () => {
    service.subscribe(listener);
 
    const pending = service.perform({ type: "retryProject", projectKey: "project-1" });
+   await service.perform({ type: "retryProject", projectKey: "project-1" });
+   expect(syncApi.perform).toHaveBeenCalledOnce();
 
    expect(syncApi.perform).toHaveBeenCalledWith({ type: "retryProject", projectKey: "project-1" });
    expect(listener.mock.calls[0][0].snapshot.projects[0]).toMatchObject({
@@ -329,4 +332,24 @@ describe("dashboard live service", () => {
    expect(api.getSnapshot).toHaveBeenCalledTimes(2);
    expect(syncApi.getSnapshot).toHaveBeenCalledTimes(2);
    expect(api.perform).not.toHaveBeenCalled();
+ });
+
+ it("refreshes active page progress only while subscribed", async () => {
+   vi.useFakeTimers();
+   try {
+     const api = createApi();
+     const syncApi = createSyncApi({ ...idleSyncSnapshot, activity: "syncing", activeMode: "full",
+       progress: { completed: 17, total: 42, stage: "Synchronizing pages…" } });
+     const service = createDashboardLiveService(api, syncApi);
+     const listener = vi.fn();
+     const unsubscribe = service.subscribe(listener);
+     await service.getSnapshot();
+     await vi.advanceTimersByTimeAsync(1000);
+     expect(listener.mock.calls.at(-1)![0].snapshot.projects[0].progress).toMatchObject({ kind: "determinate", completed: 17, total: 42 });
+     unsubscribe();
+     expect(vi.getTimerCount()).toBe(0);
+     const count = syncApi.getSnapshot.mock.calls.length;
+     await vi.advanceTimersByTimeAsync(2000);
+     expect(syncApi.getSnapshot).toHaveBeenCalledTimes(count);
+   } finally { vi.useRealTimers(); }
  });

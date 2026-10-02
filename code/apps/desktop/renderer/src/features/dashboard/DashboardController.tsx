@@ -6,12 +6,14 @@ export function DashboardController({
   onAddProject,
   onOpenProject,
   onOpenSettings,
+  onViewProgress,
   service,
 }: {
   service: DashboardService;
   onAddProject?: () => void;
   onOpenProject?: (projectKey: string) => void;
   onOpenSettings?: () => void;
+  onViewProgress?: (projectKey: string) => void;
 }) {
   const snapshot = useFrontendSnapshot(service);
 
@@ -24,6 +26,10 @@ export function DashboardController({
   }
 
   const handleIntent = async (intent: Parameters<typeof service.perform>[0]) => {
+    if (intent.type === "viewProgress") {
+      onViewProgress?.(intent.projectKey);
+      return;
+    }
     await service.perform(intent);
     if (intent.type === "addProject") {
       onAddProject?.();

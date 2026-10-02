@@ -18,12 +18,22 @@ function createDesktopSyncCoordinator(options = {}) {
     const active = activeRuns.get(projectKey);
     if (active) return active.promise;
     const controller = new AbortController();
+    const startedAt = new Date().toISOString();
     const abort = () => controller.abort();
     if (signal?.aborted) abort();
     else signal?.addEventListener("abort", abort, { once: true });
     const promise = Promise.resolve().then(async () => {
       try {
-        const result = await runtime.runProject({ projectKey, mode, signal: controller.signal });
+        const result = await runtime.runProject({
+          projectKey, mode, signal: controller.signal,
+          onProgress(progress, effectiveMode) {
+            const active = activeRuns.get(projectKey);
+            if (active?.controller === controller) {
+              active.progress = { ...progress };
+              if (["incremental", "refresh_hierarchy", "full"].includes(effectiveMode)) active.mode = effectiveMode;
+            }
+          },
+        });
         let outcome = result.outcome;
         if ((result.mode ?? mode) === "full" && outcome === "success") {
           for (const candidate of result.removalCandidates ?? []) {
@@ -35,13 +45,15 @@ function createDesktopSyncCoordinator(options = {}) {
             }
           }
         }
-        const finalResult = { ...result, outcome, removalCandidates: [] };
+        const finalResult = { ...result, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         latestRuns.set(projectKey, finalResult);
         return finalResult;
       } catch (error) {
         latestRuns.set(projectKey, {
           mode,
           outcome: controller.signal.aborted ? "canceled" : "failed",
+          startedAt,
+          completedAt: new Date().toISOString(),
           summary: { failed: 1 },
           removalCandidates: [],
         });
@@ -51,7 +63,10 @@ function createDesktopSyncCoordinator(options = {}) {
         activeRuns.delete(projectKey);
       }
     });
-    activeRuns.set(projectKey, { controller, promise, mode, cancelRequested: false });
+    activeRuns.set(projectKey, {
+      controller, promise, mode, cancelRequested: false, startedAt,
+      progress: { stage: mode === "incremental" ? "Synchronizing pages…" : "Discovering pages…" },
+    });
     return promise;
   }
 
@@ -111,6 +126,8 @@ function createDesktopSyncCoordinator(options = {}) {
       return {
         activity: active ? (active.cancelRequested ? "canceling" : "syncing") : "idle",
         activeMode: active?.mode ?? null,
+        startedAt: active?.startedAt ?? null,
+        progress: active ? { ...active.progress, ...(active.cancelRequested ? { stage: "Canceling…" } : {}) } : null,
         latestResult: latestRuns.get(projectKey) ?? null,
       };
     },

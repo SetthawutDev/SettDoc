@@ -94,7 +94,7 @@ export function DetailedProgress({ snapshot, onClose, onIntent }: DetailedProgre
 
           <ConditionCallout condition={snapshot.condition} />
 
-          <section className="dn-detailed-progress__progress" aria-label="Synchronization">
+          {(isActive || snapshot.progress) && <section className="dn-detailed-progress__progress" aria-label="Synchronization">
             <ProgressBlock
               label="Project progress"
               progress={snapshot.progress ?? { kind: "indeterminate" }}
@@ -106,7 +106,7 @@ export function DetailedProgress({ snapshot, onClose, onIntent }: DetailedProgre
                     : snapshot.progress?.stage
               }
             />
-          </section>
+          </section>}
 
           <dl className="dn-detailed-progress__stats">
             <div>
@@ -150,6 +150,7 @@ export function DetailedProgress({ snapshot, onClose, onIntent }: DetailedProgre
                 {snapshot.activity === "canceling" ? "Canceling…" : "Cancel"}
               </Button>
               <span>Closing will not interrupt sync</span>
+              <Button onClick={onClose}>Close</Button>
             </>
           ) : (
             <div className="dn-detailed-progress__terminal-actions">

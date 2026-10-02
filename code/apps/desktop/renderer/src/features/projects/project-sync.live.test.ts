@@ -12,6 +12,16 @@ const idleSnapshot: DocNestDesktopSyncSnapshot = {
 };
 
 describe("project sync live mapping", () => {
+  it("maps real page progress directly, including terminal failures in completed work", () => {
+    expect(mapDesktopProjectSyncSnapshot({
+      ...idleSnapshot, activity: "syncing", activeMode: "full",
+      progress: { completed: 17, total: 42, stage: "Synchronizing pages…" },
+    }).progress).toEqual({ kind: "determinate", completed: 17, total: 42, stage: "Synchronizing pages…" });
+    expect(mapDesktopProjectSyncSnapshot({
+      ...idleSnapshot, activity: "canceling", activeMode: "full",
+      progress: { completed: 17, total: 42, stage: "Canceling…" },
+    }).progress).toEqual({ kind: "determinate", completed: 17, total: 42, stage: "Canceling…" });
+  });
   it("maps idle and syncing activity", () => {
     expect(mapDesktopProjectSyncSnapshot(idleSnapshot)).toEqual({
       activity: "idle",
@@ -33,7 +43,7 @@ describe("project sync live mapping", () => {
       hasConflict: false,
       progress: {
         kind: "indeterminate",
-        stage: "Synchronizing…",
+        stage: "Discovering pages…",
       },
     });
   });
