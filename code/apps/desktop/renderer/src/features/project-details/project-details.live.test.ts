@@ -36,6 +36,7 @@ function createApi(
 const idleSyncSnapshot: DocNestDesktopSyncSnapshot = {
   projectKey: "project-1",
   activity: "idle",
+  activeMode: null,
   latestRun: null,
 };
 
@@ -139,7 +140,7 @@ describe("createProjectDetailsLiveService", () => {
 
     expect(listener).toHaveBeenCalledWith({
       type: "snapshotChanged",
-      snapshot: mapDesktopProjectDetailsSnapshot(updatedSnapshot),
+      snapshot: { ...mapDesktopProjectDetailsSnapshot(updatedSnapshot), cancelable: false },
     });
   });
 
@@ -147,6 +148,7 @@ describe("createProjectDetailsLiveService", () => {
     const syncApi = createSyncApi({
       projectKey: "project-1",
       activity: "syncing",
+      activeMode: "full",
       latestRun: {
         outcome: "failed",
         completedAt: "2026-10-02T12:00:00.000Z",
@@ -174,6 +176,7 @@ describe("createProjectDetailsLiveService", () => {
     const finalSyncSnapshot: DocNestDesktopSyncSnapshot = {
       projectKey: "project-1",
       activity: "idle",
+      activeMode: null,
       latestRun: {
         outcome: "success",
         completedAt: "2026-10-02T12:00:00.000Z",
@@ -216,14 +219,13 @@ describe("createProjectDetailsLiveService", () => {
 
     expect(listener.mock.calls[1][0].snapshot).toMatchObject({
       activity: "idle",
+      cancelable: false,
       latestRun: { outcome: "success" },
     });
   });
 
   it.each([
     "viewProgress",
-    "cancelRun",
-    "retryProject",
     "reviewConflict",
     "removeProject",
   ] as const)("does not invoke the desktop API for %s", async (type) => {
@@ -252,3 +254,57 @@ describe("createProjectDetailsLiveService", () => {
     expect(syncApi.getSnapshot).toHaveBeenCalledWith("selected-project");
   });
 });
+
+ it("routes cancelRun and emits the refreshed canceling snapshot", async () => {
+   const api = createApi();
+   const canceling: DocNestDesktopSyncSnapshot = {
+     ...idleSyncSnapshot,
+     activity: "canceling",
+     activeMode: "full",
+   };
+   const syncApi = createSyncApi(canceling);
+   const service = createProjectDetailsLiveService("project-1", api, syncApi);
+   const listener = vi.fn();
+   service.subscribe(listener);
+
+   await service.perform({ type: "cancelRun" });
+
+   expect(syncApi.perform).toHaveBeenCalledWith({ type: "cancelProject", projectKey: "project-1" });
+   expect(api.perform).not.toHaveBeenCalled();
+   expect(api.getSnapshot).toHaveBeenCalledOnce();
+   expect(syncApi.getSnapshot).toHaveBeenCalledWith("project-1");
+   expect(listener).toHaveBeenCalledOnce();
+   expect(listener.mock.calls[0][0].snapshot).toMatchObject({
+     activity: "canceling",
+     cancelable: false,
+     progress: { kind: "indeterminate", stage: "Canceling…" },
+   });
+ });
+
+ it("routes retryProject and emits syncing before awaiting completion", async () => {
+   const api = createApi();
+   let resolvePerform!: (snapshot: DocNestDesktopSyncSnapshot) => void;
+   const syncApi = {
+     getSnapshot: vi.fn().mockResolvedValue(idleSyncSnapshot),
+     perform: vi.fn(() => new Promise<DocNestDesktopSyncSnapshot>((resolve) => { resolvePerform = resolve; })),
+   } satisfies DesktopSyncApi;
+   const service = createProjectDetailsLiveService("project-1", api, syncApi);
+   await service.getSnapshot();
+   const listener = vi.fn();
+   service.subscribe(listener);
+
+   const pending = service.perform({ type: "retryProject" });
+
+   expect(syncApi.perform).toHaveBeenCalledWith({ type: "retryProject", projectKey: "project-1" });
+   expect(listener.mock.calls[0][0].snapshot).toMatchObject({
+     activity: "syncing",
+     cancelable: true,
+     progress: { kind: "indeterminate", stage: "Synchronizing…" },
+   });
+   resolvePerform(idleSyncSnapshot);
+   await pending;
+   expect(listener.mock.calls[1][0].snapshot).toMatchObject({ activity: "idle", cancelable: false });
+   expect(api.getSnapshot).toHaveBeenCalledTimes(2);
+   expect(syncApi.getSnapshot).toHaveBeenCalledTimes(2);
+   expect(api.perform).not.toHaveBeenCalled();
+ });

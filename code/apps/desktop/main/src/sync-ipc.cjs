@@ -64,6 +64,7 @@ function registerSyncIpc({ syncCoordinator }) {
     return {
       projectKey,
       activity: state.activity,
+      activeMode: state.activeMode,
       latestRun: state.latestResult === null ? null : mapLatestRun(state.latestResult),
     };
   }
@@ -83,6 +84,18 @@ function registerSyncIpc({ syncCoordinator }) {
   );
   ipcMain.handle(SYNC_IPC_CHANNELS.perform, async (_event, input) => {
     const command = validateSyncCommand(input);
+    if (command.type === "cancelProject") {
+      syncCoordinator.cancelProject(command.projectKey);
+      return getSnapshot(command.projectKey);
+    }
+    if (command.type === "retryProject") {
+      try {
+        await syncCoordinator.retryProject(command.projectKey);
+      } catch {
+        // Return the same safe snapshot behavior used for a failed manual sync.
+      }
+      return getSnapshot(command.projectKey);
+    }
     return runProject(command);
   });
 }

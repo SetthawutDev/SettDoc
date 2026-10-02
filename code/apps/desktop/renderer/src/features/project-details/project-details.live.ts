@@ -80,6 +80,7 @@ export function createProjectDetailsLiveService(
     return {
       ...base,
       activity: sync.activity,
+      cancelable: sync.cancelable,
       condition: resolveLiveProjectCondition({
         storage: snapshot.storage,
         connection: snapshot.connection,
@@ -108,7 +109,14 @@ export function createProjectDetailsLiveService(
     },
 
     async perform(intent) {
-      if (intent.type === "syncProject") {
+      if (intent.type === "cancelRun") {
+        await syncApi.perform({ type: "cancelProject", projectKey });
+        cachedSnapshot = await loadSnapshot();
+        emitSnapshot(cachedSnapshot);
+        return;
+      }
+
+      if (intent.type === "syncProject" || intent.type === "retryProject") {
         if (cachedSnapshot === null) {
           cachedSnapshot = await loadSnapshot();
         }
@@ -116,15 +124,18 @@ export function createProjectDetailsLiveService(
         const syncingSnapshot: ProjectDetailsSnapshot = {
           ...currentSnapshot,
           activity: "syncing",
+          cancelable: true,
           progress: { kind: "indeterminate", stage: "Synchronizing…" },
         };
         cachedSnapshot = syncingSnapshot;
         emitSnapshot(syncingSnapshot);
-        await syncApi.perform({
-          type: "runProject",
-          projectKey,
-          mode: toDesktopSyncMode(intent.mode),
-        });
+        await syncApi.perform(intent.type === "retryProject"
+          ? { type: "retryProject", projectKey }
+          : {
+              type: "runProject",
+              projectKey,
+              mode: toDesktopSyncMode(intent.mode),
+            });
         cachedSnapshot = await loadSnapshot();
         emitSnapshot(cachedSnapshot);
         return;

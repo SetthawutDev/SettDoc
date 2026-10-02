@@ -1,5 +1,14 @@
 export type ProjectActivity = "idle" | "queued" | "syncing" | "canceling";
 
+export interface LiveProjectSyncSnapshot {
+  activity: DocNestDesktopSyncSnapshot["activity"];
+  latestRun?: LatestRun;
+  hasConflict: boolean;
+  progress?: ProjectProgress;
+  cancelable: boolean;
+  activeMode: DocNestDesktopSyncSnapshot["activeMode"];
+}
+
 export type ProjectCondition =
   | "normal"
   | "pausedProject"

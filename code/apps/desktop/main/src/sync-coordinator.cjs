@@ -51,7 +51,7 @@ function createDesktopSyncCoordinator(options = {}) {
         activeRuns.delete(projectKey);
       }
     });
-    activeRuns.set(projectKey, { controller, promise });
+    activeRuns.set(projectKey, { controller, promise, mode, cancelRequested: false });
     return promise;
   }
 
@@ -95,13 +95,29 @@ function createDesktopSyncCoordinator(options = {}) {
       await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
     },
     runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
-    getProjectState: (projectKey) => ({
-      activity: activeRuns.has(projectKey) ? "syncing" : "idle",
-      latestResult: latestRuns.get(projectKey) ?? null,
-    }),
+    retryProject(projectKey) {
+      const active = activeRuns.get(projectKey);
+      if (active) return active.promise;
+      const latestResult = latestRuns.get(projectKey);
+      if (!latestResult || !["incremental", "refresh_hierarchy", "full"].includes(latestResult.mode)) {
+        const error = new Error("No previous sync is available to retry.");
+        error.code = "NO_RETRY_AVAILABLE";
+        return Promise.reject(error);
+      }
+      return executeProject({ projectKey, mode: latestResult.mode });
+    },
+    getProjectState(projectKey) {
+      const active = activeRuns.get(projectKey);
+      return {
+        activity: active ? (active.cancelRequested ? "canceling" : "syncing") : "idle",
+        activeMode: active?.mode ?? null,
+        latestResult: latestRuns.get(projectKey) ?? null,
+      };
+    },
     cancelProject(projectKey) {
       const active = activeRuns.get(projectKey);
       if (!active) return false;
+      active.cancelRequested = true;
       active.controller.abort();
       return true;
     },

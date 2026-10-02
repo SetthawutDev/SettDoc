@@ -101,7 +101,8 @@ declare global {
 
   interface DocNestDesktopSyncSnapshot {
     projectKey: string;
-    activity: "idle" | "syncing";
+    activity: "idle" | "syncing" | "canceling";
+    activeMode: "incremental" | "refresh_hierarchy" | "full" | null;
     latestRun: null | {
       outcome: "success" | "partialSuccess" | "failed";
       completedAt: string;
@@ -119,7 +120,8 @@ declare global {
     type: "runProject";
     projectKey: string;
     mode: "incremental" | "refresh_hierarchy" | "full";
-  };
+  } | { type: "cancelProject"; projectKey: string }
+    | { type: "retryProject"; projectKey: string };
 
   interface Window {
     docnest?: {
