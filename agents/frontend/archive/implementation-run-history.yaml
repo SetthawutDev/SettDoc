@@ -1,0 +1,52 @@
+schema_version: 1
+archived_on: "2026-09-24"
+purpose: >-
+  Historical frontend implementation milestones and verification results. This
+  archive is not normal implementation context and should be read only when a
+  specific historical result must be investigated.
+runs:
+  - scope: renderer_foundation
+    status: complete
+    results:
+      - Owner authorized the isolated npm React renderer package.
+      - Ruby 2.6 Stitch validation compatibility was corrected.
+      - Foundation typecheck passed.
+      - Foundation tests passed: 2 files, 6 tests.
+      - Production build passed: 28 modules transformed.
+    resolved_issues:
+      - Initial npm registry access required an approved network retry.
+      - jsdom was pinned to 26.1.0 for Node 20.17 compatibility.
+      - DialogShell was made a programmatic focus target for Escape handling.
+  - scope: ui_01_dashboard
+    status: complete
+    results:
+      - UI-01 targeted and full verification passed.
+      - Final UI-01 suite passed: 3 files, 10 tests.
+      - Production build passed: 47 modules transformed.
+      - Owner-approved blue Syncing badge and determinate progress treatment were preserved.
+    resolved_issues:
+      - One test assertion was narrowed after accessible status and callout text appeared together.
+  - scope: implementation_harness_optimization
+    status: complete
+    results:
+      - Compact router validation passed for all 11 surfaces with zero normal HTML reads.
+      - UI-01 context reduced from 382 lines/21,759 bytes to 47 lines/2,652 bytes.
+      - UI-02 context reduced from 321 lines/19,124 bytes to 47 lines/2,642 bytes.
+      - Final suite passed: 3 files, 10 tests.
+      - Production build passed: 47 modules transformed.
+  - scope: ui_02_project_details
+    status: complete
+    results:
+      - Focused UI-02 suite passed: 1 file, 10 tests.
+      - Final suite passed: 4 files, 20 tests.
+      - Strict typecheck passed.
+      - Production build passed: 56 modules transformed in 450ms.
+      - UX/Stitch validators passed with approved mapping warnings unchanged.
+historical_integration_requirements:
+  resolved:
+    - FRONTEND-INT-001
+  open:
+    - FRONTEND-INT-002
+    - FRONTEND-INT-003
+    - FRONTEND-INT-004
+    - FRONTEND-INT-005

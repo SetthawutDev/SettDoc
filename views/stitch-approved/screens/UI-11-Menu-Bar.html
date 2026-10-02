@@ -1,0 +1,465 @@
+<!-- UI-11 — Menu Bar | normalized approved Stitch reference -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UI-11 — Menu Bar</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Geist, Geist Mono, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;450;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Google Material Symbols -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+            mono: ['"Geist Mono"', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            surface: {
+              DEFAULT: '#121317',
+              dim: '#121317',
+              bright: '#38393d',
+              container: {
+                lowest: '#0d0e12',
+                low: '#1a1b1f',
+                DEFAULT: '#222328',
+                high: '#2a2b31',
+                highest: '#34353c',
+              }
+            },
+            outline: {
+              DEFAULT: '#3d3e46',
+              variant: '#27282e',
+            },
+            primary: {
+              DEFAULT: '#0a84ff',
+              hover: '#0070e0',
+              active: '#005bb5',
+            },
+            on: {
+              surface: {
+                DEFAULT: '#ededed',
+                variant: '#8e909a',
+                muted: '#5e606a',
+              }
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-outlined.fill {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* macOS native menu item hover styling */
+    .menu-item {
+      transition: background-color 100ms ease, color 100ms ease;
+    }
+    .menu-item:hover:not(.disabled) {
+      background-color: #0a84ff;
+      color: #ffffff !important;
+    }
+    .menu-item:hover:not(.disabled) .menu-icon,
+    .menu-item:hover:not(.disabled) .menu-shortcut {
+      color: #ffffff !important;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0c0f] min-h-screen w-full flex flex-col justify-start items-center p-0 m-0 overflow-x-hidden text-on-surface">
+
+  <!-- macOS Desktop Top Menu Bar Simulation -->
+  <header class="w-full h-8 bg-[#18191e]/90 backdrop-blur-2xl border-b border-[#2d2e35]/80 flex items-center justify-between px-3 text-[13px] font-medium tracking-tight text-[#d5d7df] select-none sticky top-0 z-50">
+    <!-- Left: Apple Logo & Active App Context (Finder / System) -->
+    <div class="flex items-center gap-5">
+      <button aria-label="Apple menu" class="hover:bg-white/10 px-2 py-0.5 rounded transition">
+        <svg class="w-3.5 h-3.5 fill-current text-[#ededed]" viewBox="0 0 170 170">
+          <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.08-7.7-7.85-12.04-14.32-6.01-8.99-10.74-19.12-14.19-30.39-3.46-11.27-5.19-22.18-5.19-32.73 0-14.07 3.58-25.79 10.74-35.16 7.16-9.37 16.14-14.14 26.94-14.31 4.58 0 9.83 1.25 15.76 3.75 5.92 2.5 9.87 3.79 11.84 3.86 1.62-.07 5.76-1.39 12.43-3.97 6.66-2.58 11.75-3.76 15.26-3.55 10.63.66 19.34 4.54 26.13 11.66-9.35 5.69-13.9 13.59-13.66 23.7.27 8.01 3.32 14.61 9.15 19.8 5.84 5.2 12.65 8.12 20.45 8.76-1.63 5.3-3.61 10.45-5.94 15.46zm-29.35-103.54c0 6.61-2.43 12.75-7.3 18.42-5.74 6.6-12.87 10.63-21.4 12.08-.22-1.35-.33-2.6-.33-3.75 0-6.62 2.6-13.06 7.79-19.32 5.2-6.26 12.26-9.98 21.18-11.16.03 1.25.06 2.5.06 3.73z"/>
+        </svg>
+      </button>
+      <div class="flex items-center gap-4 text-xs font-medium">
+        <span class="font-semibold text-white">Finder</span>
+        <span class="hover:text-white cursor-default">File</span>
+        <span class="hover:text-white cursor-default">Edit</span>
+        <span class="hover:text-white cursor-default">View</span>
+        <span class="hover:text-white cursor-default">Go</span>
+        <span class="hover:text-white cursor-default">Window</span>
+        <span class="hover:text-white cursor-default">Help</span>
+      </div>
+    </div>
+
+    <!-- Right: Menu Bar Status Items with Anchored DocNest Item -->
+    <div class="flex items-center h-full gap-0.5">
+      <!-- Standard macOS System Icons -->
+      <div class="flex items-center px-1.5 py-0.5 text-on-surface-variant hover:text-white transition">
+        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 4c4.41 0 8 3.59 8 8 0 1.82-.61 3.5-1.64 4.85l1.45 1.45C21.2 16.58 22 14.39 22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 2.39.8 4.58 2.19 6.3l1.45-1.45C4.61 15.5 4 13.82 4 12c0-4.41 3.59-8 8-8zm0 4c2.21 0 4 1.79 4 4 0 .91-.31 1.75-.82 2.43l1.45 1.45C17.41 14.86 18 13.51 18 12c0-3.31-2.69-6-6-6s-6 2.69-6 6c0 1.51.59 2.86 1.37 3.88l1.45-1.45C8.31 13.75 8 12.91 8 12c0-2.21 1.79-4 4-4zm0 6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2z"/></svg>
+      </div>
+      <div class="flex items-center px-1.5 py-0.5 text-on-surface-variant hover:text-white transition">
+        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z"/></svg>
+      </div>
+
+      <!-- ACTIVE DOCNEST MENU BAR ITEM (Highlighted / Open State) -->
+      <div id="docnest-menubar-trigger" class="relative flex items-center gap-1.5 px-2.5 h-6 rounded bg-[#0a84ff] text-white shadow-sm font-medium cursor-pointer transition select-none">
+        <!-- DocNest Stylized Monogram / Document Nest Icon -->
+        <svg class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+          <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <span class="text-[11.5px] font-semibold tracking-normal">DocNest</span>
+        <!-- Activity Pip -->
+        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+      </div>
+
+      <!-- System Clock & Date -->
+      <div class="flex items-center px-2 py-0.5 text-xs text-[#d5d7df] hover:text-white transition cursor-default ml-1">
+        <span>Tue Oct 24 10:42 AM</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Canvas Stage: macOS Native Environment Context -->
+  <main class="w-full max-w-5xl px-6 py-6 flex flex-col items-center">
+
+    <!-- Top Callout / Surface Label -->
+    <div class="w-full flex items-center justify-between mb-4 px-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium tracking-wide uppercase bg-surface-container-high text-primary border border-outline-variant">UI-11</span>
+          <h1 class="text-sm font-medium text-on-surface">Menu Bar (macOS Native Menu)</h1>
+        </div>
+        <p class="text-xs text-on-surface-variant mt-0.5">Persistent menu bar accessory displaying current synchronization state with fast actions while main window is hidden.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 text-xs text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border border-outline-variant">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Background Sync Active
+        </span>
+      </div>
+    </div>
+
+    <!-- Anchored Interactive Menu Presentation -->
+    <div class="relative w-full flex justify-end pr-24 pt-1 pb-10">
+
+      <!-- Simulated Native macOS Dropdown Menu anchored right under the DocNest item -->
+      <div class="w-[316px] bg-[#1a1b20]/95 backdrop-blur-3xl border border-[#34363e] rounded-[10px] shadow-2xl p-1.5 text-[13px] text-on-surface select-none transform transition-all duration-150">
+
+        <!-- 1. HEADER: BRAND & COMPACT REAL-TIME STATUS -->
+        <div class="px-3 pt-2.5 pb-2.5 rounded-md bg-[#131418] border border-[#26272e] mb-1.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center gap-2">
+              <!-- DocNest Icon Badge -->
+              <div class="w-5 h-5 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-primary">
+                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                  <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                </svg>
+              </div>
+              <span class="font-semibold text-xs text-white tracking-tight">DocNest</span>
+            </div>
+            <!-- Live Condition Indicator -->
+            <span id="current-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              Connected
+            </span>
+          </div>
+
+          <!-- Current Status Line (Canonical Approved Language) -->
+          <div class="flex items-baseline justify-between mt-1">
+            <div class="text-[12px] font-medium text-white flex items-center gap-1.5">
+              <span id="status-icon" class="material-symbols-outlined text-[15px] text-primary">sync</span>
+              <span id="status-text">Syncing active work</span>
+            </div>
+          </div>
+
+          <!-- Secondary Operational State / Last Completed Outcome -->
+          <div class="mt-1 text-[11px] text-on-surface-variant flex items-center justify-between border-t border-[#23242a] pt-1.5">
+            <span class="text-on-surface-muted">Last sync</span>
+            <span id="last-sync-time" class="font-mono text-[#a1a3af]">Today at 09:42 AM</span>
+          </div>
+        </div>
+
+        <!-- 2. PRIMARY ACTION GROUP: SYNC ALL -->
+        <div class="py-0.5">
+          <button id="btn-sync-all" class="menu-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-left text-on-surface group cursor-default">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined menu-icon text-[17px] text-on-surface-variant transition-colors group-hover:text-white">sync</span>
+              <span class="text-[13px] font-medium tracking-tight">Sync All</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="menu-shortcut font-mono text-[11px] text-on-surface-muted transition-colors group-hover:text-white">⌘S</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="h-[1px] bg-[#2a2b32] my-1 mx-1.5"></div>
+
+        <!-- 3. SECONDARY ACTION GROUP: OPEN APP -->
+        <div class="py-0.5">
+          <button id="btn-open-app" class="menu-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-left text-on-surface group cursor-default">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined menu-icon text-[17px] text-on-surface-variant transition-colors group-hover:text-white">open_in_new</span>
+              <span class="text-[13px] font-medium tracking-tight">Open App</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="menu-shortcut font-mono text-[11px] text-on-surface-muted transition-colors group-hover:text-white">⌘O</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="h-[1px] bg-[#2a2b32] my-1 mx-1.5"></div>
+
+        <!-- 4. TERTIARY ACTION GROUP: QUIT -->
+        <div class="py-0.5">
+          <button id="btn-quit" class="menu-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-left text-on-surface group cursor-default">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined menu-icon text-[17px] text-on-surface-variant transition-colors group-hover:text-white">power_settings_new</span>
+              <span class="text-[13px] font-medium tracking-tight">Quit</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="menu-shortcut font-mono text-[11px] text-on-surface-muted transition-colors group-hover:text-white">⌘Q</span>
+            </div>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Interactive State Simulation Matrix (Owner / Design System Review Bar) -->
+    <div class="w-full bg-surface-container-low border border-outline-variant rounded-xl p-4 mt-2">
+      <div class="flex items-center justify-between mb-3 border-b border-outline-variant pb-2">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm text-primary">tune</span>
+          <span class="text-xs font-semibold text-white uppercase tracking-wider">State Simulation Matrix</span>
+          <span class="text-[11px] text-on-surface-variant">— Verify approved status language & Sync All disabled handling</span>
+        </div>
+        <span class="text-[11px] font-mono text-on-surface-muted">Preserves UI-10 Quit & Focus Contracts</span>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+        <!-- 1. Syncing Active Work -->
+        <button onclick="setMenuState('syncing')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+            <span class="text-[11px] font-medium text-white">Syncing</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Active Work</span>
+        </button>
+
+        <!-- 2. Idle / Connected -->
+        <button onclick="setMenuState('connected')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="text-[11px] font-medium text-white">Connected</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Idle & Ready</span>
+        </button>
+
+        <!-- 3. Paused -->
+        <button onclick="setMenuState('paused')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span class="text-[11px] font-medium text-white">Paused</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Sync On Hold</span>
+        </button>
+
+        <!-- 4. Offline -->
+        <button onclick="setMenuState('offline')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+            <span class="text-[11px] font-medium text-white">Offline</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">No Internet</span>
+        </button>
+
+        <!-- 5. Storage Unavailable -->
+        <button onclick="setMenuState('storage')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span class="text-[11px] font-medium text-white">Storage</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Volume Missing</span>
+        </button>
+
+        <!-- 6. Disconnected -->
+        <button onclick="setMenuState('disconnected')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+            <span class="text-[11px] font-medium text-white">Disconnected</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Token Expired</span>
+        </button>
+
+        <!-- 7. Unable to Start -->
+        <button onclick="setMenuState('unable')" class="state-btn flex flex-col items-start p-2 rounded-lg bg-surface border border-outline hover:border-primary transition text-left active:scale-[0.98]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+            <span class="text-[11px] font-medium text-white">Unable to Start</span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1 leading-tight">Startup Check</span>
+        </button>
+      </div>
+
+      <!-- Action Feedback Toast (Simulates open main window or UI-10 dialog trigger) -->
+      <div id="action-feedback" class="mt-3 hidden py-2 px-3 rounded bg-surface-container border border-primary/40 text-xs text-on-surface flex items-center justify-between">
+        <span id="action-feedback-text">Feedback action triggered</span>
+        <span class="text-[10px] font-mono text-primary">Handled via Native Event</span>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const states = {
+      syncing: {
+        badgeText: 'Connected',
+        badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        badgeDot: 'bg-emerald-400 animate-pulse',
+        statusText: 'Syncing active work',
+        statusIcon: 'sync',
+        statusIconColor: 'text-primary animate-spin',
+        lastSync: 'Today at 09:42 AM',
+        syncAllEnabled: true,
+        disabledTooltip: ''
+      },
+      connected: {
+        badgeText: 'Connected',
+        badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        badgeDot: 'bg-emerald-400',
+        statusText: 'Connected',
+        statusIcon: 'check_circle',
+        statusIconColor: 'text-emerald-400',
+        lastSync: 'Today at 09:42 AM',
+        syncAllEnabled: true,
+        disabledTooltip: ''
+      },
+      paused: {
+        badgeText: 'Paused',
+        badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        badgeDot: 'bg-amber-400',
+        statusText: 'Paused',
+        statusIcon: 'pause_circle',
+        statusIconColor: 'text-amber-400',
+        lastSync: 'Today at 09:42 AM',
+        syncAllEnabled: true,
+        disabledTooltip: ''
+      },
+      offline: {
+        badgeText: 'Offline',
+        badgeClass: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30',
+        badgeDot: 'bg-zinc-400',
+        statusText: 'Offline',
+        statusIcon: 'wifi_off',
+        statusIconColor: 'text-zinc-400',
+        lastSync: 'Yesterday at 4:15 PM',
+        syncAllEnabled: false,
+        disabledTooltip: 'Offline — Internet connection required'
+      },
+      storage: {
+        badgeText: 'Storage Unavailable',
+        badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        badgeDot: 'bg-amber-400',
+        statusText: 'Storage Unavailable',
+        statusIcon: 'folder_off',
+        statusIconColor: 'text-amber-400',
+        lastSync: 'Oct 24 at 2:30 PM',
+        syncAllEnabled: false,
+        disabledTooltip: 'Target storage volume is disconnected'
+      },
+      disconnected: {
+        badgeText: 'Disconnected',
+        badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+        badgeDot: 'bg-rose-400',
+        statusText: 'Disconnected',
+        statusIcon: 'link_off',
+        statusIconColor: 'text-rose-400',
+        lastSync: 'Oct 24 at 2:30 PM',
+        syncAllEnabled: false,
+        disabledTooltip: 'Workspace authorization needed'
+      },
+      unable: {
+        badgeText: 'Unable to Start',
+        badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+        badgeDot: 'bg-rose-400',
+        statusText: 'Unable to Start',
+        statusIcon: 'error',
+        statusIconColor: 'text-rose-400',
+        lastSync: 'None',
+        syncAllEnabled: false,
+        disabledTooltip: 'Service configuration required'
+      }
+    };
+
+    function setMenuState(stateKey) {
+      const s = states[stateKey];
+      if (!s) return;
+
+      const badge = document.getElementById('current-badge');
+      badge.className = `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${s.badgeClass}`;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${s.badgeDot}"></span>${s.badgeText}`;
+
+      const icon = document.getElementById('status-icon');
+      icon.className = `material-symbols-outlined text-[15px] ${s.statusIconColor}`;
+      icon.textContent = s.statusIcon;
+
+      document.getElementById('status-text').textContent = s.statusText;
+      document.getElementById('last-sync-time').textContent = s.lastSync;
+
+      // Handle Sync All Disabled state
+      const syncBtn = document.getElementById('btn-sync-all');
+      if (s.syncAllEnabled) {
+        syncBtn.classList.remove('opacity-40', 'pointer-events-none', 'disabled');
+        syncBtn.removeAttribute('title');
+      } else {
+        syncBtn.classList.add('opacity-40', 'pointer-events-none', 'disabled');
+        syncBtn.setAttribute('title', s.disabledTooltip);
+      }
+    }
+
+    // Action handlers for simulated buttons
+    const feedbackBox = document.getElementById('action-feedback');
+    const feedbackText = document.getElementById('action-feedback-text');
+
+    function showFeedback(msg) {
+      feedbackText.textContent = msg;
+      feedbackBox.classList.remove('hidden');
+      setTimeout(() => {
+        feedbackBox.classList.add('hidden');
+      }, 3500);
+    }
+
+    document.getElementById('btn-sync-all').addEventListener('click', () => {
+      showFeedback('Submitting incremental sync request for all projects...');
+    });
+
+    document.getElementById('btn-open-app').addEventListener('click', () => {
+      showFeedback('Focusing existing DocNest main window (UI-01 / UI-02)...');
+    });
+
+    document.getElementById('btn-quit').addEventListener('click', () => {
+      showFeedback('Opening UI-10 — Explicit Quit Confirmation (stops or continues background sync)...');
+    });
+
+    // Default to syncing active work on load
+    setMenuState('syncing');
+  </script>
+</body>
+</html>

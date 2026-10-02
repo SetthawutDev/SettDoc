@@ -1,0 +1,206 @@
+.dn-project-details-content {
+  display: grid;
+  width: min(100%, 1120px);
+  gap: var(--dn-space-lg);
+  margin: 0 auto;
+  padding: var(--dn-space-xl);
+  overflow: auto;
+}
+
+.dn-project-details-identity {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-project-details-identity__heading {
+  display: flex;
+  gap: var(--dn-space-lg);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dn-project-details__eyebrow {
+  margin: 0 0 var(--dn-space-xs);
+  color: var(--dn-color-text-tertiary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+  text-transform: uppercase;
+}
+
+.dn-project-details__source {
+  display: grid;
+  gap: var(--dn-space-xs);
+}
+
+.dn-project-details__source > span,
+.dn-project-details__muted,
+.dn-project-details__run-time,
+.dn-project-details-danger p {
+  color: var(--dn-color-text-secondary);
+}
+
+.dn-project-details__source code {
+  overflow-wrap: anywhere;
+}
+
+.dn-project-details-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 0.8fr);
+  gap: var(--dn-space-lg);
+  align-items: start;
+}
+
+.dn-project-details-tree-panel {
+  min-height: 420px;
+}
+
+.dn-project-details-sidebar {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-project-details__active-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dn-space-sm);
+  margin-top: var(--dn-space-lg);
+}
+
+.dn-project-details__run-time {
+  margin: 0 0 var(--dn-space-lg);
+  font-family: var(--dn-font-data);
+  font-size: var(--dn-type-data-compact-size);
+  line-height: var(--dn-type-data-compact-line);
+}
+
+.dn-project-details__counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--dn-space-md);
+  margin: 0;
+}
+
+.dn-project-details__counts div {
+  padding: var(--dn-space-md);
+  border: 1px solid var(--dn-color-border);
+  border-radius: var(--dn-radius-compact);
+  background: var(--dn-color-window);
+}
+
+.dn-project-details__counts dt {
+  color: var(--dn-color-text-tertiary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+}
+
+.dn-project-details__counts dd {
+  margin: var(--dn-space-xs) 0 0;
+  font-family: var(--dn-font-data);
+}
+
+.dn-project-details-danger {
+  border-color: color-mix(in srgb, var(--dn-color-error) 45%, var(--dn-color-border));
+}
+
+.dn-project-details-danger p,
+.dn-project-details__muted {
+  margin: 0 0 var(--dn-space-lg);
+}
+
+.dn-project-tree,
+.dn-project-tree__group {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.dn-project-tree__group {
+  padding-left: var(--dn-space-xl);
+}
+
+.dn-project-tree__row {
+  display: grid;
+  grid-template-columns: 20px 18px minmax(0, 1fr) auto;
+  min-height: 30px;
+  gap: var(--dn-space-xs);
+  align-items: center;
+  padding: 2px var(--dn-space-sm);
+  border-radius: var(--dn-radius-compact);
+}
+
+.dn-project-tree__row:hover {
+  background: var(--dn-color-surface-hover);
+}
+
+.dn-project-tree__disclosure {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  color: var(--dn-color-text-secondary);
+  background: transparent;
+  cursor: default;
+}
+
+.dn-project-tree__kind {
+  color: var(--dn-color-text-tertiary);
+  text-align: center;
+}
+
+.dn-project-tree__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dn-project-tree__spacer {
+  width: 20px;
+}
+
+.dn-project-tree__empty {
+  display: grid;
+  min-height: 260px;
+  gap: var(--dn-space-xs);
+  place-content: center;
+  color: var(--dn-color-text-secondary);
+  text-align: center;
+}
+
+.dn-project-details-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: var(--dn-color-window);
+  color: var(--dn-color-text-secondary);
+}
+
+@media (max-width: 820px) {
+  .dn-project-details-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-project-details-tree-panel {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 560px) {
+  .dn-project-details-identity__heading {
+    flex-direction: column;
+  }
+
+  .dn-project-details__counts {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-project-tree__row {
+    grid-template-columns: 20px 18px minmax(0, 1fr);
+  }
+
+  .dn-project-tree__row .dn-button {
+    grid-column: 3;
+    justify-self: start;
+  }
+}

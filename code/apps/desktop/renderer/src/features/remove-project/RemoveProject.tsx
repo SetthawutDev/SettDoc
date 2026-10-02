@@ -1,0 +1,161 @@
+import { useState } from "react";
+import { Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
+import type { RemoveProjectIntent, RemoveProjectSnapshot } from "./remove-project.types";
+import "./remove-project.css";
+
+export interface RemoveProjectProps {
+  snapshot: RemoveProjectSnapshot;
+  onCancel: () => void;
+  onIntent: (intent: RemoveProjectIntent) => void;
+}
+
+export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectProps) {
+  const [localFilesChoice, setLocalFilesChoice] = useState<"keep" | "deleteManaged">("keep");
+  const isFirstStep = snapshot.phase === "confirm";
+  const isChoosing = snapshot.phase === "chooseFiles";
+  const isDeleting = snapshot.phase === "deleting";
+  const isComplete = snapshot.phase === "keptFiles" || snapshot.phase === "deletedManagedFiles";
+
+  return (
+    <DialogShell
+      open
+      title={
+        <>
+          <span className="dn-remove-project__window-title" aria-hidden="true">
+            <i /> Remove Project
+          </span>
+          <span className="dn-remove-project__step" aria-hidden="true">
+            <b data-active={isFirstStep}>Step 1: Confirm</b>
+            <span>→</span>
+            <b data-active={!isFirstStep}>Step 2: Local mirror</b>
+          </span>
+          <span className="dn-remove-project__accessible-title">
+            {isFirstStep ? "Remove Project?" : isComplete ? "Project Removed" : "Local Files"}
+          </span>
+        </>
+      }
+      onDismiss={isDeleting ? undefined : onCancel}
+      actions={
+        <>
+          <Button disabled={isDeleting} onClick={onCancel}>Cancel</Button>
+          <div className="dn-remove-project__primary-actions">
+            {isFirstStep ? (
+              <Button variant="primary" onClick={() => onIntent({ type: "continue" })}>
+                Continue
+              </Button>
+            ) : null}
+            {isChoosing ? (
+              <Button
+                variant={localFilesChoice === "deleteManaged" ? "destructive" : "primary"}
+                onClick={() => onIntent({ type: "removeProject", localFiles: localFilesChoice })}
+              >
+                {localFilesChoice === "keep" ? "Keep Local Files" : "Delete Local Files"}
+              </Button>
+            ) : null}
+            {isDeleting ? (
+              <Button disabled variant="destructive">Deleting…</Button>
+            ) : null}
+          </div>
+        </>
+      }
+    >
+      <div className="dn-remove-project">
+        <div className="dn-remove-project__identity-card">
+          <span className="dn-remove-project__project-icon" aria-hidden="true">◇</span>
+          <div className="dn-remove-project__identity">
+            <strong>{snapshot.projectName}</strong>
+            <PathRow label="Local project folder" path={snapshot.localPath} />
+          </div>
+          {!isFirstStep ? <StatusBadge tone="attention">Detaching</StatusBadge> : null}
+        </div>
+
+        {isFirstStep ? (
+          <div className="dn-remove-project__confirm-copy">
+            <h3>Stop synchronizing this project?</h3>
+            <p>Removing {snapshot.projectName} detaches it from DocNest.</p>
+            <Callout title="Notion Content Is Unchanged" tone="neutral">
+              Removing this project only stops DocNest synchronization. Nothing is deleted from
+              Notion.
+            </Callout>
+          </div>
+        ) : null}
+
+        {isChoosing ? (
+          <section className="dn-remove-project__decision">
+            <Callout title="Notion Content Is Unchanged" tone="neutral">
+              Removing this project never deletes Notion pages or remote content.
+            </Callout>
+            <fieldset className="dn-remove-project__choice-group">
+              <legend className="dn-remove-project__choice-label">Select local mirror action</legend>
+              <div className="dn-remove-project__choices">
+              <label className="dn-remove-project__choice dn-remove-project__safe-choice">
+                <input
+                  aria-label="Keep Local Files"
+                  checked={localFilesChoice === "keep"}
+                  name="remove-project-local-files"
+                  type="radio"
+                  value="keep"
+                  onChange={() => setLocalFilesChoice("keep")}
+                />
+                <div>
+                  <header>
+                    <h3>Keep Local Files</h3>
+                    <StatusBadge tone="active">Recommended</StatusBadge>
+                  </header>
+                  <p>Remove the DocNest project configuration and leave the entire folder in place.</p>
+                </div>
+              </label>
+              <label className="dn-remove-project__choice dn-remove-project__destructive-choice">
+                <input
+                  aria-label="Delete Local Files"
+                  checked={localFilesChoice === "deleteManaged"}
+                  name="remove-project-local-files"
+                  type="radio"
+                  value="deleteManaged"
+                  onChange={() => setLocalFilesChoice("deleteManaged")}
+                />
+                <div>
+                  <header>
+                    <h3>Delete Local Files</h3>
+                    <StatusBadge tone="error">Destructive Action</StatusBadge>
+                  </header>
+                  <p>
+                    Delete files managed by DocNest. Modified or unmanaged files remain protected.
+                    This action cannot be undone.
+                  </p>
+                </div>
+              </label>
+              </div>
+            </fieldset>
+          </section>
+        ) : null}
+
+        {isDeleting ? (
+          <Callout title="Deleting DocNest Files…" tone="attention">
+            The project configuration and eligible local files are being removed. Modified and
+            unmanaged files remain protected.
+          </Callout>
+        ) : null}
+
+        {snapshot.phase === "keptFiles" ? (
+          <Callout title="Local Files Preserved" tone="neutral">
+            The local project folder remains in place.
+          </Callout>
+        ) : null}
+
+        {snapshot.phase === "deletedManagedFiles" ? (
+          <Callout title="Removal Complete" tone="neutral">
+            DocNest-managed files were removed. Protected local files, if any, remain in the
+            project folder.
+          </Callout>
+        ) : null}
+
+        {snapshot.phase === "failure" ? (
+          <Callout title="Project Was Not Removed" tone="error">
+            The project configuration and local files are unchanged. Cancel and try again later.
+          </Callout>
+        ) : null}
+      </div>
+    </DialogShell>
+  );
+}

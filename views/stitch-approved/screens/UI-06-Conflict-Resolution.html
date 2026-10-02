@@ -1,0 +1,363 @@
+<!-- UI-06 — Conflict Resolution | normalized approved Stitch reference -->
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>UI-06 — Conflict Resolution</title>
+<!-- Google Fonts: Geist & JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS with Forms and Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration verbatim from Design System -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#6cff82",
+            "inverse-surface": "#e3e2e7",
+            "tertiary-container": "#ce7f00",
+            "surface-container": "#1e1f23",
+            "error-container": "#93000a",
+            "outline-variant": "#414754",
+            "on-secondary-fixed-variant": "#00531a",
+            "surface-dim": "#121317",
+            "outline": "#8b91a0",
+            "secondary": "#47e266",
+            "on-primary-fixed-variant": "#00468d",
+            "on-primary-fixed": "#001b3e",
+            "surface-container-lowest": "#0d0e12",
+            "on-tertiary-fixed": "#2b1700",
+            "on-surface": "#e3e2e7",
+            "on-error-container": "#ffdad6",
+            "tertiary-fixed": "#ffddbb",
+            "on-tertiary-fixed-variant": "#673d00",
+            "on-secondary": "#003910",
+            "on-tertiary-container": "#3f2300",
+            "on-tertiary": "#482900",
+            "secondary-container": "#09bf49",
+            "tertiary": "#ffb868",
+            "surface-bright": "#38393d",
+            "on-primary-container": "#002957",
+            "tertiary-fixed-dim": "#ffb868",
+            "primary": "#aac7ff",
+            "on-surface-variant": "#c0c6d6",
+            "primary-fixed-dim": "#aac7ff",
+            "secondary-fixed-dim": "#47e266",
+            "on-secondary-container": "#004615",
+            "primary-fixed": "#d6e3ff",
+            "on-primary": "#003064",
+            "primary-container": "#3e90ff",
+            "inverse-on-surface": "#2f3034",
+            "on-secondary-fixed": "#002106",
+            "surface-container-high": "#292a2e",
+            "on-background": "#e3e2e7",
+            "on-error": "#690005",
+            "error": "#ffb4ab",
+            "surface-container-low": "#1a1b1f",
+            "background": "#121317",
+            "surface-variant": "#343539",
+            "inverse-primary": "#005db8",
+            "surface-tint": "#aac7ff",
+            "surface": "#121317",
+            "surface-container-highest": "#343539"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "0.75rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "code-path": ["JetBrains Mono"],
+            "code-metadata": ["JetBrains Mono"],
+            "badge-status": ["Geist"],
+            "caption-ui": ["Geist"],
+            "body-medium": ["Geist"],
+            "code-stat": ["JetBrains Mono"],
+            "body-default": ["Geist"],
+            "title-window": ["Geist"],
+            "headline-section": ["Geist"]
+          },
+          "fontSize": {
+            "code-path": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "code-metadata": ["11px", { "lineHeight": "14px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "badge-status": ["10px", { "lineHeight": "12px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "caption-ui": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-medium": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "code-stat": ["13px", { "lineHeight": "16px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "body-default": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-window": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-section": ["14px", { "lineHeight": "18px", "letterSpacing": "-0.005em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface-dim text-on-surface antialiased font-body-default text-body-default min-h-screen flex items-center justify-center p-space-md select-none overflow-x-hidden">
+<!-- Desktop Host Window Shell Simulator (Background Project Workspace under Dim & Blur) -->
+<div class="relative w-full max-w-[1040px] h-[720px] rounded-full border border-outline-variant bg-surface flex flex-col overflow-hidden shadow-2xl">
+<!-- Initiating Top Window Header Bar (Background Context) -->
+<header class="flex justify-between items-center w-full px-space-md h-[52px] border-b border-outline-variant bg-surface select-none shrink-0 z-0">
+<div class="flex items-center gap-space-md">
+<!-- Traffic lights -->
+<div class="flex items-center gap-1.5 opacity-60">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123] inline-block"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29] inline-block"></span>
+</div>
+<div class="h-4 w-px bg-outline-variant mx-1"></div>
+<span class="text-title-window font-title-window text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-[18px]">folder_open</span>
+          DocNest — Core Engineering Handbook
+        </span>
+</div>
+<!-- Trailing Action in parent header -->
+<div class="flex items-center gap-space-sm opacity-50 pointer-events-none">
+<span class="font-code-metadata text-code-metadata text-outline">Daemon Active • v2.4.1</span>
+<button class="px-space-sm py-1 bg-surface-container rounded-lg border border-outline-variant text-on-surface-variant font-caption-ui text-caption-ui">
+          Sync All
+        </button>
+</div>
+</header>
+<!-- Background Window Body (Blurred out context) -->
+<div class="flex-1 flex overflow-hidden filter blur-[2px] opacity-35 pointer-events-none select-none">
+<!-- Faux SideNavBar -->
+<div class="w-[220px] h-full flex flex-col justify-between p-space-sm border-r border-outline-variant bg-surface-container-low shrink-0">
+<div class="flex flex-col gap-1">
+<div class="px-space-sm py-1.5 flex items-center gap-2 text-on-surface-variant font-body-default text-body-default">
+<span class="material-symbols-outlined text-[16px]">folder_open</span> Projects
+          </div>
+<div class="px-space-sm py-1.5 flex items-center gap-2 bg-surface-container text-primary rounded-lg font-body-medium text-body-medium">
+<span class="material-symbols-outlined text-[16px]">dns</span> Daemon Status
+          </div>
+<div class="px-space-sm py-1.5 flex items-center gap-2 text-on-surface-variant font-body-default text-body-default">
+<span class="material-symbols-outlined text-[16px]">sync_saved_locally</span> Transfer Queue
+          </div>
+<div class="px-space-sm py-1.5 flex items-center gap-2 text-on-surface-variant font-body-default text-body-default">
+<span class="material-symbols-outlined text-[16px]">settings</span> Settings
+          </div>
+</div>
+</div>
+<!-- Faux Dashboard Content List -->
+<div class="flex-1 p-space-lg flex flex-col gap-3 bg-surface-dim">
+<div class="p-space-md rounded-xl border border-outline-variant bg-surface-container-low flex justify-between items-center">
+<div class="flex flex-col gap-1">
+<span class="font-headline-section text-headline-section text-on-surface">handbook/01-architecture/system-overview.md</span>
+<span class="font-code-metadata text-code-metadata text-outline">Conflict pending resolution</span>
+</div>
+<span class="px-2 py-0.5 rounded text-badge-status font-badge-status bg-tertiary-container/20 text-tertiary border border-tertiary/30">Needs Action</span>
+</div>
+<div class="p-space-md rounded-xl border border-outline-variant bg-surface-container-low flex justify-between items-center">
+<div class="flex flex-col gap-1">
+<span class="font-headline-section text-headline-section text-on-surface">handbook/02-database/schema.md</span>
+<span class="font-code-metadata text-code-metadata text-outline">Synced 2m ago</span>
+</div>
+<span class="px-2 py-0.5 rounded text-badge-status font-badge-status bg-secondary/10 text-secondary border border-secondary/20">Synced</span>
+</div>
+</div>
+</div>
+<!-- MODAL OVERLAY BACKDROP -->
+<div class="absolute inset-0 bg-[#0d0e12]/80 backdrop-blur-md z-10 flex items-center justify-center p-space-md animate-fade-in">
+<!-- MODAL DIALOG SURFACE: UI-06 — Conflict Resolution -->
+<div aria-labelledby="dialog-title" aria-modal="true" class="w-full max-w-[620px] bg-surface-container-low rounded-xl border border-outline-variant shadow-[0_16px_40px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden text-on-surface" role="dialog">
+<!-- 1. Modal Window Header -->
+<div class="flex justify-between items-center px-space-md h-[46px] border-b border-outline-variant bg-surface-container select-none shrink-0">
+<div class="flex items-center gap-2">
+<!-- Authentic macOS Window Traffic Lights -->
+<div aria-hidden="true" class="flex items-center gap-1.5 mr-1.5">
+<span class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] inline-block shadow-inner"></span>
+<span class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123] inline-block shadow-inner"></span>
+<span class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29] inline-block shadow-inner"></span>
+</div>
+<span class="font-title-window text-title-window text-on-surface" id="dialog-title">
+              UI-06 — Conflict Resolution
+            </span>
+</div>
+<!-- Dismiss / Esc button -->
+<button aria-label="Dismiss and decide later" class="flex items-center justify-center w-6 h-6 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150 focus:outline-none" title="Dismiss (Esc)" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<!-- Scrollable Modal Interior -->
+<div class="p-space-lg flex flex-col gap-space-md overflow-y-auto">
+<!-- 2. Attention Header & Status Banner -->
+<div class="flex items-start gap-space-md p-space-md rounded-xl bg-surface-container border border-outline-variant/60">
+<div class="w-8 h-8 rounded-lg bg-tertiary/10 border border-tertiary/30 flex items-center justify-center text-tertiary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">warning_amber</span>
+</div>
+<div class="flex flex-col gap-1 flex-1">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-badge-status font-badge-status bg-tertiary-container/20 text-tertiary border border-tertiary/30">
+                  Conflict Detected • Action Required
+                </span>
+</div>
+<h2 class="font-title-window text-title-window text-on-surface mt-0.5">
+                File modified locally and in Notion
+              </h2>
+<p class="font-body-default text-body-default text-on-surface-variant leading-relaxed">
+                Your local edits are preserved and safe. DocNest paused automatic synchronization for this file until you choose how to proceed. All other files in this project continue syncing normally.
+              </p>
+</div>
+</div>
+<!-- 3. Target Metadata Card -->
+<div class="p-space-md rounded-xl bg-surface-dim border border-outline-variant flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-caption-ui text-caption-ui">
+<span class="material-symbols-outlined text-[15px] text-outline">folder</span>
+<span>Project:</span>
+<span class="font-body-medium text-body-medium text-on-surface">Core Engineering Handbook</span>
+</div>
+<span class="text-caption-ui font-caption-ui text-outline">Type: Markdown Document</span>
+</div>
+<!-- Monospace Path Row -->
+<div class="flex items-center justify-between gap-2 px-space-sm py-1.5 bg-surface-container-lowest rounded border border-outline-variant/60">
+<div class="flex items-center gap-2 overflow-hidden">
+<span class="material-symbols-outlined text-[15px] text-outline shrink-0">draft</span>
+<code class="font-code-path text-code-path text-primary truncate select-all">
+                  ~/Work/Engineering/handbook/01-architecture/system-overview.md
+                </code>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Copy full path" type="button">
+<span class="material-symbols-outlined text-[15px]">content_copy</span>
+</button>
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Reveal in Finder" type="button">
+<span class="material-symbols-outlined text-[15px]">folder_open</span>
+</button>
+</div>
+</div>
+<!-- Status timestamp summary -->
+<div class="flex items-center gap-1.5 pt-0.5 text-code-metadata font-code-metadata text-outline">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary inline-block"></span>
+<span>Local edits preserved</span>
+<span class="mx-1">•</span>
+<span class="text-on-surface-variant">Remote updated today at 10:14 AM by Sarah Lin in Notion</span>
+</div>
+</div>
+<!-- 4. Decision Comparison / Choice Cards -->
+<div class="flex flex-col gap-2.5">
+<span class="font-caption-ui text-caption-ui text-outline px-1">Select Resolution Strategy</span>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<!-- Option A: Keep Local Version (Safe Default Choice) -->
+<label class="group relative flex flex-col justify-between p-3.5 rounded-xl border-2 border-primary/60 bg-surface-container hover:bg-surface-container-high/90 cursor-pointer transition-all duration-150">
+<input checked="" class="sr-only peer" name="conflict_strategy" type="radio" value="keep_local"/>
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded-full border-2 border-primary flex items-center justify-center bg-primary-container/20">
+<div class="w-2 h-2 rounded-full bg-primary"></div>
+</div>
+<span class="font-headline-section text-headline-section text-on-surface group-hover:text-primary transition-colors">
+                        Keep Local Version
+                      </span>
+</div>
+</div>
+<p class="font-body-default text-body-default text-on-surface-variant leading-snug">
+                    Preserve your local file (<code class="font-code-metadata text-code-metadata text-on-surface">system-overview.md</code>) and stop automatic synchronization for this file until explicitly reset. Incoming Notion updates will be ignored for this document.
+                  </p>
+</div>
+<div class="mt-3 pt-2 border-t border-outline-variant/40 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified</span>
+<span class="font-caption-ui text-caption-ui text-secondary">
+                    Recommended if you have uncommitted local notes
+                  </span>
+</div>
+</label>
+<!-- Option B: Replace with Latest Notion (Destructive caution) -->
+<label class="group relative flex flex-col justify-between p-3.5 rounded-xl border border-outline-variant bg-surface-container-low hover:bg-surface-container cursor-pointer transition-all duration-150">
+<input class="sr-only peer" name="conflict_strategy" type="radio" value="replace_notion"/>
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded-full border border-outline flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-transparent"></div>
+</div>
+<span class="font-headline-section text-headline-section text-on-surface">
+                        Replace with Latest Notion
+                      </span>
+</div>
+</div>
+<p class="font-body-default text-body-default text-on-surface-variant leading-snug">
+                    Overwrites your local copy with the latest version from Notion. Your current local modifications will be replaced. This action cannot be automatically undone.
+                  </p>
+</div>
+<div class="mt-3 pt-2 border-t border-outline-variant/40 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-error">info</span>
+<span class="font-caption-ui text-caption-ui text-error">
+                    Destructive replacement (Not default)
+                  </span>
+</div>
+</label>
+</div>
+</div>
+<!-- Secondary Advisory Banner -->
+<div class="px-space-sm py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/40 flex items-center gap-2 text-code-metadata font-code-metadata text-outline">
+<span class="material-symbols-outlined text-[15px] text-outline shrink-0">network_check</span>
+<span class="truncate">
+              If Notion cloud service or target disk is busy, replacement verifies connectivity before proceeding.
+            </span>
+</div>
+</div>
+<!-- 5. Action Footer & Keyboard Shortcuts -->
+<div class="px-space-md py-3 border-t border-outline-variant bg-surface-container flex items-center justify-between gap-3 shrink-0">
+<!-- Left side: Dismiss / Later action with macOS shortcut -->
+<div class="flex items-center gap-2">
+<button class="px-space-md py-1.5 rounded-lg border border-outline-variant bg-surface-container hover:bg-surface-container-high text-on-surface font-body-medium text-body-medium transition-colors focus:outline-none" type="button">
+              Decide Later
+            </button>
+<span class="font-code-metadata text-code-metadata text-outline hidden sm:inline">
+              (Skips file for now; remains unresolved)
+            </span>
+</div>
+<!-- Right side: Primary Resolution Actions -->
+<div class="flex items-center gap-space-sm">
+<div class="text-code-metadata font-code-metadata text-outline hidden md:block mr-2">
+              Esc to cancel • ⌘K Keep Local
+            </div>
+<!-- Keep Local button (Highlighted safe primary) -->
+<button class="px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:brightness-110 font-body-medium text-body-medium flex items-center gap-1.5 transition-all shadow-sm active:opacity-90" type="button">
+<span class="material-symbols-outlined text-[16px]">check</span>
+              Keep Local
+            </button>
+<!-- Replace with Notion button (Cautious secondary) -->
+<button class="px-space-md py-1.5 rounded-lg border border-outline-variant bg-surface-container-high hover:border-error/50 hover:text-error text-on-surface-variant font-body-medium text-body-medium transition-colors active:opacity-90" type="button">
+              Replace with Notion...
+            </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Micro-interaction behavior script -->
+<script>
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        console.log('Action: Decide Later / Dismiss');
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        console.log('Action: Keep Local Triggered');
+      }
+    });
+  </script>
+</body></html>
+
+<!-- UI-06 — Conflict Resolution -->

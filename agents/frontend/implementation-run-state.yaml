@@ -1,0 +1,247 @@
+schema_version: 2
+purpose: >-
+  Compact current frontend implementation state. Normal per-surface startup uses
+  implementation_context.rb and does not read this file directly.
+run:
+  scope: UI-05_through_UI-11
+  branch: dev/frontend
+  status: complete
+  updated_on: "2026-09-25"
+approvals:
+  design: OWNER APPROVED
+  surfaces:
+    approved: 11
+    ids:
+      [
+        UI-01,
+        UI-02,
+        UI-03,
+        UI-04,
+        UI-05,
+        UI-06,
+        UI-07,
+        UI-08,
+        UI-09,
+        UI-10,
+        UI-11,
+      ]
+reference_policy:
+  mode: current_surface_normalized_html
+  normal_entry_point: ruby agents/frontend/tools/implementation_context.rb UI-N
+  normal_html_reads: 1
+  read_scope: complete_current_surface_file_once
+  renderer_source_budget: excluded
+  localhost_renderer_review: allowed_after_implementation
+  browser_output_authority: none
+  prohibited:
+    [
+      Stitch website,
+      Stitch MCP during implementation,
+      screenshots of Stitch,
+      external browser retrieval,
+      Computer Use,
+      future-surface HTML preloading,
+      raw Stitch bundle reads,
+    ]
+toolchain:
+  status: configured
+  package: code/apps/desktop/renderer
+  package_manager: npm
+  renderer: React 19.3.0
+  language: TypeScript 5.9.3 strict
+  build: Vite 6.4.3
+  tests: Vitest 4.1.11
+  dependency_baseline: code/apps/desktop/renderer/package-lock.json
+foundation:
+  status: complete
+  service_boundary: code/apps/desktop/renderer/src/services/FrontendService.ts
+  mock_adapter: code/apps/desktop/renderer/src/mocks/createMockFrontendService.ts
+  shared_primitives:
+    [
+      Button,
+      IconButton,
+      StatusBadge,
+      Panel,
+      PathRow,
+      ProgressBlock,
+      Callout,
+      DialogShell,
+      MainWindowShell,
+      SyncAction,
+    ]
+implementations:
+  UI-01:
+    name: Dashboard
+    owner: approved
+    implementation: complete
+    visual_review: approved
+    verification: passed
+  UI-02:
+    name: Project Details
+    owner: approved
+    implementation: complete
+    visual_review: approved
+    verification: passed
+  UI-03:
+    name: Settings
+    owner: approved
+    implementation: complete
+    visual_review: approved
+    verification: passed
+  UI-04:
+    name: Add Project
+    owner: approved
+    implementation: complete
+    visual_review: approved
+    verification: passed
+  UI-05:
+    name: Detailed Progress
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-06:
+    name: Conflict Resolution
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-07:
+    name: Remove Project
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-08:
+    name: Change Storage
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-09:
+    name: Update Approval
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 5 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-10:
+    name: Explicit Quit Confirmation
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 6 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+  UI-11:
+    name: Menu Bar
+    owner: approved
+    implementation: complete
+    verification: passed
+    visual_review: approved
+    targeted_tests: "passed; 1 file, 17 tests"
+    final_gate:
+      typecheck: passed
+      full_tests: "passed; 14 files, 88 tests"
+      build: "passed; 71 modules transformed"
+integration_requirements:
+  path: agents/frontend/integration-requirements.yaml
+  resolved: [FRONTEND-INT-001]
+  open:
+    [
+      FRONTEND-INT-002,
+      FRONTEND-INT-003,
+      FRONTEND-INT-004,
+      FRONTEND-INT-005,
+      FRONTEND-INT-006,
+    ]
+maintenance:
+  sync_action_disabled_open_fix: implemented
+  shared_sync_presentation_types: code/apps/desktop/renderer/src/features/projects/project-sync.types.ts
+  shared_snapshot_hook: code/apps/desktop/renderer/src/services/useFrontendSnapshot.ts
+  active_state_compacted: true
+  history_archive: agents/frontend/archive/implementation-run-history.yaml
+  stitch_runtime_policy: retain only the analyzer and unique raw source bundle inside the runtime directory
+  visual_changes: >-
+    UI-05 through UI-11 refactored to match their owner-approved normalized
+    Stitch compositions; owner visual re-review is approved.
+  selectable_choice_cards: >-
+    UI-06, UI-07, UI-08 and UI-10 now use renderer-local accessible radio
+    selection; existing intents are dispatched only by footer confirmation.
+development_review:
+  status: passed
+  root_cause: >-
+    UI-05 through UI-11 were directly covered by component tests but were not
+    reachable from the running renderer application.
+  entrypoint: "npm run dev; open http://127.0.0.1:5173/?review=UI-05"
+  isolation: "Vite DEV-only dynamic import; production application behavior unchanged"
+  targeted_tests: "passed; 1 file, 2 tests"
+  full_gate:
+    typecheck: passed
+    full_tests: "passed; 14 files, 88 tests"
+    build: "passed; 71 modules transformed"
+  browser_runtime: >-
+    UI-05 through UI-11 actions and important mock states passed at normal and
+    390px widths with no page console/runtime errors or horizontal overflow.
+    Both selectable outcomes on UI-06, UI-07, UI-08 and UI-10 were exercised at
+    both widths; selection remained local until confirmation.
+    Production bundle contains no development review harness markers.
+  visual_review: approved
+workflow_maintenance:
+  status: complete
+  updated_on: "2026-09-25"
+  purpose: >-
+    Permanently adopt the successful UI-05 through UI-11 normalized-reference,
+    interaction, focused-testing and localhost-review workflow.
+  changed_paths:
+    - agents/frontend/IMPLEMENTATION_WORKFLOW.md
+    - agents/frontend/implementation-context.yaml
+    - agents/frontend/tools/implementation_context.rb
+    - agents/frontend/implementation-run-state.yaml
+    - agents/frontend/AGENTS.md
+  validation:
+    yaml: passed
+    implementation_context: passed
+    diff_check: passed
+  renderer_implementation_changed: false
+changed_paths:
+  - agents/frontend/implementation-run-state.yaml
+  - agents/frontend/integration-requirements.yaml
+  - code/apps/desktop/renderer/index.html
+  - code/apps/desktop/renderer/src/main.tsx
+  - code/apps/desktop/renderer/src/review/**
+  - code/apps/desktop/renderer/src/features/change-storage/**
+  - code/apps/desktop/renderer/src/features/conflict-resolution/**
+  - code/apps/desktop/renderer/src/features/detailed-progress/**
+  - code/apps/desktop/renderer/src/features/menu-bar/**
+  - code/apps/desktop/renderer/src/features/quit-confirmation/**
+  - code/apps/desktop/renderer/src/features/remove-project/**
+  - code/apps/desktop/renderer/src/features/update-approval/**
+blockers: []

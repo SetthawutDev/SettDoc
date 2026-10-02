@@ -1,0 +1,107 @@
+schema_version: 1
+status: open_requirements
+authority: >-
+  Frontend need recording only. This file does not define or approve shared API,
+  IPC, preload, backend, event, command, response, or error contracts.
+requirements:
+  - id: FRONTEND-INT-001
+    status: resolved_by_owner_decision
+    need: >-
+      Make the already-approved Electron/React renderer toolchain configuration
+      available in this worktree, including the package topology, lockfile,
+      TypeScript and Vite configuration, Vitest environment, and exact dependency
+      versions.
+    evidence:
+      - >-
+        The approved Project Setup & Tech Stack page records Electron 39,
+        TypeScript 5.9, React 19, Vite 6, Vitest, npm commands, and
+        electron-builder as configured.
+      - >-
+        No package.json, lockfile, tsconfig, Vite config, Vitest config, or
+        renderer entrypoint exists in any current local DocNest Git worktree.
+    frontend_constraint: >-
+      Do not create a second renderer package or select missing dependencies while
+      the canonical configured toolchain is unavailable.
+    resolution: >-
+      On 2026-09-24 the owner authorized a Group 1-owned isolated npm renderer
+      package and explicitly approved its framework and supporting dependencies.
+      package-lock.json is now the dependency-resolution baseline.
+  - id: FRONTEND-INT-002
+    status: needed_before_live_adapter
+    need: >-
+      Provide the approved renderer-visible typed desktop API and subscription
+      boundary needed by the renderer-side service adapter.
+    evidence:
+      - >-
+        Frontend ownership includes an adapter and test doubles, while canonical
+        shared contracts and the secure preload/IPC implementation are owned by
+        Integration and Engine.
+    frontend_constraint: >-
+      A future mock may model approved visible states, but must not establish IPC
+      channels, command/event names, error schemas, or shared contract shapes.
+  - id: FRONTEND-INT-003
+    status: needed_before_ui_05_window_integration
+    need: >-
+      Provide the approved Electron window lifecycle entrypoint for UI-05 as an
+      independent utility window.
+    evidence:
+      - >-
+        Approved UX sources require UI-05 to be independently closable without
+        affecting synchronization; the Desktop Application implementation record
+        marks the current modal strategy as partial.
+    frontend_constraint: >-
+      The frontend must not choose or implement the Electron BrowserWindow/main
+      process strategy.
+  - id: FRONTEND-INT-004
+    status: needed_before_ui_01_live_adapter
+    need: >-
+      Provide the Integration-approved typed desktop capabilities needed to
+      replace UI-01's renderer mock with live Dashboard state and actions.
+    evidence:
+      - >-
+        UI-01 needs a redacted Dashboard snapshot containing connection,
+        background and storage conditions plus alphabetically displayable project
+        identity, local path, current activity/progress, latest outcome/counts,
+        last-sync time and approved attention conditions.
+      - >-
+        UI-01 invokes approved User intents for Add Project, Settings, Sync All,
+        project Sync modes, project pause/resume, current-run cancellation,
+        progress/details access, retry/conflict review, Copy Path and Open Folder.
+    frontend_constraint: >-
+      These are renderer-visible needs only. Group 1 does not define IPC channel
+      names, shared command/event schemas, privileged clipboard/Finder behavior,
+      or backend mappings.
+  - id: FRONTEND-INT-005
+    status: needed_before_ui_02_live_adapter
+    need: >-
+      Provide the Integration-approved typed desktop capabilities needed to
+      replace UI-02's renderer mock with live Project Details state and actions.
+    evidence:
+      - >-
+        UI-02 needs a selected project's display name, read-only Notion root URL,
+        retained local path and local folder/Markdown hierarchy, current
+        activity/condition/progress, and latest outcome, time and page counts.
+      - >-
+        UI-02 invokes approved User intents for Sync modes, project pause/resume,
+        current-run progress and cancellation, retry/conflict review, project
+        removal, Copy Path, Open Folder and Reveal in Finder.
+    frontend_constraint: >-
+      These are renderer-visible needs only. Group 1 does not define IPC channel
+      names, shared command/event schemas, privileged clipboard/Finder behavior,
+      or backend mappings.
+  - id: FRONTEND-INT-006
+    status: needed_before_ui_11_native_integration
+    need: >-
+      Provide the Integration-owned native macOS menu-bar lifecycle and approved
+      bridge to UI-11's renderer-visible status and actions.
+    evidence:
+      - >-
+        UI-11 requires a persistent native menu-bar icon/menu that shares live
+        application state, routes Sync All through the existing synchronization
+        flow, focuses the existing main window for Open App, and opens UI-10 for
+        explicit Quit confirmation.
+    frontend_constraint: >-
+      Group 1 provides only the presentation state/action model and renderer
+      preview. It must not create a second process or work queue, choose a native
+      menu implementation, manage application windows, or implement quit
+      lifecycle behavior.

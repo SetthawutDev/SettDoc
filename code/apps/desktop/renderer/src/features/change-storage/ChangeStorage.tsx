@@ -1,0 +1,189 @@
+import { useState } from "react";
+import {
+  Button,
+  Callout,
+  DialogShell,
+  PathRow,
+  ProgressBlock,
+  StatusBadge,
+} from "../../components";
+import type { ChangeStorageIntent, ChangeStorageSnapshot } from "./change-storage.types";
+import "./change-storage.css";
+
+export interface ChangeStorageProps {
+  snapshot: ChangeStorageSnapshot;
+  onCancel: () => void;
+  onIntent: (intent: ChangeStorageIntent) => void;
+}
+
+export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStorageProps) {
+  const [preferredStrategy, setPreferredStrategy] = useState<"move" | "fresh">(
+    snapshot.phase === "creatingFresh" ||
+      snapshot.phase === "createdFresh" ||
+      snapshot.phase === "originalUnavailable"
+      ? "fresh"
+      : "move",
+  );
+  const isActive = snapshot.phase === "moving" || snapshot.phase === "creatingFresh";
+  const isSuccess = snapshot.phase === "moved" || snapshot.phase === "createdFresh";
+  const canMove = snapshot.phase !== "originalUnavailable" && !isActive && !isSuccess;
+  const canCreateFresh = snapshot.phase !== "invalidDestination" && !isActive && !isSuccess;
+  const selectedStrategy = preferredStrategy === "move" && canMove
+    ? "move"
+    : preferredStrategy === "fresh" && canCreateFresh
+      ? "fresh"
+      : canMove
+        ? "move"
+        : canCreateFresh
+          ? "fresh"
+          : preferredStrategy;
+  const canConfirm = selectedStrategy === "move" ? canMove : canCreateFresh;
+
+  return (
+    <DialogShell
+      open
+      title={
+        <>
+          <span aria-hidden="true">Change Storage Location</span>
+          <span className="dn-change-storage__accessible-title">Change Main Storage</span>
+        </>
+      }
+      description="Choose how DocNest should use the validated new main folder."
+      onDismiss={isActive ? undefined : onCancel}
+      actions={
+        <>
+          <Button disabled={isActive} onClick={onCancel}>Cancel</Button>
+          <div className="dn-change-storage__action-group">
+            {!isSuccess ? (
+              <Button
+                disabled={!canConfirm}
+                variant="primary"
+                onClick={() => onIntent({
+                  type: selectedStrategy === "move"
+                    ? "moveExistingMirrors"
+                    : "createFreshMirrors",
+                })}
+              >
+                {snapshot.phase === "moving"
+                  ? "Moving…"
+                  : snapshot.phase === "creatingFresh"
+                    ? "Creating…"
+                    : selectedStrategy === "move"
+                      ? "Move Existing Mirrors"
+                      : "Create Fresh Mirrors"}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      }
+    >
+      <div className="dn-change-storage">
+        <StatusBadge tone="success">Validated &amp; Writable</StatusBadge>
+
+        <div className="dn-change-storage__paths">
+          <div>
+            <span>Current main folder · Current destination</span>
+            <PathRow label="Current main folder" path={snapshot.currentPath} />
+          </div>
+          <div className="dn-change-storage__path-connector" aria-hidden="true">
+            <span /> ↓ Relocating mirror pool <span />
+          </div>
+          <div>
+            <span>New main folder · Target selected</span>
+            <PathRow label="New main folder" path={snapshot.newPath} />
+          </div>
+        </div>
+
+        {!isSuccess ? (
+          <fieldset className="dn-change-storage__strategy">
+            <legend className="dn-change-storage__strategy-label">Storage migration policy</legend>
+            <div className="dn-change-storage__choices">
+              <label className="dn-change-storage__choice dn-change-storage__choice--recommended">
+                <input
+                  aria-label="Move Existing Mirrors"
+                  checked={selectedStrategy === "move"}
+                  disabled={!canMove}
+                  name="change-storage-strategy"
+                  type="radio"
+                  value="move"
+                  onChange={() => setPreferredStrategy("move")}
+                />
+                <div>
+                  <header>
+                    <h3>Move Existing Mirrors</h3>
+                    <StatusBadge tone="active">Safe &amp; Recommended</StatusBadge>
+                  </header>
+                  <p>Move current project mirrors to the new shared main folder.</p>
+                  <small>Original path remains active until the move completes.</small>
+                </div>
+              </label>
+              <label className="dn-change-storage__choice">
+                <input
+                  aria-label="Create Fresh Mirrors"
+                  checked={selectedStrategy === "fresh"}
+                  disabled={!canCreateFresh}
+                  name="change-storage-strategy"
+                  type="radio"
+                  value="fresh"
+                  onChange={() => setPreferredStrategy("fresh")}
+                />
+                <div>
+                  <h3>Create Fresh Mirrors</h3>
+                  <p>Create new mirrors in the selected folder and keep the existing folder unchanged.</p>
+                  <small>Previous files stay at the original path.</small>
+                </div>
+              </label>
+            </div>
+          </fieldset>
+        ) : null}
+
+        {isActive ? (
+          <ProgressBlock
+            label="Storage change progress"
+            progress={snapshot.progress ?? { kind: "indeterminate" }}
+            stage={
+              snapshot.phase === "moving"
+                ? "Moving existing mirrors…"
+                : "Creating fresh mirrors…"
+            }
+          />
+        ) : null}
+
+        {snapshot.phase === "invalidDestination" ? (
+          <Callout title="New Folder Unavailable" tone="error">
+            The selected folder cannot be used. The original destination remains active.
+          </Callout>
+        ) : null}
+
+        {snapshot.phase === "originalUnavailable" ? (
+          <Callout title="Original Volume Unavailable" tone="error">
+            Existing mirrors cannot be moved while the original volume is unavailable. The
+            configured destination has not changed.
+          </Callout>
+        ) : null}
+
+        {snapshot.phase === "failure" ? (
+          <Callout title="Storage Location Was Not Changed" tone="error">
+            The operation could not be completed. The original destination remains active.
+          </Callout>
+        ) : null}
+
+        {isSuccess ? (
+          <Callout title="Main Storage Updated" tone="neutral">
+            <StatusBadge tone="success">Complete</StatusBadge>{" "}
+            {snapshot.phase === "moved"
+              ? "Existing mirrors are now in the new main folder."
+              : "Fresh mirrors will use the new main folder; the original folder was retained."}
+          </Callout>
+        ) : null}
+
+        {!isSuccess ? (
+          <p className="dn-change-storage__safety">
+            <span aria-hidden="true">◇</span>
+            Local modifications remain protected while DocNest coordinates active writes.
+          </p>
+        ) : null}
+      </div>
+    </DialogShell>
+  );
+}

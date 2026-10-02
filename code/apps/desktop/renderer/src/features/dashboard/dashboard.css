@@ -1,0 +1,116 @@
+.dn-dashboard-summary,
+.dn-dashboard-summary__items,
+.dn-dashboard-card__actions {
+  display: flex;
+  gap: var(--dn-space-md);
+  align-items: center;
+}
+
+.dn-dashboard-summary {
+  min-height: 38px;
+  justify-content: space-between;
+  padding: var(--dn-space-sm) var(--dn-space-xl);
+  border-bottom: 1px solid var(--dn-color-border);
+  background: var(--dn-color-window);
+  color: var(--dn-color-text-secondary);
+  font-size: var(--dn-type-body-small-size);
+  line-height: var(--dn-type-body-small-line);
+}
+
+.dn-dashboard-summary__items {
+  flex-wrap: wrap;
+}
+
+.dn-dashboard-content {
+  width: min(100%, 980px);
+  margin: 0 auto;
+  padding: var(--dn-space-xl);
+  overflow: auto;
+}
+
+.dn-dashboard-projects {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-dashboard-card {
+  display: grid;
+  gap: var(--dn-space-lg);
+}
+
+.dn-dashboard-card__title {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: default;
+  font: inherit;
+  text-align: left;
+}
+
+.dn-dashboard-card__title:hover {
+  color: var(--dn-color-primary-hover);
+}
+
+.dn-dashboard-card__footer {
+  display: flex;
+  gap: var(--dn-space-lg);
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--dn-space-md);
+  border-top: 1px solid var(--dn-color-border);
+}
+
+.dn-dashboard-card__summary {
+  min-width: 0;
+  color: var(--dn-color-text-secondary);
+  font-family: var(--dn-font-data);
+  font-size: var(--dn-type-data-compact-size);
+  line-height: var(--dn-type-data-compact-line);
+}
+
+.dn-dashboard-card__actions {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.dn-dashboard-empty {
+  display: grid;
+  max-width: 520px;
+  min-height: 220px;
+  margin: 48px auto;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+}
+
+.dn-dashboard-empty p {
+  max-width: 360px;
+  margin: var(--dn-space-md) 0 var(--dn-space-lg);
+  color: var(--dn-color-text-secondary);
+}
+
+.dn-dashboard-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: var(--dn-color-window);
+  color: var(--dn-color-text-secondary);
+}
+
+@media (max-width: 720px) {
+  .dn-dashboard-card__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dn-dashboard-card__actions {
+    justify-content: flex-start;
+  }
+
+  .dn-dashboard-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
