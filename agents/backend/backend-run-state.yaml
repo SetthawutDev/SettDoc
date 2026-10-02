@@ -1,0 +1,179 @@
+backend:
+  foundation:
+    design: approved
+    implementation: partial
+    verification: partial
+    owner_review: pending
+
+  sync_core:
+    design: approved
+    implementation: partial
+    verification: partial
+    owner_review: pending
+
+  storage_and_safety:
+    design: approved
+    implementation: partial
+    verification: partial
+    owner_review: pending
+
+  recovery:
+    design: approved
+    implementation: partial
+    verification: partial
+    owner_review: pending
+
+  platform_macos:
+    design: partial
+    implementation: pending
+    verification: pending
+    owner_review: pending
+
+  desktop_main_preload:
+    design: integration_dependent
+    implementation: pending
+    verification: pending
+    owner_review: pending
+
+capabilities:
+  native_safe_filesystem_primitive:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  native_safe_filesystem_primitive_hardening:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  safe_transaction_metadata_manifest_publication:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  safe_single_page_create_replace_migration:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  safe_page_asset_bundle_migration:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  remaining_storage_mutation_migration:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: pending
+
+  safe_single_page_commit:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  candidate_source_mapping:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  pure_markdown_converter:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  simple_table_support:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  notion_reader:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  reference_resolution:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  hierarchy_path_planning:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  notion_hierarchy_discovery:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  asset_planning_retrieval:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  safe_page_asset_commit:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  sync_reconciliation_engine:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  conflict_resolution:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  safe_managed_removal:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  scheduler_multi_project_coordination:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  persistent_settings_project_registry:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  credential_store_macos_keychain_adapter:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+  storage_destination_availability_boundary:
+    design: approved
+    implementation: complete
+    verification: passed
+    owner_review: approved
+
+open_items:
+  - select_backend_toolchain
+  - integration_shared_contracts
