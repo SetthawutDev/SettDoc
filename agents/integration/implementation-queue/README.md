@@ -114,6 +114,41 @@ The runner starts Codex with:
 
 If Codex exits non-zero, a task reaches `needs_review`, a task does not reach `done`, or repository state is inconsistent, the runner stops immediately instead of starting the next task.
 
+### Native Electron validation environment
+
+The Codex workspace/sandbox may be unable to launch Electron even when the same
+working tree launches normally from the owner's macOS host session.
+
+A native Electron launch failure is classified as
+`VALIDATION_ENVIRONMENT_UNAVAILABLE` rather than an implementation failure only
+when all of the following are true:
+
+- the task otherwise passes its deterministic tests/build/static validation;
+- a control probe shows Electron itself cannot execute in the Codex environment
+  before DocNest application behavior is meaningfully exercised (for example,
+  the Electron executable aborts even for `--version`);
+- there is no test, build, source-level, safety, or product-contract evidence of
+  an implementation defect;
+- the limitation and the unverified native checks are recorded in the task's
+  validation report when the task requires a report.
+
+When those conditions are met, the unavailable native Electron check alone must
+not set the task to `needs_review`. Continue the remaining deterministic
+validation and the task may reach `done`.
+
+This exception is deliberately narrow. Do **not** use it for:
+
+- an Electron process that launches successfully and then exposes a DocNest
+  failure;
+- a failing packaged/helper/resource check that can execute in the environment;
+- test/build/typecheck/static-validation failures;
+- filesystem-safety ambiguity;
+- unresolved product or architecture decisions;
+- missing required implementation.
+
+Those conditions still require correction or `needs_review` according to the
+task prompt.
+
 Runner logs are stored outside the repository under the system temporary directory by default.
 
 ## Safety rules
