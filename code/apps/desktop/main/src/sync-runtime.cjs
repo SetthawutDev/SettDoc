@@ -3,6 +3,14 @@
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const {
+  MacOSSafeFilesystem,
+} = require("../../../../packages/platform-macos/src/safe-filesystem.cjs");
+const {
+  createSafeFilesystemCommandExecutor,
+} = require("../../../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
 const {
   AssetRetriever,
 } = require("../../../../packages/sync-core/src/asset-retriever.cjs");
@@ -198,6 +206,39 @@ function createDownloadAdapter(fetchImpl) {
 }
 
 function createSyncRuntime(options = {}) {
+  let nativeHelperBuildPromise;
+  function ensureNativeHelper() {
+    if (!nativeHelperBuildPromise) {
+      nativeHelperBuildPromise = (async () => {
+        const nativeDirectory = path.join(options.stateDirectory, "native");
+        const helperExecutable = path.join(nativeDirectory, "docnest-safe-filesystem");
+        const source = path.resolve(
+          __dirname,
+          "../../../../packages/platform-macos/native/docnest-safe-filesystem.c",
+        );
+        await fs.mkdir(nativeDirectory, { recursive: true, mode: 0o700 });
+        await promisify(execFile)("/usr/bin/xcrun", [
+          "clang",
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wpedantic",
+          "-Wconversion",
+          "-Wshadow",
+          "-Wformat=2",
+          "-Wstrict-prototypes",
+          "-Wmissing-prototypes",
+          source,
+          "-o",
+          helperExecutable,
+        ]);
+        return helperExecutable;
+      })();
+    }
+    return nativeHelperBuildPromise;
+  }
+
   const repository = new SettingsRepository({
     stateDirectory: options.stateDirectory,
   });
@@ -238,7 +279,14 @@ function createSyncRuntime(options = {}) {
       realMainFolder,
       project.relativeMirrorFolder,
     );
-    const storage = new SyncProjectStorage();
+    const helperExecutable = await ensureNativeHelper();
+    const safeFilesystemFactory = async (rootPath) =>
+      new MacOSSafeFilesystem({
+        rootPath,
+        helperExecutable,
+        executor: createSafeFilesystemCommandExecutor(helperExecutable),
+      });
+    const storage = new SyncProjectStorage({ safeFilesystemFactory });
     const existing = await storage.load({
       storageRoot,
       projectId: project.rootPageId,
