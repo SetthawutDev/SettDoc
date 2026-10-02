@@ -48,6 +48,7 @@ describe("UI-02 Project Details", () => {
   it("routes approved actions through the service while Back stays renderer-local", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
+    const onRemoveProject = vi.fn();
     const service = createMockFrontendService<ProjectDetailsSnapshot, ProjectDetailsIntent, never>({
       initialSnapshot: {
         ...projectDetailsMockSnapshot,
@@ -57,7 +58,7 @@ describe("UI-02 Project Details", () => {
       },
     });
 
-    renderWithFoundation(<ProjectDetailsController service={service} onBack={onBack} />);
+    renderWithFoundation(<ProjectDetailsController service={service} onBack={onBack} onRemoveProject={onRemoveProject} />);
     await screen.findByRole("heading", { name: "Core Engineering Handbook", level: 1 });
 
     await user.click(screen.getByRole("button", { name: /Back/ }));
@@ -77,9 +78,10 @@ describe("UI-02 Project Details", () => {
         { type: "copyPath" },
         { type: "openFolder" },
         { type: "revealFile", nodeKey: "overview" },
-        { type: "removeProject" },
       ]);
     });
+    expect(onRemoveProject).toHaveBeenCalledOnce();
+    expect(onRemoveProject).toHaveBeenCalledWith(projectDetailsMockSnapshot.projectKey);
   });
 
   it("supports expandable folders without displaying file contents", async () => {

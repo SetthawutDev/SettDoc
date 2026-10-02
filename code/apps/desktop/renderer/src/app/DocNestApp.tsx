@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createRemoveProjectLiveService, RemoveProjectController } from "../features/remove-project";
 import {
   AddProjectController,
   createAddProjectLiveService,
@@ -24,11 +25,16 @@ type AppSurface =
   | { type: "dashboard" }
   | { type: "addProject" }
   | { type: "project"; projectKey: string }
+  | { type: "removeProject"; projectKey: string }
   | { type: "settings" };
 
 export function DocNestApp() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
-  const projectKey = surface.type === "project" ? surface.projectKey : null;
+  const projectKey = surface.type === "project" || surface.type === "removeProject" ? surface.projectKey : null;
+  const removeProjectService = useMemo(() => {
+    if (surface.type !== "removeProject" || !window.docnest?.projectDetails) return null;
+    return createRemoveProjectLiveService(surface.projectKey, window.docnest.projectDetails);
+  }, [surface]);
   const projectService = useMemo(
     () => {
       if (projectKey === null) return null;
@@ -78,10 +84,18 @@ export function DocNestApp() {
 
   if (projectService) {
     return (
+      <>
       <ProjectDetailsController
         service={projectService}
         onBack={() => setSurface({ type: "dashboard" })}
+        onRemoveProject={(projectKey) => setSurface({ type: "removeProject", projectKey })}
       />
+      {removeProjectService && projectKey ? (
+        <RemoveProjectController service={removeProjectService}
+          onCancel={() => setSurface({ type: "project", projectKey })}
+          onRemoved={() => setSurface({ type: "dashboard" })} />
+      ) : null}
+      </>
     );
   }
 

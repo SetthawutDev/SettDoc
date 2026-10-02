@@ -1,20 +1,24 @@
 import { useState } from "react";
+import { useFrontendSnapshot } from "../../services";
 import { Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
-import type { RemoveProjectIntent, RemoveProjectSnapshot } from "./remove-project.types";
+import type { RemoveProjectIntent, RemoveProjectSnapshot, RemoveProjectService } from "./remove-project.types";
 import "./remove-project.css";
 
 export interface RemoveProjectProps {
   snapshot: RemoveProjectSnapshot;
   onCancel: () => void;
   onIntent: (intent: RemoveProjectIntent) => void;
+  onRemoved?: () => void;
 }
 
-export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectProps) {
+export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: RemoveProjectProps) {
   const [localFilesChoice, setLocalFilesChoice] = useState<"keep" | "deleteManaged">("keep");
   const isFirstStep = snapshot.phase === "confirm";
   const isChoosing = snapshot.phase === "chooseFiles";
   const isDeleting = snapshot.phase === "deleting";
   const isComplete = snapshot.phase === "keptFiles" || snapshot.phase === "deletedManagedFiles";
+  const deletionAvailable = snapshot.managedDeletionAvailable !== false;
+  const effectiveChoice = deletionAvailable ? localFilesChoice : "keep";
 
   return (
     <DialogShell
@@ -34,10 +38,10 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
           </span>
         </>
       }
-      onDismiss={isDeleting ? undefined : onCancel}
+      onDismiss={isDeleting ? undefined : isComplete ? onRemoved ?? onCancel : onCancel}
       actions={
         <>
-          <Button disabled={isDeleting} onClick={onCancel}>Cancel</Button>
+          {!isComplete ? <Button disabled={isDeleting} onClick={onCancel}>Cancel</Button> : null}
           <div className="dn-remove-project__primary-actions">
             {isFirstStep ? (
               <Button variant="primary" onClick={() => onIntent({ type: "continue" })}>
@@ -46,15 +50,16 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
             ) : null}
             {isChoosing ? (
               <Button
-                variant={localFilesChoice === "deleteManaged" ? "destructive" : "primary"}
-                onClick={() => onIntent({ type: "removeProject", localFiles: localFilesChoice })}
+                variant={effectiveChoice === "deleteManaged" ? "destructive" : "primary"}
+                onClick={() => onIntent({ type: "removeProject", localFiles: effectiveChoice })}
               >
-                {localFilesChoice === "keep" ? "Keep Local Files" : "Delete Local Files"}
+                {effectiveChoice === "keep" ? "Keep Local Files" : "Delete Local Files"}
               </Button>
             ) : null}
             {isDeleting ? (
               <Button disabled variant="destructive">Deleting…</Button>
             ) : null}
+            {isComplete ? <Button variant="primary" onClick={onRemoved ?? onCancel}>Done</Button> : null}
           </div>
         </>
       }
@@ -91,7 +96,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
               <label className="dn-remove-project__choice dn-remove-project__safe-choice">
                 <input
                   aria-label="Keep Local Files"
-                  checked={localFilesChoice === "keep"}
+                  checked={effectiveChoice === "keep"}
                   name="remove-project-local-files"
                   type="radio"
                   value="keep"
@@ -108,7 +113,8 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
               <label className="dn-remove-project__choice dn-remove-project__destructive-choice">
                 <input
                   aria-label="Delete Local Files"
-                  checked={localFilesChoice === "deleteManaged"}
+                  disabled={!deletionAvailable}
+                  checked={effectiveChoice === "deleteManaged"}
                   name="remove-project-local-files"
                   type="radio"
                   value="deleteManaged"
@@ -123,6 +129,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
                     Delete files managed by DocNest. Modified or unmanaged files remain protected.
                     This action cannot be undone.
                   </p>
+                  {!deletionAvailable ? <p>Managed-file deletion is not available in this version.</p> : null}
                 </div>
               </label>
               </div>
@@ -158,4 +165,15 @@ export function RemoveProject({ snapshot, onCancel, onIntent }: RemoveProjectPro
       </div>
     </DialogShell>
   );
+}
+
+export function RemoveProjectController({ service, onCancel, onRemoved }: {
+  service: RemoveProjectService;
+  onCancel: () => void;
+  onRemoved?: () => void;
+}) {
+  const snapshot = useFrontendSnapshot(service);
+  if (!snapshot) return <div role="status">Loading project…</div>;
+  return <RemoveProject snapshot={snapshot} onCancel={onCancel} onRemoved={onRemoved}
+    onIntent={(intent) => void service.perform(intent)} />;
 }

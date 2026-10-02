@@ -153,6 +153,11 @@ function registerProjectDetailsIpc() {
       const command = validateProjectDetailsCommand(input);
 
       switch (command.type) {
+        case "removeProjectKeepLocal": {
+          const localPath = await getProjectPath(normalizedProjectKey);
+          await repository.removeProject(normalizedProjectKey);
+          return { status: "removed", localPath };
+        }
         case "setProjectPause":
           await repository.setProjectPause(normalizedProjectKey, command.paused);
           break;

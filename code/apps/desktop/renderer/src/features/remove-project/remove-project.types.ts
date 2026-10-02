@@ -12,6 +12,7 @@ export interface RemoveProjectSnapshot {
   projectName: string;
   localPath: string;
   phase: RemoveProjectPhase;
+  managedDeletionAvailable?: boolean;
 }
 
 export type RemoveProjectIntent =
