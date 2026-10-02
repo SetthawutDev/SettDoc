@@ -3,7 +3,11 @@ import {
   AddProjectController,
   createAddProjectMockService,
 } from "../features/add-project";
-import { DashboardController, dashboardMockService } from "../features/dashboard";
+import {
+  createDashboardLiveService,
+  DashboardController,
+  dashboardMockService,
+} from "../features/dashboard";
 import {
   createProjectDetailsMockService,
   ProjectDetailsController,
@@ -39,6 +43,13 @@ export function DocNestApp() {
     ),
     [],
   );
+  const dashboardService = useMemo(
+    () =>
+      typeof window !== "undefined" && window.docnest?.dashboard
+        ? createDashboardLiveService(window.docnest.dashboard)
+        : dashboardMockService,
+    [],
+  );
 
   if (projectService) {
     return (
@@ -61,7 +72,7 @@ export function DocNestApp() {
   if (addProjectService) {
     return (
       <>
-        <DashboardController service={dashboardMockService} />
+        <DashboardController service={dashboardService} />
         <AddProjectController
           service={addProjectService}
           onAdded={() => setSurface({ type: "dashboard" })}
@@ -77,7 +88,7 @@ export function DocNestApp() {
 
   return (
     <DashboardController
-      service={dashboardMockService}
+      service={dashboardService}
       onAddProject={() => setSurface({ type: "addProject" })}
       onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}
       onOpenSettings={() => setSurface({ type: "settings" })}
