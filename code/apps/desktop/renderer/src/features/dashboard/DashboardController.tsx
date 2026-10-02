@@ -1,4 +1,5 @@
-import { useFrontendSnapshot } from "../../services";
+import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess } from "../../services";
+import { LoadFeedback } from "../../components";
 import { Dashboard } from "./Dashboard";
 import type { DashboardService } from "./dashboard.types";
 
@@ -17,15 +18,10 @@ export function DashboardController({
   onViewProgress?: (projectKey: string) => void;
   onReviewConflict?: (projectKey: string) => void;
 }) {
-  const snapshot = useFrontendSnapshot(service);
+  const { snapshot, error, retry } = useFrontendState(service);
+  const actions = useInteraction();
 
-  if (!snapshot) {
-    return (
-      <div className="dn-dashboard-loading" data-theme="dark" role="status">
-        Loading Dashboard…
-      </div>
-    );
-  }
+  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="Dashboard" />;
 
   const handleIntent = async (intent: Parameters<typeof service.perform>[0]) => {
     if (intent.type === "reviewConflict") {
@@ -36,7 +32,9 @@ export function DashboardController({
       onViewProgress?.(intent.projectKey);
       return;
     }
-    await service.perform(intent);
+    await actions.run(interactionKey(intent), actionLabels[intent.type] ?? "Action", async () => {
+      await service.perform(intent);
+    }, actionSuccess[intent.type]);
     if (intent.type === "addProject") {
       onAddProject?.();
     } else if (intent.type === "openProject") {
@@ -46,5 +44,8 @@ export function DashboardController({
     }
   };
 
-  return <Dashboard snapshot={snapshot} onIntent={(intent) => void handleIntent(intent)} />;
+  return (
+    <Dashboard snapshot={snapshot} pending={actions.pending} feedback={actions.feedback}
+      onIntent={(intent) => void handleIntent(intent)} />
+  );
 }

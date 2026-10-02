@@ -1,4 +1,5 @@
-import { useFrontendSnapshot } from "../../services";
+import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess } from "../../services";
+import { LoadFeedback } from "../../components";
 import { ProjectDetails } from "./ProjectDetails";
 import type { ProjectDetailsService } from "./project-details.types";
 
@@ -15,19 +16,16 @@ export function ProjectDetailsController({
   onViewProgress?: (projectKey: string) => void;
   onReviewConflict?: (projectKey: string) => void;
 }) {
-  const snapshot = useFrontendSnapshot(service);
+  const { snapshot, error, retry } = useFrontendState(service);
+  const actions = useInteraction();
 
-  if (!snapshot) {
-    return (
-      <div className="dn-project-details-loading" data-theme="dark" role="status">
-        Loading project…
-      </div>
-    );
-  }
+  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="project" />;
 
   return (
     <ProjectDetails
       snapshot={snapshot}
+      pending={actions.pending}
+      feedback={actions.feedback}
       onBack={onBack}
       onIntent={(intent) => {
         if (intent.type === "reviewConflict") {
@@ -42,7 +40,7 @@ export function ProjectDetailsController({
           onRemoveProject?.(snapshot.projectKey);
           return;
         }
-        void service.perform(intent);
+        void actions.run(interactionKey(intent), actionLabels[intent.type] ?? "Action", () => service.perform(intent), actionSuccess[intent.type]);
       }}
     />
   );

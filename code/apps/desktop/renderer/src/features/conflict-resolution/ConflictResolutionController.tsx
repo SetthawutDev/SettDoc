@@ -1,4 +1,5 @@
-import { useFrontendSnapshot } from "../../services";
+import { useFrontendState, useInteraction } from "../../services";
+import { LoadFeedback } from "../../components";
 import { ConflictResolution } from "./ConflictResolution";
 import type { ConflictResolutionService } from "./conflict-resolution.types";
 
@@ -7,14 +8,17 @@ export function ConflictResolutionController({
 }: {
   service: ConflictResolutionService;
 }) {
-  const snapshot = useFrontendSnapshot(service);
+  const { snapshot, error, retry } = useFrontendState(service);
+  const actions = useInteraction();
 
-  if (!snapshot) return null;
+  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="Conflict resolution" />;
 
   return (
     <ConflictResolution
       snapshot={snapshot}
-      onIntent={(intent) => void service.perform(intent)}
+      pending={actions.pending.size > 0}
+      feedback={actions.feedback}
+      onIntent={(intent) => void actions.run("decision", "Conflict resolution", () => service.perform(intent))}
     />
   );
 }

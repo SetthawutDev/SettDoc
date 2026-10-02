@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export interface DialogShellProps {
   open: boolean;
@@ -17,6 +17,17 @@ export function DialogShell({
   open,
   title,
 }: DialogShellProps) {
+  const dialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    const containFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialogRef.current?.contains(event.target)) dialogRef.current?.focus();
+    };
+    document.addEventListener("focusin", containFocus);
+    return () => { document.removeEventListener("focusin", containFocus); if (previous?.isConnected) previous.focus(); };
+  }, [open]);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -27,6 +38,7 @@ export function DialogShell({
   return (
     <div className="dn-dialog-shell__backdrop">
       <section
+        ref={dialogRef}
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
@@ -34,6 +46,14 @@ export function DialogShell({
         role="dialog"
         tabIndex={-1}
         onKeyDown={(event) => {
+          if (event.key === "Tab") {
+            const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]') ?? []);
+            const first = controls[0];
+            const last = controls.at(-1);
+            if (!first) { event.preventDefault(); return; }
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { event.preventDefault(); last?.focus(); }
+            else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialogRef.current)) { event.preventDefault(); first.focus(); }
+          }
           if (event.key === "Escape" && onDismiss) {
             event.preventDefault();
             onDismiss();

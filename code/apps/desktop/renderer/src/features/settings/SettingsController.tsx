@@ -1,4 +1,5 @@
-import { useFrontendSnapshot } from "../../services";
+import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess } from "../../services";
+import { LoadFeedback } from "../../components";
 import { Settings } from "./Settings";
 import type { SettingsIntent, SettingsService } from "./settings.types";
 
@@ -9,26 +10,33 @@ export interface SettingsControllerProps {
 }
 
 export function SettingsController({ onBack, service, onStorageSelected }: SettingsControllerProps) {
-  const snapshot = useFrontendSnapshot(service);
+  const { snapshot, error, retry } = useFrontendState(service);
+  const actions = useInteraction();
 
-  if (!snapshot) {
-    return (
-      <div className="dn-settings-loading" data-theme="dark" role="status">
-        Loading Settings…
-      </div>
-    );
-  }
+  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="Settings" />;
 
   const handleIntent = async (intent: SettingsIntent) => {
-    await service.perform(intent);
-    if (intent.type === "changeStorageLocation") await onStorageSelected?.();
+    let tokenAccepted = false;
+    const completed = await actions.run(interactionKey(intent), actionLabels[intent.type] ?? "Action", async () => {
+      await service.perform(intent);
+      if (intent.type === "validateToken") {
+        const result = await service.getSnapshot();
+        tokenAccepted = result.connection.status === "connected" && result.connection.validation === "idle";
+      }
+      if (intent.type === "changeStorageLocation") await onStorageSelected?.();
+    }, actionSuccess[intent.type]);
+    if (!completed) return false;
+    if (intent.type === "validateToken") return tokenAccepted;
+    return true;
   };
 
   return (
     <Settings
       snapshot={snapshot}
+      pending={actions.pending}
+      feedback={actions.feedback}
       onBack={onBack}
-      onIntent={(intent) => void handleIntent(intent)}
+      onIntent={handleIntent}
     />
   );
 }

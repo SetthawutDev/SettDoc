@@ -1,3 +1,4 @@
+import { interactionKey } from "../../services";
 import { useState } from "react";
 import { Button } from "../../components";
 import type { ProjectTreeNode } from "./project-details.types";
@@ -17,11 +18,13 @@ function expandedFolders(nodes: readonly ProjectTreeNode[]) {
 }
 
 function TreeNode({
+  pending,
   expanded,
   node,
   onReveal,
   onToggle,
 }: {
+  pending: ReadonlySet<string>;
   expanded: ReadonlySet<string>;
   node: ProjectTreeNode;
   onReveal: (nodeKey: string) => void;
@@ -51,6 +54,7 @@ function TreeNode({
             {node.children.map((child) => (
               <TreeNode
                 key={child.key}
+                pending={pending}
                 expanded={expanded}
                 node={child}
                 onReveal={onReveal}
@@ -71,7 +75,7 @@ function TreeNode({
           ◇
         </span>
         <span className="dn-project-tree__name">{node.name}</span>
-        <Button size="compact" variant="utility" onClick={() => onReveal(node.key)}>
+        <Button disabled={pending.has(interactionKey({ type: "revealFile", nodeKey: node.key }))} size="compact" variant="utility" onClick={() => onReveal(node.key)}>
           Reveal in Finder
         </Button>
       </div>
@@ -80,9 +84,11 @@ function TreeNode({
 }
 
 export function ProjectTree({
+  pending = new Set(),
   nodes,
   onReveal,
 }: {
+  pending?: ReadonlySet<string>;
   nodes: readonly ProjectTreeNode[];
   onReveal: (nodeKey: string) => void;
 }) {
@@ -92,7 +98,7 @@ export function ProjectTree({
     return (
       <div className="dn-project-tree__empty">
         <strong>Local files will appear after the first sync.</strong>
-        <span>The configured mirror location is ready.</span>
+        <span>Use Sync when the connection and storage are available.</span>
       </div>
     );
   }
@@ -114,6 +120,7 @@ export function ProjectTree({
       {nodes.map((node) => (
         <TreeNode
           key={node.key}
+          pending={pending}
           expanded={expanded}
           node={node}
           onReveal={onReveal}

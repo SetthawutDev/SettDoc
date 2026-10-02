@@ -30,10 +30,11 @@ export function createChangeStorageLiveService(
             onCompleted();
           }
         }
-      } catch {
+      } catch (error) {
         // Query the authoritative state after transport failure; do not claim rollback.
         const state = await api!.getSnapshot().catch(() => null);
         if (state) publish(state);
+        if (!state || !["moved", "createdFresh"].includes(state.phase)) throw error;
       } finally { pending = false; }
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },

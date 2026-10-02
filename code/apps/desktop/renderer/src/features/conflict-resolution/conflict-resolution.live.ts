@@ -11,10 +11,10 @@ export function createConflictResolutionLiveService(
   let closed = false;
   const listeners = new Set<Parameters<ConflictResolutionService["subscribe"]>[0]>();
 
-  function publish(phase: ConflictResolutionSnapshot["phase"]) {
+  function publish(phase: ConflictResolutionSnapshot["phase"], failure = false) {
     if (!displayed) return;
     // Explicit projection keeps the opaque descriptor out of the view snapshot.
-    snapshot = { projectName: displayed.projectName, fileName: displayed.fileName, localPath: displayed.localPath, phase };
+    snapshot = { projectName: displayed.projectName, fileName: displayed.fileName, localPath: displayed.localPath, phase, ...(failure ? { failure: true } : {}) };
     for (const listener of listeners) listener({ type: "snapshotChanged", snapshot });
   }
   function close() {
@@ -29,11 +29,11 @@ export function createConflictResolutionLiveService(
         displayed = result.conflict;
         if (!displayed) { close(); return null; }
         publish("unresolved");
-      } else if (displayed) publish("replacementUnavailable");
-      else close();
-    } catch {
-      if (displayed) publish("replacementUnavailable");
-      else close();
+      } else if (displayed) publish("replacementUnavailable", true);
+      else throw new Error("Conflict could not be loaded.");
+    } catch (error) {
+      if (displayed) publish("replacementUnavailable", true);
+      else throw error;
     }
     return snapshot;
   }
@@ -48,9 +48,9 @@ export function createConflictResolutionLiveService(
         const result = await api.perform({ projectKey, descriptor: displayed.descriptor, action });
         if (result.status === "completed") close();
         else if (result.status === "stale") await load();
-        else publish(action === "keep_local" || action === "later" ? "unresolved" : "replacementUnavailable");
+        else publish(action === "keep_local" || action === "later" ? "unresolved" : "replacementUnavailable", true);
       } catch {
-        publish(action === "keep_local" || action === "later" ? "unresolved" : "replacementUnavailable");
+        publish(action === "keep_local" || action === "later" ? "unresolved" : "replacementUnavailable", true);
       } finally { pending = false; }
     },
     subscribe(listener) {

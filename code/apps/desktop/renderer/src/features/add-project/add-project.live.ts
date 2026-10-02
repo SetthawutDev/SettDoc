@@ -62,6 +62,7 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
     async perform(intent: AddProjectIntent) {
       if (pending) return;
       pending = true;
+      const previous = cachedSnapshot;
       try {
         switch (intent.type) {
           case "validateRoot": {
@@ -104,6 +105,10 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
           case "openSettings":
             return;
         }
+      } catch (error) {
+        cachedSnapshot = await api.getSnapshot().then(mapDesktopAddProjectSnapshot).catch(() => previous);
+        if (cachedSnapshot) emitSnapshot(cachedSnapshot);
+        throw error;
       } finally { pending = false; }
     },
 

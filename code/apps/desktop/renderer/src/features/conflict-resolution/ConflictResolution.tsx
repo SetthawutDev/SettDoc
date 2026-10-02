@@ -1,3 +1,5 @@
+import type { ActionFeedbackState } from "../../components";
+import { ActionFeedback } from "../../components";
 import { useState } from "react";
 import { Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
 import type {
@@ -7,15 +9,17 @@ import type {
 import "./conflict-resolution.css";
 
 export interface ConflictResolutionProps {
+  pending?: boolean;
+  feedback?: ActionFeedbackState | null;
   snapshot: ConflictResolutionSnapshot;
   onIntent: (intent: ConflictResolutionIntent) => void;
 }
 
-export function ConflictResolution({ snapshot, onIntent }: ConflictResolutionProps) {
+export function ConflictResolution({ pending = false, feedback, snapshot, onIntent }: ConflictResolutionProps) {
   const [selectedResolution, setSelectedResolution] = useState<"keepLocal" | "replaceWithLatest">(
     snapshot.phase === "replacing" ? "replaceWithLatest" : "keepLocal",
   );
-  const isDeciding = snapshot.phase === "keepingLocal" || snapshot.phase === "replacing";
+  const isDeciding = pending || snapshot.phase === "keepingLocal" || snapshot.phase === "replacing";
   const isUnavailable = snapshot.phase === "replacementUnavailable";
   const defer = () => {
     if (!isDeciding) onIntent({ type: "later" });
@@ -26,11 +30,11 @@ export function ConflictResolution({ snapshot, onIntent }: ConflictResolutionPro
       open
       title={
         <>
-          <span aria-hidden="true">UI-06 — Conflict Resolution</span>
+          <span aria-hidden="true">Conflict Resolution</span>
           <span className="dn-conflict-resolution__accessible-title">Resolve Local Edit</span>
         </>
       }
-      onDismiss={defer}
+      onDismiss={isDeciding ? undefined : defer}
       actions={
         <>
           <div className="dn-conflict-resolution__defer-action">
@@ -39,7 +43,7 @@ export function ConflictResolution({ snapshot, onIntent }: ConflictResolutionPro
           </div>
           <div className="dn-conflict-resolution__decision-actions">
             {isUnavailable ? (
-              <Button variant="primary" onClick={() => onIntent({ type: "retryReplacement" })}>
+              <Button disabled={isDeciding} variant="primary" onClick={() => onIntent({ type: "retryReplacement" })}>
                 Retry
               </Button>
             ) : (
@@ -62,6 +66,7 @@ export function ConflictResolution({ snapshot, onIntent }: ConflictResolutionPro
       }
     >
       <div className="dn-conflict-resolution">
+        <ActionFeedback feedback={feedback ?? null} />
         <section className="dn-conflict-resolution__attention">
           <span className="dn-conflict-resolution__warning" aria-hidden="true">!</span>
           <div>
@@ -84,6 +89,8 @@ export function ConflictResolution({ snapshot, onIntent }: ConflictResolutionPro
             <span aria-hidden="true" /> Local edits preserved
           </p>
         </div>
+
+        {snapshot.failure ? <Callout title="Conflict Decision Was Not Completed" tone="error">Your local file is preserved. Try again, or choose Later to leave the conflict unresolved.</Callout> : null}
 
         {snapshot.phase === "deferred" ? (
           <StatusBadge tone="neutral">Decision saved for later</StatusBadge>

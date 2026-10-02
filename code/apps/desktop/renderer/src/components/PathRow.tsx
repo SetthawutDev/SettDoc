@@ -1,6 +1,9 @@
+import { useId } from "react";
 import { Button } from "./Button";
 
 export interface PathRowProps {
+  copyPending?: boolean;
+  openDisabled?: boolean;
   path: string;
   label?: string;
   onCopy?: () => void;
@@ -10,6 +13,8 @@ export interface PathRowProps {
 }
 
 export function PathRow({
+  copyPending = false,
+  openDisabled = false,
   path,
   label = "Local path",
   onCopy,
@@ -17,20 +22,22 @@ export function PathRow({
   copyLabel = "Copy Path",
   openLabel = "Open Folder",
 }: PathRowProps) {
+  const reasonId = useId();
   return (
     <div className="dn-path-row" aria-label={label}>
       <code className="dn-path-row__value dn-type-data" title={path}>
         {path}
       </code>
+      {openDisabled ? <span id={reasonId}>Folder unavailable or request pending.</span> : null}
       {onCopy || onOpen ? (
         <div className="dn-path-row__actions">
           {onCopy ? (
-            <Button size="compact" variant="utility" onClick={onCopy}>
-              {copyLabel}
+            <Button disabled={copyPending} size="compact" variant="utility" onClick={onCopy}>
+              {copyPending ? "Copying…" : copyLabel}
             </Button>
           ) : null}
           {onOpen ? (
-            <Button size="compact" variant="utility" onClick={onOpen}>
+            <Button aria-describedby={openDisabled ? reasonId : undefined} disabled={openDisabled} size="compact" variant="utility" onClick={onOpen}>
               {openLabel}
             </Button>
           ) : null}

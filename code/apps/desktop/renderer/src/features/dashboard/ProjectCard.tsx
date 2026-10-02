@@ -1,3 +1,4 @@
+import { interactionKey } from "../../services";
 import {
   Button,
   Callout,
@@ -146,16 +147,20 @@ function LatestRunSummary({ project }: { project: DashboardProject }) {
 }
 
 export function ProjectCard({
+  pending = new Set(),
   project,
   onIntent,
 }: {
+  pending?: ReadonlySet<string>;
   project: DashboardProject;
   onIntent: (intent: DashboardIntent) => void;
 }) {
+  const busy = (type: string) => pending.has(interactionKey({ type, projectKey: project.key }));
   const status = currentStatus(project);
   const isActive = project.activity === "queued" || project.activity === "syncing";
   const isCanceling = project.activity === "canceling";
   const syncUnavailable =
+    busy("syncProject") || pending.has(":syncAll") ||
     isActive ||
     isCanceling ||
     project.condition === "storageUnavailable" ||
@@ -203,16 +208,20 @@ export function ProjectCard({
       <PathRow
         label={`${project.title} local path`}
         path={project.localPath}
-        onCopy={() => onIntent({ type: "copyPath", projectKey: project.key })}
+        copyPending={busy("copyPath")}
+        openDisabled={busy("openFolder") || project.condition === "storageUnavailable" || project.localPath === "Not configured"}
+        onCopy={project.localPath === "Not configured" ? undefined : () => onIntent({ type: "copyPath", projectKey: project.key })}
         onOpen={() => onIntent({ type: "openFolder", projectKey: project.key })}
       />
 
       <div className="dn-dashboard-card__footer">
         <LatestRunSummary project={project} />
+        {project.latestRun?.retryAvailable && syncUnavailable ? <span>Retry unavailable while a sync request is pending or the project needs attention. Check the project status above.</span> : null}
         <div className="dn-dashboard-card__actions">
           {project.condition === "pausedProject" ? (
             <Button
               size="compact"
+              disabled={busy("resumeProject")}
               onClick={() => onIntent({ type: "resumeProject", projectKey: project.key })}
             >
               Resume
@@ -220,6 +229,7 @@ export function ProjectCard({
           ) : project.condition !== "pausedGlobally" && !isCanceling ? (
             <Button
               size="compact"
+              disabled={busy("pauseProject")}
               onClick={() => onIntent({ type: "pauseProject", projectKey: project.key })}
             >
               Pause
@@ -246,6 +256,7 @@ export function ProjectCard({
             <Button
               size="compact"
               variant="destructive"
+              disabled={busy("cancelRun")}
               onClick={() => onIntent({ type: "cancelRun", projectKey: project.key })}
             >
               Cancel
@@ -257,6 +268,7 @@ export function ProjectCard({
           ) : project.latestRun?.retryAvailable ? (
             <Button
               size="compact"
+              disabled={syncUnavailable}
               onClick={() => onIntent({ type: "retryProject", projectKey: project.key })}
             >
               Retry
@@ -264,6 +276,8 @@ export function ProjectCard({
           ) : (
             <SyncAction
               disabled={syncUnavailable}
+              pending={busy("syncProject")}
+              unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : project.condition === "pausedGlobally" ? "automatic work is paused in Settings" : project.condition === "conflict" ? "resolve the local conflict first" : project.condition === "offline" ? "the connection is offline" : project.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
               label="Sync"
               onSync={(mode) =>
                 onIntent({ type: "syncProject", projectKey: project.key, mode })

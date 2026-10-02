@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent } from "react";
-import { Button, Callout, DialogShell, Panel, PathRow } from "../../components";
+import type { ActionFeedbackState } from "../../components";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ActionFeedback, Button, Callout, DialogShell, Panel, PathRow } from "../../components";
 import type {
   AddProjectFailureKind,
   AddProjectIntent,
@@ -33,13 +34,17 @@ const failureCopy: Record<
 export interface AddProjectProps {
   snapshot: AddProjectSnapshot;
   registering?: boolean;
+  pending?: boolean;
+  feedback?: ActionFeedbackState | null;
   onCancel: () => void;
   onIntent: (intent: AddProjectIntent) => void;
 }
 
-export function AddProject({ onCancel, onIntent, snapshot, registering = false }: AddProjectProps) {
+export function AddProject({ onCancel, onIntent, snapshot, registering = false, pending = false, feedback }: AddProjectProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const [notionRootUrl, setNotionRootUrl] = useState(snapshot.notionRootUrl);
+  const [invalidUrl, setInvalidUrl] = useState(false);
   const [firstSync, setFirstSync] = useState<FirstSyncChoice>("syncNow");
   const trimmedUrl = notionRootUrl.trim();
   const isValidating = snapshot.phase === "validating";
@@ -54,15 +59,21 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
     Boolean(trimmedUrl) &&
     snapshot.connection === "connected" &&
     snapshot.destination.status === "available" &&
-    !isValidating && !registering;
+    !isValidating && !pending && !registering;
   const destinationPath =
     isValidated && snapshot.resolved && snapshot.destination.path
       ? `${snapshot.destination.path}/${snapshot.resolved.mirrorFolderName}`
       : snapshot.destination.path;
 
+  useEffect(() => {
+    if (!pending && (feedback?.error || failure)) inputRef.current?.focus();
+  }, [pending, feedback?.error, failure]);
+
   const submitValidation = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (canValidate) {
+    if (isValidated && !pending && !registering) {
+      onIntent({ type: "addProject", notionRootUrl: trimmedUrl, firstSync });
+    } else if (canValidate) {
       onIntent({ type: "validateRoot", notionRootUrl: trimmedUrl });
     }
   };
@@ -72,23 +83,18 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
       open
       title="Add Project"
       description="Add one Notion page as a local Markdown project."
-      onDismiss={onCancel}
+      onDismiss={registering ? undefined : onCancel}
       actions={
         <>
-          <Button onClick={onCancel}>Cancel</Button>
+          <Button disabled={registering} onClick={onCancel}>Cancel</Button>
           {isValidated ? (
             <Button
               variant="primary"
-              disabled={registering}
-              onClick={() =>
-                onIntent({
-                  type: "addProject",
-                  notionRootUrl: trimmedUrl,
-                  firstSync,
-                })
-              }
+              disabled={registering || pending}
+              form={formId}
+              type="submit"
             >
-              Add Project
+              {registering ? "Adding…" : "Add Project"}
             </Button>
           ) : (
             <Button
@@ -107,12 +113,13 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
         </>
       }
     >
+      <ActionFeedback feedback={feedback ?? null} />
       <form className="dn-add-project" id={formId} onSubmit={submitValidation}>
         {snapshot.connection === "disconnected" ? (
           <Callout
             title="Notion Connection Required"
             action={
-              <Button size="compact" onClick={() => onIntent({ type: "openSettings" })}>
+              <Button disabled={pending} size="compact" onClick={() => onIntent({ type: "openSettings" })}>
                 Open Settings
               </Button>
             }
@@ -132,6 +139,7 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
             action={
               <Button
                 size="compact"
+                disabled={pending}
                 onClick={() => onIntent({ type: "chooseDestination" })}
               >
                 Choose Folder
@@ -145,16 +153,24 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
         <div className="dn-add-project__field">
           <label htmlFor="dn-add-project-root">Notion root page URL</label>
           <input
+            ref={inputRef}
             id="dn-add-project-root"
+            aria-invalid={Boolean(failure) || invalidUrl}
+            aria-describedby={failure ? "dn-add-project-root-help dn-add-project-root-error" : "dn-add-project-root-help"}
             autoComplete="off"
-            disabled={isValidating}
-            onChange={(event) => setNotionRootUrl(event.target.value)}
+            disabled={isValidating || pending || registering}
+            onChange={(event) => { setNotionRootUrl(event.target.value); setInvalidUrl(false); }}
+            onInvalid={() => setInvalidUrl(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+            }}
+            required
             placeholder="https://www.notion.so/..."
             spellCheck={false}
             type="url"
             value={notionRootUrl}
           />
-          <span>Use the page that should become the root of this local project.</span>
+          <span id="dn-add-project-root-help">{invalidUrl ? "Enter a valid URL, then try again." : "Enter a URL to continue. Use the page that should become the root of this local project."}</span>
         </div>
 
         {destinationPath ? (
@@ -165,13 +181,14 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
         ) : null}
 
         {failure ? (
-          <Callout
+          <div id="dn-add-project-root-error"><Callout
             tone="error"
             title={failureCopy[failure.kind].title}
             action={
               failure.kind === "duplicate" && failure.existingProjectKey ? (
                 <Button
                   size="compact"
+                  disabled={pending}
                   onClick={() =>
                     onIntent({
                       type: "openExistingProject",
@@ -186,7 +203,7 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
           >
             {failureCopy[failure.kind].message}
             {failure.existingProjectTitle ? ` Open ${failure.existingProjectTitle} instead.` : ""}
-          </Callout>
+          </Callout></div>
         ) : null}
 
         {isValidated && snapshot.resolved ? (
@@ -203,7 +220,7 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false }
                 </div>
               </dl>
             </Panel>
-            <fieldset className="dn-add-project__sync-choice">
+            <fieldset disabled={pending || registering} className="dn-add-project__sync-choice">
               <legend>First sync</legend>
               <label>
                 <input

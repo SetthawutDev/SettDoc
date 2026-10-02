@@ -6,7 +6,7 @@ import { DocNestApp } from "./DocNestApp";
 
 afterEach(() => { delete window.docnest; vi.restoreAllMocks(); });
 
-it.each(["dashboard", "project"] as const)("View Progress opens live UI-05 from %s and Close returns without canceling", async (origin) => {
+it.each([["dashboard", "button"], ["project", "button"], ["dashboard", "escape"], ["project", "escape"]] as const)("View Progress opens live UI-05 from %s and %s returns without canceling", async (origin, closeMethod) => {
   const project: DocNestDesktopProjectDetailsSnapshot = {
     projectKey: "root", title: "Real Project", notionRootUrl: "https://www.notion.so/root",
     tree: [], localPath: "/fake/root", paused: false, connection: "connected", background: "running", storage: "available",
@@ -35,7 +35,8 @@ it.each(["dashboard", "project"] as const)("View Progress opens live UI-05 from 
   expect(screen.getByText("Full")).toBeVisible();
   expect(screen.getByText("17 / 42")).toBeVisible();
   const progressTimer = timers.mock.results.at(-1)!.value;
-  await user.click(screen.getByRole("button", { name: "Close" }));
+  if (closeMethod === "escape") await user.keyboard("{Escape}");
+  else await user.click(screen.getByRole("button", { name: "Close" }));
   expect(await screen.findByRole("button", { name: origin === "project" ? /Back/ : "View Details" })).toBeVisible();
   expect(screen.queryByText("Detailed progress")).not.toBeInTheDocument();
   expect(clear).toHaveBeenCalledWith(progressTimer);

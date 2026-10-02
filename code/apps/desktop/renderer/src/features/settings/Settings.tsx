@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
+import type { ActionFeedbackState } from "../../components";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  ActionFeedback,
   Button,
   Callout,
   MainWindowShell,
@@ -47,27 +49,38 @@ const updatePresentation: Record<SettingsUpdateStatus, StatusPresentation> = {
 };
 
 export interface SettingsProps {
+  feedback?: ActionFeedbackState | null;
+  pending?: ReadonlySet<string>;
   snapshot: SettingsSnapshot;
   onBack: () => void;
-  onIntent: (intent: SettingsIntent) => void;
+  onIntent: (intent: SettingsIntent) => void | Promise<boolean | void>;
 }
 
-export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
+export function Settings({ pending = new Set(), feedback, onBack, onIntent, snapshot }: SettingsProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
+  const [tokenError, setTokenError] = useState(false);
+  const busy = (type: string) => pending.has(`:${["pauseAll", "resumeAll"].includes(type) ? "globalPause" : type}`);
   const [token, setToken] = useState("");
   const connection = connectionPresentation[snapshot.connection.status];
   const storage = storagePresentation[snapshot.storage.status];
   const background = backgroundPresentation[snapshot.background.status];
   const updates = updatePresentation[snapshot.updates.status];
-  const isValidating = snapshot.connection.status === "validating";
+  const isValidating = snapshot.connection.status === "validating" || busy("validateToken");
 
-  const submitToken = (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    if (!isValidating && ((feedback?.error && feedback.message.startsWith("Validate token")) || snapshot.connection.validation === "invalidReplacement")) inputRef.current?.focus();
+  }, [feedback?.error, isValidating, snapshot.connection.validation]);
+
+  const submitToken = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const replacement = token.trim();
-    if (!replacement || isValidating) {
-      return;
-    }
-    onIntent({ type: "validateToken", token: replacement });
-    setToken("");
+    if (!replacement) { setTokenError(true); return; }
+    if (isValidating || submitting.current) return;
+    submitting.current = true;
+    setTokenError(false);
+    try { if (await onIntent({ type: "validateToken", token: replacement }) === true) setToken(""); }
+    finally { submitting.current = false; }
   };
 
   return (
@@ -81,6 +94,7 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
       }
     >
       <main className="dn-settings-content">
+        <ActionFeedback feedback={feedback ?? null} />
         <header className="dn-settings-heading">
           <div>
             <p className="dn-settings-eyebrow">Preferences</p>
@@ -116,10 +130,13 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
               </label>
               <div className="dn-settings-token-control">
                 <input
+                  ref={inputRef}
                   id="dn-settings-token"
+                  aria-invalid={tokenError || snapshot.connection.validation === "invalidReplacement"}
+                  aria-describedby={snapshot.connection.validation === "invalidReplacement" ? "dn-settings-token-help dn-settings-token-error" : "dn-settings-token-help"}
                   autoComplete="off"
                   disabled={isValidating}
-                  onChange={(event) => setToken(event.target.value)}
+                  onChange={(event) => { setToken(event.target.value); setTokenError(false); }}
                   placeholder={
                     snapshot.connection.status === "disconnected"
                       ? "Enter token"
@@ -137,16 +154,17 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
                       : "Update Token"}
                 </Button>
               </div>
-              <span className="dn-settings-help">
-                Your token is masked and is only used to validate the connection.
+              <span className="dn-settings-help" id="dn-settings-token-help">
+                {tokenError ? "Enter a Notion integration token." : "Enter a token to connect. Your token is masked."}
               </span>
             </form>
 
+            {tokenError ? <p role="alert">Enter a Notion integration token.</p> : null}
+
             {snapshot.connection.validation === "invalidReplacement" ? (
-              <Callout title="Token Was Not Updated" tone="error">
-                The replacement token could not be validated. The existing connection is still
-                available.
-              </Callout>
+              <div id="dn-settings-token-error"><Callout title="Token Was Not Updated" tone="error">
+                The token could not be validated. Check the token and page access, then try again. Any existing connection is retained.
+              </Callout></div>
             ) : null}
 
             {snapshot.connection.hasInaccessibleProjects ? (
@@ -168,11 +186,12 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
             <PathRow
               label="Main storage path"
               path={snapshot.storage.mainFolderPath}
-              onCopy={() => onIntent({ type: "copyStoragePath" })}
+              copyPending={busy("copyStoragePath")}
+              onCopy={snapshot.storage.mainFolderPath === "Not configured" ? undefined : () => onIntent({ type: "copyStoragePath" })}
             />
             <div className="dn-settings-actions">
-              <Button onClick={() => onIntent({ type: "changeStorageLocation" })}>
-                Change Storage Location
+              <Button disabled={busy("changeStorageLocation")} onClick={() => onIntent({ type: "changeStorageLocation" })}>
+                {busy("changeStorageLocation") ? "Choosing Folder…" : "Change Storage Location"}
               </Button>
             </div>
             {snapshot.storage.status === "unavailable" ? (
@@ -192,6 +211,7 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
             </p>
             <label className="dn-settings-checkbox">
               <input
+                disabled={busy("setStartAtLogin")}
                 checked={snapshot.background.startAtLogin}
                 onChange={(event) =>
                   onIntent({ type: "setStartAtLogin", enabled: event.target.checked })
@@ -213,6 +233,7 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
                 <p>Pausing affects future automatic work. Active work continues.</p>
               </div>
               <Button
+                disabled={busy("pauseAll")}
                 onClick={() =>
                   onIntent({
                     type:
@@ -220,7 +241,7 @@ export function Settings({ onBack, onIntent, snapshot }: SettingsProps) {
                   })
                 }
               >
-                {snapshot.background.status === "running" ? "Pause All" : "Resume All"}
+                {busy("pauseAll") ? "Saving…" : snapshot.background.status === "running" ? "Pause All" : "Resume All"}
               </Button>
             </div>
             {snapshot.background.status === "unableToStart" ? (

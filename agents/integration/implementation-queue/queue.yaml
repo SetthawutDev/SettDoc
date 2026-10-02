@@ -22,7 +22,7 @@ tasks:
 
   - id: I25
     title: Frontend UX and NFR Hardening
-    status: queued
+    status: done
     depends_on: [I24]
     prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
     prompt: agents/integration/implementation-queue/I25-frontend-ux-nfr-hardening.md

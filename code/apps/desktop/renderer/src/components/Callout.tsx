@@ -20,7 +20,7 @@ export function Callout({
   const classes = ["dn-callout", className].filter(Boolean).join(" ");
 
   return (
-    <aside {...props} aria-labelledby={titleId} className={classes} data-tone={tone}>
+    <aside role={tone === "error" ? "alert" : undefined} {...props} aria-labelledby={titleId} className={classes} data-tone={tone}>
       <div className="dn-callout__content">
         <div>
           <strong id={titleId}>{title}</strong>

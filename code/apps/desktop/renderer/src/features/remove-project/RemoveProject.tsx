@@ -1,22 +1,25 @@
+import type { ActionFeedbackState } from "../../components";
 import { useState } from "react";
-import { useFrontendSnapshot } from "../../services";
-import { Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
+import { useFrontendState, useInteraction } from "../../services";
+import { ActionFeedback, LoadFeedback, Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
 import type { RemoveProjectIntent, RemoveProjectSnapshot, RemoveProjectService } from "./remove-project.types";
 import "./remove-project.css";
 
 export interface RemoveProjectProps {
+  pending?: boolean;
+  feedback?: ActionFeedbackState | null;
   snapshot: RemoveProjectSnapshot;
   onCancel: () => void;
   onIntent: (intent: RemoveProjectIntent) => void;
   onRemoved?: () => void;
 }
 
-export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: RemoveProjectProps) {
+export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending = false, feedback }: RemoveProjectProps) {
   const [localFilesChoice, setLocalFilesChoice] = useState<"keep" | "deleteManaged">("keep");
   const isFirstStep = snapshot.phase === "confirm";
   const isChoosing = snapshot.phase === "chooseFiles";
   const isDeleting = snapshot.phase === "deleting";
-  const isPending = isDeleting || snapshot.pending === true;
+  const isPending = pending || isDeleting || snapshot.pending === true;
   const isComplete = snapshot.phase === "keptFiles" || snapshot.phase === "deletedManagedFiles";
   const deletionAvailable = snapshot.managedDeletionAvailable !== false;
   const effectiveChoice = deletionAvailable ? localFilesChoice : "keep";
@@ -45,7 +48,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
           {!isComplete ? <Button disabled={isPending} onClick={onCancel}>Cancel</Button> : null}
           <div className="dn-remove-project__primary-actions">
             {isFirstStep ? (
-              <Button variant="primary" onClick={() => onIntent({ type: "continue" })}>
+              <Button disabled={isPending} variant="primary" onClick={() => onIntent({ type: "continue" })}>
                 Continue
               </Button>
             ) : null}
@@ -55,7 +58,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
                 variant={effectiveChoice === "deleteManaged" ? "destructive" : "primary"}
                 onClick={() => onIntent({ type: "removeProject", localFiles: effectiveChoice })}
               >
-                {effectiveChoice === "keep" ? "Keep Local Files" : "Delete Local Files"}
+                {isPending ? "Removing…" : effectiveChoice === "keep" ? "Keep Local Files" : "Delete Local Files"}
               </Button>
             ) : null}
             {isDeleting ? (
@@ -67,6 +70,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved }: Remov
       }
     >
       <div className="dn-remove-project">
+        <ActionFeedback feedback={feedback ?? null} />
         <div className="dn-remove-project__identity-card">
           <span className="dn-remove-project__project-icon" aria-hidden="true">◇</span>
           <div className="dn-remove-project__identity">
@@ -174,8 +178,10 @@ export function RemoveProjectController({ service, onCancel, onRemoved }: {
   onCancel: () => void;
   onRemoved?: () => void;
 }) {
-  const snapshot = useFrontendSnapshot(service);
-  if (!snapshot) return <div role="status">Loading project…</div>;
+  const { snapshot, error, retry } = useFrontendState(service);
+  const actions = useInteraction();
+  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="project" />;
   return <RemoveProject snapshot={snapshot} onCancel={onCancel} onRemoved={onRemoved}
-    onIntent={(intent) => void service.perform(intent)} />;
+    pending={actions.pending.size > 0} feedback={actions.feedback}
+    onIntent={(intent) => void actions.run("remove", "Remove project", () => service.perform(intent))} />;
 }

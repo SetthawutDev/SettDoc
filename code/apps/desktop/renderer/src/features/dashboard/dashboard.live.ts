@@ -201,6 +201,10 @@ export function createDashboardLiveService(
       if (controlKey !== null && pendingControls.has(controlKey)) return;
       if (controlKey !== null) pendingControls.add(controlKey);
       try { await performIntent(intent); }
+      catch (error) {
+        try { emitSnapshot(await loadSnapshot()); } catch { /* Retain known state until refresh succeeds. */ }
+        throw error;
+      }
       finally { if (controlKey !== null) pendingControls.delete(controlKey); }
     },
 

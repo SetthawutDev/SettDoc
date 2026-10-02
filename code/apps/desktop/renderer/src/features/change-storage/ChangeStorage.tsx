@@ -1,3 +1,5 @@
+import type { ActionFeedbackState } from "../../components";
+import { ActionFeedback } from "../../components";
 import { useState } from "react";
 import {
   Button,
@@ -11,12 +13,15 @@ import type { ChangeStorageIntent, ChangeStorageSnapshot } from "./change-storag
 import "./change-storage.css";
 
 export interface ChangeStorageProps {
+  pending?: boolean;
+  feedback?: ActionFeedbackState | null;
   snapshot: ChangeStorageSnapshot;
+  onRefresh?: () => void;
   onCancel: () => void;
   onIntent: (intent: ChangeStorageIntent) => void;
 }
 
-export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStorageProps) {
+export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, onCancel, onIntent }: ChangeStorageProps) {
   const [preferredStrategy, setPreferredStrategy] = useState<"move" | "fresh">(
     snapshot.phase === "creatingFresh" ||
       snapshot.phase === "createdFresh" ||
@@ -24,7 +29,7 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
       ? "fresh"
       : "move",
   );
-  const isActive = snapshot.phase === "moving" || snapshot.phase === "creatingFresh";
+  const isActive = pending || snapshot.phase === "moving" || snapshot.phase === "creatingFresh";
   const isSuccess = snapshot.phase === "moved" || snapshot.phase === "createdFresh";
   const canMove = !snapshot.recoveryRequired && snapshot.phase !== "invalidDestination" && snapshot.phase !== "originalUnavailable" && !isActive && !isSuccess;
   const canCreateFresh = !snapshot.recoveryRequired && snapshot.phase !== "invalidDestination" && !isActive && !isSuccess;
@@ -52,7 +57,7 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
       onDismiss={isActive ? undefined : onCancel}
       actions={
         <>
-          <Button disabled={isActive} onClick={onCancel}>Cancel</Button>
+          <Button disabled={isActive} onClick={onCancel}>{isSuccess ? "Done" : "Cancel"}</Button>
           <div className="dn-change-storage__action-group">
             {!isSuccess ? (
               <Button
@@ -78,7 +83,9 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
       }
     >
       <div className="dn-change-storage">
-        <StatusBadge tone="success">Validated &amp; Writable</StatusBadge>
+        <ActionFeedback feedback={feedback ?? null} />
+        {feedback?.error && onRefresh ? <Button disabled={pending} onClick={onRefresh}>Check Storage State</Button> : null}
+        <StatusBadge tone="success">{snapshot.phase === "invalidDestination" ? "Folder Unavailable" : "Validated & Writable"}</StatusBadge>
 
         <div className="dn-change-storage__paths">
           <div>
@@ -151,7 +158,7 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
 
         {snapshot.phase === "invalidDestination" ? (
           <Callout title="New Folder Unavailable" tone="error">
-            The selected folder cannot be used. The original destination remains active.
+            The selected folder cannot be used. Cancel and choose another folder. The original destination remains active.
           </Callout>
         ) : null}
 
@@ -166,7 +173,7 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
           <Callout title={snapshot.recoveryRequired ? "Storage Recovery Required" : "Storage Location Was Not Changed"} tone="error">
             {snapshot.recoveryRequired
               ? "Some mirrors could not be restored to the original folder. Sync remains blocked to protect your files. Check both displayed folders before restarting DocNest."
-              : "The operation could not be completed. The original destination remains active."}
+              : "The operation could not be completed. Try again or cancel to choose another folder. The original destination remains active."}
           </Callout>
         ) : null}
 
