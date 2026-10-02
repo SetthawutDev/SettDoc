@@ -43,3 +43,11 @@ tasks:
     prepared_against: ba5ad118c7cc7bf0fa43b25d8ca14bca3cfaa18c
     prompt: agents/integration/implementation-queue/I27-macos-app-lifecycle-and-menu-bar.md
     expected_commit: "feat(desktop): complete macOS app lifecycle"
+
+  - id: I28
+    title: macOS System Appearance and UI Polish
+    status: queued
+    depends_on: [I27]
+    prepared_against: 1d3d878661545918e168dfa7096c7a5c2058005f
+    prompt: agents/integration/implementation-queue/I28-macos-system-appearance-and-ui-polish.md
+    expected_commit: "feat(desktop): support system appearance and polish macOS UI"
