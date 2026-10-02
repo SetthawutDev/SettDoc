@@ -126,3 +126,17 @@ describe("UI-08 Change Storage", () => {
     expect(screen.getByText(/Existing mirrors are now/)).toBeVisible();
   });
 });
+
+it("reconstructed recovery state blocks migration and avoids claiming a writable or uncommitted pool", () => {
+  renderWithFoundation(
+    <ChangeStorage snapshot={{ ...changeStorageMockSnapshot, phase: "failure", recoveryRequired: true }} onCancel={vi.fn()} onIntent={vi.fn()} />,
+  );
+  expect(screen.getByText("Storage Recovery Required")).toBeVisible();
+  expect(screen.getByText(/could not be safely reconciled/)).toBeVisible();
+  expect(screen.getByText("Original main folder")).toBeVisible();
+  expect(screen.getByText("Migration destination")).toBeVisible();
+  expect(screen.queryByText("Validated & Writable")).not.toBeInTheDocument();
+  expect(screen.queryByText(/original destination remains active/i)).not.toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Move Existing Mirrors" })).toBeDisabled();
+  expect(screen.getByRole("radio", { name: "Create Fresh Mirrors" })).toBeDisabled();
+});

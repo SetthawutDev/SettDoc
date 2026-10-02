@@ -85,19 +85,19 @@ export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, 
       <div className="dn-change-storage">
         <ActionFeedback feedback={feedback ?? null} />
         {feedback?.error && onRefresh ? <Button disabled={pending} onClick={onRefresh}>Check Storage State</Button> : null}
-        <StatusBadge tone="success">{snapshot.phase === "invalidDestination" ? "Folder Unavailable" : "Validated & Writable"}</StatusBadge>
+        <StatusBadge tone={snapshot.recoveryRequired ? "attention" : "success"}>{snapshot.recoveryRequired ? "Recovery Required" : snapshot.phase === "invalidDestination" ? "Folder Unavailable" : "Validated & Writable"}</StatusBadge>
 
         <div className="dn-change-storage__paths">
           <div>
-            <span>Current main folder · Current destination</span>
-            <PathRow label="Current main folder" path={snapshot.currentPath} />
+            <span>{snapshot.recoveryRequired ? "Original main folder" : "Current main folder · Current destination"}</span>
+            <PathRow label={snapshot.recoveryRequired ? "Original main folder" : "Current main folder"} path={snapshot.currentPath} />
           </div>
           <div className="dn-change-storage__path-connector" aria-hidden="true">
             <span /> ↓ Relocating mirror pool <span />
           </div>
           <div>
-            <span>New main folder · Target selected</span>
-            <PathRow label="New main folder" path={snapshot.newPath} />
+            <span>{snapshot.recoveryRequired ? "Migration destination" : "New main folder · Target selected"}</span>
+            <PathRow label={snapshot.recoveryRequired ? "Migration destination" : "New main folder"} path={snapshot.newPath} />
           </div>
         </div>
 
@@ -172,7 +172,7 @@ export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, 
         {snapshot.phase === "failure" ? (
           <Callout title={snapshot.recoveryRequired ? "Storage Recovery Required" : "Storage Location Was Not Changed"} tone="error">
             {snapshot.recoveryRequired
-              ? "Some mirrors could not be restored to the original folder. Sync remains blocked to protect your files. Check both displayed folders before restarting DocNest."
+              ? "The storage migration could not be safely reconciled. Sync remains blocked to protect your files. Check both displayed folders before restarting DocNest."
               : "The operation could not be completed. Try again or cancel to choose another folder. The original destination remains active."}
           </Callout>
         ) : null}

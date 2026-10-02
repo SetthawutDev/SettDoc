@@ -54,7 +54,7 @@ tasks:
 
   - id: I29
     title: Persistence and Restart Recovery
-    status: queued
+    status: done
     depends_on: [I28]
     prepared_against: 4c8ae42fa473f82e1b5e333b1d0e90c1b332c12d
     prompt: agents/integration/implementation-queue/I29-persistence-and-restart-recovery.md

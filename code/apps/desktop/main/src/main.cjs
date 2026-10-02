@@ -17,7 +17,7 @@ const electron = require("electron");
 const lifecycle = installApplicationLifecycle({ electron, async initializeServices() {
   const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData") });
   const syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
-  registerConflictsIpc({ runtime });
+
   const { createStorageChangeService } = require("./storage-change.cjs");
   const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
   const { dialog } = require("electron");
@@ -30,6 +30,9 @@ const lifecycle = installApplicationLifecycle({ electron, async initializeServic
       return result.canceled ? null : result.filePaths[0];
     },
   });
+  await storageChange.recoverStartup();
+  await syncCoordinator.initialize();
+  registerConflictsIpc({ runtime });
   registerStorageChangeIpc({ service: storageChange });
   registerSettingsIpc({ syncCoordinator, storageChange });
   registerAddProjectIpc({ syncCoordinator });

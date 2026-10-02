@@ -425,6 +425,23 @@ function createSyncRuntime(options = {}) {
     catch { return false; }
   }
 
+  const recoveryBlockedProjects = new Set();
+  async function recoverStartup() {
+    const settings = await repository.load();
+    for (const project of settings.projects) {
+      try {
+        if (settings.mainFolder === null) continue;
+        const main = await requireMainFolder(settings.mainFolder);
+        const root = path.resolve(main, project.relativeMirrorFolder);
+        if (!pathIsInside(main, root)) throw new Error("Unsafe storage");
+        try { await fs.lstat(root); }
+        catch (error) { if (error.code === "ENOENT") continue; throw error; }
+        // Storage.load performs existing SafeFilesystem recovery under its project lock.
+        // This path never reads credentials or contacts Notion, even when paused.
+        await getCommittedStateWork(project.rootPageId);
+      } catch { recoveryBlockedProjects.add(project.rootPageId); }
+    }
+  }
   let storageChanging = false;
   const removingProjects = new Set();
   const projectOperations = new Map();
@@ -435,7 +452,16 @@ function createSyncRuntime(options = {}) {
     }
     const operations = projectOperations.get(projectKey) ?? new Set();
     projectOperations.set(projectKey, operations);
-    const promise = Promise.resolve().then(operation);
+    const promise = Promise.resolve().then(async () => {
+      if (recoveryBlockedProjects.has(projectKey)) {
+        // An unavailable volume may return during this process. Re-establish safe
+        // committed state before admitting the requested operation, never bypass it.
+        try { await getCommittedStateWork(projectKey); }
+        catch { throw runtimeError("STORAGE_UNAVAILABLE", "The committed storage state is unavailable."); }
+        recoveryBlockedProjects.delete(projectKey);
+      }
+      return operation();
+    });
     operations.add(promise);
     return promise.finally(() => {
       operations.delete(promise);
@@ -479,7 +505,7 @@ function createSyncRuntime(options = {}) {
     const helperExecutable = await ensureNativeHelper();
     return new MacOSSafeFilesystem({ rootPath, helperExecutable, executor: createSafeFilesystemCommandExecutor(helperExecutable) });
   }
-  return { beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
+  return { recoverStartup, beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
     resolveConflict, hasUnresolvedConflict, beginProjectRemoval, cleanupProject };
 }
 

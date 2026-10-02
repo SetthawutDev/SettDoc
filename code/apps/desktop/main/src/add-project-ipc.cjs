@@ -270,7 +270,7 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
         relativeMirrorFolder: validated.mirrorFolderName,
         paused: false,
       });
-      if (syncCoordinator.withProjectRegistration) await syncCoordinator.withProjectRegistration(register);
+      if (syncCoordinator.withProjectRegistration) await syncCoordinator.withProjectRegistration(register, projectKey);
       else await register();
     } catch {
       const existing = (await repository.listProjects()).find((project) => identity(project.rootPageId) === identity(projectKey));
