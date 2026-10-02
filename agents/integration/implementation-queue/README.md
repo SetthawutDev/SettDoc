@@ -6,7 +6,8 @@ This directory is the handoff between the project owner/ChatGPT architecture wor
 
 - GitHub `main`: source of truth for production code.
 - ChatGPT/project owner: requirements analysis, architecture decisions, task boundaries, prompt preparation, and review.
-- Codex: implement exactly one eligible task per session, validate it, commit it, push it, update queue state, then exit.
+- Codex: implement and validate exactly one eligible task per session, update queue state, then exit.
+- Queue runner: when automated mode is used, start fresh Codex sessions and perform host-side pull/commit/push between sessions.
 
 Always read `AGENTS.md` and `agents/integration/AGENTS.md` first when working on `main`.
 
@@ -20,19 +21,22 @@ Required lifecycle:
 
 ```text
 fresh Codex session
-→ pull latest main
+→ current main
 → select one eligible task
 → implement
 → test
 → mark done
+→ exit
+
+external runner
 → commit
 → push
-→ exit
+→ start a new Codex process
 ```
 
 The next task must start in a **new Codex session** so its context comes from current GitHub state and its own prompt, not from the previous task conversation.
 
-Session creation is controlled outside the current Codex session by the owner or an external runner. Codex must not attempt to simulate a fresh top-level session with subagents or by continuing the same conversation.
+Codex must not attempt to simulate a fresh top-level session with subagents or by continuing the same conversation.
 
 ## Queue state
 
@@ -43,12 +47,12 @@ Statuses:
 - `external_in_progress`: task is already running outside this queue.
 - `queued`: eligible once every dependency is `done`.
 - `in_progress`: current task in the active Codex session.
-- `done`: implemented, validated, committed, and pushed.
-- `needs_review`: stop and return control to the owner/ChatGPT.
+- `done`: implementation and required validation completed successfully.
+- `needs_review`: stop automation and return control to the owner/ChatGPT.
 
-## Codex session runner
+## Manual Codex session
 
-When a fresh Codex session is instructed to execute the queue:
+When a fresh Codex session is started manually:
 
 1. Require a clean working tree.
 2. Confirm branch is `main`.
@@ -63,19 +67,59 @@ When a fresh Codex session is instructed to execute the queue:
 11. Implement only that task.
 12. Run the task's required focused tests and repository checks.
 13. Fix implementation-caused failures when behavior is already defined.
-14. If validation cannot pass without changing product requirements or safety policy, stop with `NEEDS_REVIEW` and do not push an incomplete implementation.
+14. If validation cannot pass without changing product requirements or safety policy, mark/report `NEEDS_REVIEW` and stop.
 15. On success, mark the selected task `done` in `queue.yaml`.
 16. Commit production changes, tests, and queue-state changes together.
 17. Push `main` normally.
 18. Verify the push succeeded.
 19. **Exit the session. Do not inspect or implement the next task.**
 
-The next queued task is intentionally handled by a new Codex session.
+## Automated local runner
+
+Use:
+
+```bash
+bash scripts/run-implementation-queue.sh
+```
+
+The runner:
+
+1. requires branch `main` and a clean working tree;
+2. pulls `origin/main`;
+3. finds the next queued task;
+4. launches a fresh non-interactive Codex process for exactly that task;
+5. waits for the session to exit;
+6. verifies the task reached `done`;
+7. commits the task changes using its `expected_commit` message;
+8. pushes `main`;
+9. starts another fresh Codex process for the next queued task.
+
+### Automation-mode Git override
+
+When launched by `scripts/run-implementation-queue.sh`:
+
+- the **host runner owns Git transport**;
+- Codex must not commit, push, rebase, merge, switch branches, or force-push;
+- the host runner performs `git pull --ff-only`, the final task commit, and `git push origin main`;
+- task-level Git instructions are superseded only for those Git operations;
+- all implementation, safety, scope, and validation requirements in the task prompt still apply.
+
+The runner starts Codex with:
+
+- a fresh non-interactive session;
+- ephemeral session storage;
+- workspace-write sandboxing;
+- unattended approvals;
+- network enabled for the workspace sandbox.
+
+If Codex exits non-zero, a task reaches `needs_review`, a task does not reach `done`, or repository state is inconsistent, the runner stops immediately instead of starting the next task.
+
+Runner logs are stored outside the repository under the system temporary directory by default.
 
 ## Safety rules
 
 - Never force-push, rewrite shared history, or silently discard changes.
-- Never execute more than one implementation task in a session.
+- Never execute more than one implementation task in a Codex session.
 - Never execute tasks out of dependency order.
 - Never broaden a task into later roadmap work.
 - Never use future task prompts as authority for changing the current task.
@@ -85,9 +129,9 @@ The next queued task is intentionally handled by a new Codex session.
 - Minor implementation adaptation is allowed when it preserves the defined behavior.
 - Material architecture or requirement conflicts require `NEEDS_REVIEW`.
 
-## Starting each session
+## Starting a manual session
 
-For every eligible task, start a new Codex session with the same bootstrap instruction:
+For a manually started session, use:
 
 ```text
 Read AGENTS.md, agents/integration/AGENTS.md,
@@ -99,4 +143,4 @@ After that task is validated, committed, pushed, and marked done, exit.
 Do not start the next task in this session.
 ```
 
-The owner/external runner then starts another fresh Codex session for the next eligible task.
+For full automation, use the local runner instead.
