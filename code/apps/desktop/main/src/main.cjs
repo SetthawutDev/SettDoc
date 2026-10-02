@@ -10,6 +10,8 @@ const { registerSyncIpc } = require("./sync-ipc.cjs");
 
 const { createDesktopSyncCoordinator } = require("./sync-coordinator.cjs");
 
+const { createSyncRuntime } = require("./sync-runtime.cjs");
+const { registerConflictsIpc } = require("./conflicts-ipc.cjs");
 let syncCoordinator;
 
 function createMainWindow() {
@@ -34,11 +36,13 @@ function createMainWindow() {
 }
 
 app.whenReady().then(async () => {
-  syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData") });
+  const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData") });
+  syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
+  registerConflictsIpc({ runtime });
   registerSettingsIpc({ syncCoordinator });
   registerAddProjectIpc();
-  registerDashboardIpc({ syncCoordinator });
-  registerProjectDetailsIpc({ syncCoordinator });
+  registerDashboardIpc({ syncCoordinator, runtime });
+  registerProjectDetailsIpc({ syncCoordinator, runtime });
   registerSyncIpc({ syncCoordinator });
   await syncCoordinator.start();
   createMainWindow();

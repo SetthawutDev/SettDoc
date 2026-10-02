@@ -29,7 +29,7 @@ export function mapDesktopProjectDetailsSnapshot(
       connection: snapshot.connection,
       background: snapshot.background,
       paused: snapshot.paused,
-      hasConflict: false,
+      hasConflict: snapshot.hasUnresolvedConflict === true,
     }),
     tree: snapshot.tree,
   };
@@ -86,7 +86,7 @@ export function createProjectDetailsLiveService(
     desktopSyncSnapshot: DocNestDesktopSyncSnapshot,
   ) {
     const base = mapDesktopProjectDetailsSnapshot(snapshot);
-    const sync = mapDesktopProjectSyncSnapshot(desktopSyncSnapshot);
+    const sync = mapDesktopProjectSyncSnapshot(desktopSyncSnapshot, snapshot.hasUnresolvedConflict === true);
     return {
       ...base,
       activity: sync.activity,
@@ -96,7 +96,7 @@ export function createProjectDetailsLiveService(
         connection: snapshot.connection,
         background: snapshot.background,
         paused: snapshot.paused,
-        hasConflict: sync.hasConflict,
+        hasConflict: snapshot.hasUnresolvedConflict === true,
       }),
       ...(sync.latestRun !== undefined ? { latestRun: sync.latestRun } : {}),
       ...(sync.progress !== undefined ? { progress: sync.progress } : {}),

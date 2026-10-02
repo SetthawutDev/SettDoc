@@ -10,6 +10,7 @@ declare global {
       title: string;
       localPath: string | null;
       paused: boolean;
+      hasUnresolvedConflict?: boolean;
     }>;
   }
 
@@ -26,6 +27,7 @@ declare global {
   }
 
   interface DocNestDesktopProjectDetailsSnapshot {
+    hasUnresolvedConflict?: boolean;
     tree: DocNestDesktopProjectDetailsTreeNode[];
     projectKey: string;
     title: string;
@@ -127,8 +129,25 @@ declare global {
   } | { type: "cancelProject"; projectKey: string }
     | { type: "retryProject"; projectKey: string };
 
+  interface DocNestDesktopConflict {
+    descriptor: string;
+    projectName: string;
+    fileName: string;
+    localPath: string;
+  }
+  type DocNestDesktopConflictCommand = {
+    projectKey: string;
+    descriptor: string;
+    action: "keep_local" | "replace_latest" | "later";
+  };
+  interface DocNestDesktopConflictsApi {
+    getSnapshot(projectKey: string): Promise<{ status: "ready" | "unavailable"; conflict: DocNestDesktopConflict | null }>;
+    perform(command: DocNestDesktopConflictCommand): Promise<{ status: "completed" | "stale" | "unavailable" }>;
+  }
+
   interface Window {
     docnest?: {
+      conflicts: DocNestDesktopConflictsApi;
       addProject: {
         getSnapshot(): Promise<DocNestDesktopAddProjectSnapshot>;
         perform(

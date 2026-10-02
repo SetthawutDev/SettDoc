@@ -35,6 +35,7 @@ export function toDesktopSyncMode(mode: SyncMode) {
 
 export function mapDesktopProjectSyncSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
+  hasUnresolvedConflict = false,
 ): LiveProjectSyncSnapshot {
   return {
     activity: snapshot.activity,
@@ -52,7 +53,7 @@ export function mapDesktopProjectSyncSnapshot(
           },
           retryAvailable: snapshot.latestRun.retryAvailable,
         },
-    hasConflict: snapshot.latestRun?.hasConflict === true,
+    hasConflict: hasUnresolvedConflict,
     progress: snapshot.activity === "idle"
       ? undefined
       : snapshot.progress && "total" in snapshot.progress
