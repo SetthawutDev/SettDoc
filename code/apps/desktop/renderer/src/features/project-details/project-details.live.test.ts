@@ -5,6 +5,7 @@ import {
   type DesktopProjectDetailsApi,
 } from "./project-details.live";
 import type { ProjectDetailsIntent } from "./project-details.types";
+import type { DesktopSyncApi } from "../projects";
 
 const desktopSnapshot: DocNestDesktopProjectDetailsSnapshot = {
   projectKey: "project-1",
@@ -29,6 +30,22 @@ function createApi(
       ) => snapshot,
     ),
   } satisfies DesktopProjectDetailsApi;
+}
+
+const idleSyncSnapshot: DocNestDesktopSyncSnapshot = {
+  projectKey: "project-1",
+  activity: "idle",
+  latestRun: null,
+};
+
+function createSyncApi(snapshot = idleSyncSnapshot) {
+  return {
+    getSnapshot: vi.fn(async (projectKey: string) => ({ ...snapshot, projectKey })),
+    perform: vi.fn(async (command: DocNestDesktopSyncCommand) => ({
+      ...snapshot,
+      projectKey: command.projectKey,
+    })),
+  } satisfies DesktopSyncApi;
 }
 
 describe("mapDesktopProjectDetailsSnapshot", () => {
@@ -89,7 +106,7 @@ describe("createProjectDetailsLiveService", () => {
     ],
   ] as const)("maps the %s intent", async (intent, command) => {
     const api = createApi();
-    const service = createProjectDetailsLiveService("project-1", api);
+    const service = createProjectDetailsLiveService("project-1", api, createSyncApi());
 
     await service.perform(intent);
 
@@ -103,7 +120,7 @@ describe("createProjectDetailsLiveService", () => {
       paused: true,
     };
     const api = createApi(updatedSnapshot);
-    const service = createProjectDetailsLiveService("project-1", api);
+    const service = createProjectDetailsLiveService("project-1", api, createSyncApi());
     const listener = vi.fn();
     service.subscribe(listener);
 
@@ -115,9 +132,85 @@ describe("createProjectDetailsLiveService", () => {
     });
   });
 
+  it("merges project sync state", async () => {
+    const syncApi = createSyncApi({
+      projectKey: "project-1",
+      activity: "syncing",
+      latestRun: {
+        outcome: "failed",
+        completedAt: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 1, skipped: 2, failed: 3 },
+        hasConflict: true,
+        retryAvailable: true,
+      },
+    });
+    const service = createProjectDetailsLiveService("project-1", createApi(), syncApi);
+
+    expect(await service.getSnapshot()).toMatchObject({
+      activity: "syncing",
+      condition: "conflict",
+      latestRun: {
+        outcome: "failed",
+        when: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 1, skipped: 2, failed: 3 },
+      },
+      progress: { kind: "indeterminate", stage: "Synchronizing…" },
+      tree: [],
+    });
+  });
+
+  it("emits local syncing and maps the syncProject command", async () => {
+    const finalSyncSnapshot: DocNestDesktopSyncSnapshot = {
+      projectKey: "project-1",
+      activity: "idle",
+      latestRun: {
+        outcome: "success",
+        completedAt: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 1, skipped: 0, failed: 0 },
+        hasConflict: false,
+        retryAvailable: false,
+      },
+    };
+    let resolvePerform!: (snapshot: DocNestDesktopSyncSnapshot) => void;
+    const syncApi = {
+      getSnapshot: vi.fn()
+        .mockResolvedValueOnce(idleSyncSnapshot)
+        .mockResolvedValue(finalSyncSnapshot),
+      perform: vi.fn(() => new Promise<DocNestDesktopSyncSnapshot>((resolve) => {
+        resolvePerform = resolve;
+      })),
+    } satisfies DesktopSyncApi;
+    const service = createProjectDetailsLiveService("project-1", createApi(), syncApi);
+    const listener = vi.fn();
+    await service.getSnapshot();
+    service.subscribe(listener);
+
+    const pending = service.perform({
+      type: "syncProject",
+      mode: "incremental",
+    });
+
+    expect(syncApi.perform).toHaveBeenCalledWith({
+      type: "runProject",
+      projectKey: "project-1",
+      mode: "incremental",
+    });
+    expect(listener.mock.calls[0][0].snapshot).toMatchObject({
+      activity: "syncing",
+      progress: { kind: "indeterminate", stage: "Synchronizing…" },
+    });
+
+    resolvePerform(finalSyncSnapshot);
+    await pending;
+
+    expect(listener.mock.calls[1][0].snapshot).toMatchObject({
+      activity: "idle",
+      latestRun: { outcome: "success" },
+    });
+  });
+
   it.each([
     "revealFile",
-    "syncProject",
     "viewProgress",
     "cancelRun",
     "retryProject",
@@ -125,16 +218,19 @@ describe("createProjectDetailsLiveService", () => {
     "removeProject",
   ] as const)("does not invoke the desktop API for %s", async (type) => {
     const api = createApi();
-    const service = createProjectDetailsLiveService("project-1", api);
+    const syncApi = createSyncApi();
+    const service = createProjectDetailsLiveService("project-1", api, syncApi);
 
     await service.perform({ type } as ProjectDetailsIntent);
 
     expect(api.perform).not.toHaveBeenCalled();
+    expect(syncApi.perform).not.toHaveBeenCalled();
   });
 
   it("passes the project key to getSnapshot and perform", async () => {
     const api = createApi();
-    const service = createProjectDetailsLiveService("selected-project", api);
+    const syncApi = createSyncApi();
+    const service = createProjectDetailsLiveService("selected-project", api, syncApi);
 
     await service.getSnapshot();
     await service.perform({ type: "copyPath" });
@@ -143,5 +239,6 @@ describe("createProjectDetailsLiveService", () => {
     expect(api.perform).toHaveBeenCalledWith("selected-project", {
       type: "copyProjectPath",
     });
+    expect(syncApi.getSnapshot).toHaveBeenCalledWith("selected-project");
   });
 });

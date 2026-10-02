@@ -5,6 +5,7 @@ import {
   type DesktopDashboardApi,
 } from "./dashboard.live";
 import type { DashboardIntent } from "./dashboard.types";
+import type { DesktopSyncApi } from "../projects";
 
 const desktopSnapshot: DocNestDesktopDashboardSnapshot = {
   connection: "connected",
@@ -25,6 +26,22 @@ function createApi(snapshot = desktopSnapshot) {
     getSnapshot: vi.fn().mockResolvedValue(snapshot),
     perform: vi.fn().mockResolvedValue(snapshot),
   } satisfies DesktopDashboardApi;
+}
+
+const idleSyncSnapshot: DocNestDesktopSyncSnapshot = {
+  projectKey: "project-1",
+  activity: "idle",
+  latestRun: null,
+};
+
+function createSyncApi(snapshot = idleSyncSnapshot) {
+  return {
+    getSnapshot: vi.fn(async (projectKey: string) => ({ ...snapshot, projectKey })),
+    perform: vi.fn(async (command: DocNestDesktopSyncCommand) => ({
+      ...snapshot,
+      projectKey: command.projectKey,
+    })),
+  } satisfies DesktopSyncApi;
 }
 
 describe("dashboard live service", () => {
@@ -67,7 +84,7 @@ describe("dashboard live service", () => {
     [{ type: "resumeProject", projectKey: "project-1" }, { type: "setProjectPause", projectKey: "project-1", paused: false }],
   ] as const)("maps $type", async (intent, command) => {
     const api = createApi();
-    const service = createDashboardLiveService(api);
+    const service = createDashboardLiveService(api, createSyncApi());
 
     await service.perform(intent);
 
@@ -76,7 +93,7 @@ describe("dashboard live service", () => {
 
   it("emits snapshotChanged after a supported intent", async () => {
     const api = createApi();
-    const service = createDashboardLiveService(api);
+    const service = createDashboardLiveService(api, createSyncApi());
     const listener = vi.fn();
     service.subscribe(listener);
 
@@ -107,7 +124,7 @@ describe("dashboard live service", () => {
         .mockResolvedValueOnce(refreshedDesktopSnapshot),
       perform: vi.fn().mockResolvedValue(refreshedDesktopSnapshot),
     } satisfies DesktopDashboardApi;
-    const service = createDashboardLiveService(api);
+    const service = createDashboardLiveService(api, createSyncApi());
 
     expect(await service.getSnapshot()).toEqual(mapDesktopDashboardSnapshot(desktopSnapshot));
     expect(await service.getSnapshot()).toEqual(
@@ -116,22 +133,141 @@ describe("dashboard live service", () => {
     expect(api.getSnapshot).toHaveBeenCalledTimes(2);
   });
 
+  it("merges project sync state", async () => {
+    const syncApi = createSyncApi({
+      projectKey: "project-1",
+      activity: "syncing",
+      latestRun: {
+        outcome: "partialSuccess",
+        completedAt: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 2, skipped: 1, failed: 1 },
+        hasConflict: true,
+        retryAvailable: true,
+      },
+    });
+    const service = createDashboardLiveService(createApi(), syncApi);
+
+    expect((await service.getSnapshot()).projects[0]).toMatchObject({
+      activity: "syncing",
+      condition: "conflict",
+      latestRun: {
+        outcome: "partialSuccess",
+        when: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 2, skipped: 1, failed: 1 },
+      },
+      progress: { kind: "indeterminate", stage: "Synchronizing…" },
+    });
+  });
+
+  it("emits local syncing and maps the syncProject command", async () => {
+    const finalSyncSnapshot: DocNestDesktopSyncSnapshot = {
+      projectKey: "project-1",
+      activity: "idle",
+      latestRun: {
+        outcome: "success",
+        completedAt: "2026-10-02T12:00:00.000Z",
+        counts: { successful: 1, skipped: 0, failed: 0 },
+        hasConflict: false,
+        retryAvailable: false,
+      },
+    };
+    let resolvePerform!: (snapshot: DocNestDesktopSyncSnapshot) => void;
+    const syncApi = {
+      getSnapshot: vi.fn()
+        .mockResolvedValueOnce(idleSyncSnapshot)
+        .mockResolvedValue(finalSyncSnapshot),
+      perform: vi.fn(() => new Promise<DocNestDesktopSyncSnapshot>((resolve) => {
+        resolvePerform = resolve;
+      })),
+    } satisfies DesktopSyncApi;
+    const service = createDashboardLiveService(createApi(), syncApi);
+    const listener = vi.fn();
+    await service.getSnapshot();
+    service.subscribe(listener);
+
+    const pending = service.perform({
+      type: "syncProject",
+      projectKey: "project-1",
+      mode: "refreshHierarchy",
+    });
+
+    expect(syncApi.perform).toHaveBeenCalledWith({
+      type: "runProject",
+      projectKey: "project-1",
+      mode: "refresh_hierarchy",
+    });
+    expect(listener.mock.calls[0][0].snapshot.projects[0]).toMatchObject({
+      activity: "syncing",
+      progress: { kind: "indeterminate", stage: "Synchronizing…" },
+    });
+
+    resolvePerform(finalSyncSnapshot);
+    await pending;
+
+    expect(listener.mock.calls[1][0].snapshot.projects[0]).toMatchObject({
+      activity: "idle",
+      latestRun: { outcome: "success" },
+    });
+  });
+
+  it("runs syncAll sequentially in dashboard order", async () => {
+    const twoProjectSnapshot: DocNestDesktopDashboardSnapshot = {
+      ...desktopSnapshot,
+      projects: [
+        desktopSnapshot.projects[0],
+        {
+          projectKey: "project-2",
+          title: "Project Two",
+          localPath: null,
+          paused: false,
+        },
+      ],
+    };
+    let active = 0;
+    let maximumActive = 0;
+    const order: string[] = [];
+    const syncApi = {
+      getSnapshot: vi.fn(async (projectKey: string) => ({
+        ...idleSyncSnapshot,
+        projectKey,
+      })),
+      perform: vi.fn(async (command: DocNestDesktopSyncCommand) => {
+        active += 1;
+        maximumActive = Math.max(maximumActive, active);
+        order.push(command.projectKey);
+        await Promise.resolve();
+        active -= 1;
+        return { ...idleSyncSnapshot, projectKey: command.projectKey };
+      }),
+    } satisfies DesktopSyncApi;
+    const service = createDashboardLiveService(createApi(twoProjectSnapshot), syncApi);
+
+    await service.perform({ type: "syncAll", mode: "full" });
+
+    expect(order).toEqual(["project-1", "project-2"]);
+    expect(maximumActive).toBe(1);
+    expect(syncApi.perform.mock.calls.map(([command]) => command)).toEqual([
+      { type: "runProject", projectKey: "project-1", mode: "full" },
+      { type: "runProject", projectKey: "project-2", mode: "full" },
+    ]);
+  });
+
   it.each([
     { type: "addProject" },
     { type: "openSettings" },
     { type: "openProject", projectKey: "project-1" },
-    { type: "syncAll", mode: "incremental" },
-    { type: "syncProject", projectKey: "project-1", mode: "incremental" },
     { type: "viewProgress", projectKey: "project-1" },
     { type: "cancelRun", projectKey: "project-1" },
     { type: "retryProject", projectKey: "project-1" },
     { type: "reviewConflict", projectKey: "project-1" },
   ] satisfies DashboardIntent[])("does not invoke the desktop API for $type", async (intent) => {
     const api = createApi();
-    const service = createDashboardLiveService(api);
+    const syncApi = createSyncApi();
+    const service = createDashboardLiveService(api, syncApi);
 
     await service.perform(intent);
 
     expect(api.perform).not.toHaveBeenCalled();
+    expect(syncApi.perform).not.toHaveBeenCalled();
   });
 });

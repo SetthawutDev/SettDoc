@@ -3,6 +3,12 @@ import type {
   ProjectDetailsService,
   ProjectDetailsSnapshot,
 } from "./project-details.types";
+import {
+  mapDesktopProjectSyncSnapshot,
+  resolveLiveProjectCondition,
+  toDesktopSyncMode,
+  type DesktopSyncApi,
+} from "../projects";
 
 export type DesktopProjectDetailsApi = NonNullable<
   Window["docnest"]
@@ -17,16 +23,13 @@ export function mapDesktopProjectDetailsSnapshot(
     notionRootUrl: snapshot.notionRootUrl,
     localPath: snapshot.localPath ?? "Not configured",
     activity: "idle",
-    condition:
-      snapshot.storage === "unavailable"
-        ? "storageUnavailable"
-        : snapshot.connection === "disconnected"
-          ? "offline"
-          : snapshot.background === "paused"
-            ? "pausedGlobally"
-            : snapshot.paused
-              ? "pausedProject"
-              : "normal",
+    condition: resolveLiveProjectCondition({
+      storage: snapshot.storage,
+      connection: snapshot.connection,
+      background: snapshot.background,
+      paused: snapshot.paused,
+      hasConflict: false,
+    }),
     tree: [],
   };
 }
@@ -57,28 +60,84 @@ function mapIntent(
 export function createProjectDetailsLiveService(
   projectKey: string,
   api: DesktopProjectDetailsApi,
+  syncApi: DesktopSyncApi,
 ): ProjectDetailsService {
   let cachedSnapshot: ProjectDetailsSnapshot | null = null;
   const listeners = new Set<Parameters<ProjectDetailsService["subscribe"]>[0]>();
 
+  function emitSnapshot(snapshot: ProjectDetailsSnapshot) {
+    const event = { type: "snapshotChanged", snapshot } as const;
+    for (const listener of listeners) listener(event);
+  }
+
+  function mergeSyncState(
+    snapshot: DocNestDesktopProjectDetailsSnapshot,
+    desktopSyncSnapshot: DocNestDesktopSyncSnapshot,
+  ) {
+    const base = mapDesktopProjectDetailsSnapshot(snapshot);
+    const sync = mapDesktopProjectSyncSnapshot(desktopSyncSnapshot);
+    return {
+      ...base,
+      activity: sync.activity,
+      condition: resolveLiveProjectCondition({
+        storage: snapshot.storage,
+        connection: snapshot.connection,
+        background: snapshot.background,
+        paused: snapshot.paused,
+        hasConflict: sync.hasConflict,
+      }),
+      ...(sync.latestRun !== undefined ? { latestRun: sync.latestRun } : {}),
+      ...(sync.progress !== undefined ? { progress: sync.progress } : {}),
+    };
+  }
+
+  async function loadSnapshot() {
+    const [snapshot, syncSnapshot] = await Promise.all([
+      api.getSnapshot(projectKey),
+      syncApi.getSnapshot(projectKey),
+    ]);
+    cachedSnapshot = mergeSyncState(snapshot, syncSnapshot);
+    return cachedSnapshot;
+  }
+
   return {
     async getSnapshot() {
       if (cachedSnapshot !== null) return cachedSnapshot;
-      cachedSnapshot = mapDesktopProjectDetailsSnapshot(
-        await api.getSnapshot(projectKey),
-      );
-      return cachedSnapshot;
+      return loadSnapshot();
     },
 
     async perform(intent) {
+      if (intent.type === "syncProject") {
+        if (cachedSnapshot === null) {
+          cachedSnapshot = await loadSnapshot();
+        }
+        const currentSnapshot = cachedSnapshot;
+        const syncingSnapshot: ProjectDetailsSnapshot = {
+          ...currentSnapshot,
+          activity: "syncing",
+          progress: { kind: "indeterminate", stage: "Synchronizing…" },
+        };
+        cachedSnapshot = syncingSnapshot;
+        emitSnapshot(syncingSnapshot);
+        await syncApi.perform({
+          type: "runProject",
+          projectKey,
+          mode: toDesktopSyncMode(intent.mode),
+        });
+        cachedSnapshot = await loadSnapshot();
+        emitSnapshot(cachedSnapshot);
+        return;
+      }
+
       const command = mapIntent(intent);
       if (command === null) return;
 
-      cachedSnapshot = mapDesktopProjectDetailsSnapshot(
-        await api.perform(projectKey, command),
+      const snapshot = await api.perform(projectKey, command);
+      cachedSnapshot = mergeSyncState(
+        snapshot,
+        await syncApi.getSnapshot(projectKey),
       );
-      const event = { type: "snapshotChanged", snapshot: cachedSnapshot } as const;
-      for (const listener of listeners) listener(event);
+      emitSnapshot(cachedSnapshot);
     },
 
     subscribe(listener) {

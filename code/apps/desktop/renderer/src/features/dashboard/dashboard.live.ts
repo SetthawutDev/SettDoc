@@ -3,6 +3,12 @@ import type {
   DashboardService,
   DashboardSnapshot,
 } from "./dashboard.types";
+import {
+  mapDesktopProjectSyncSnapshot,
+  resolveLiveProjectCondition,
+  toDesktopSyncMode,
+  type DesktopSyncApi,
+} from "../projects";
 
 export type DesktopDashboardApi = NonNullable<Window["docnest"]>["dashboard"];
 
@@ -18,16 +24,13 @@ export function mapDesktopDashboardSnapshot(
       title: project.title,
       localPath: project.localPath ?? "Not configured",
       activity: "idle",
-      condition:
-        snapshot.storage === "unavailable"
-          ? "storageUnavailable"
-          : snapshot.connection === "disconnected"
-            ? "offline"
-            : snapshot.background === "paused"
-              ? "pausedGlobally"
-              : project.paused
-                ? "pausedProject"
-                : "normal",
+      condition: resolveLiveProjectCondition({
+        storage: snapshot.storage,
+        connection: snapshot.connection,
+        background: snapshot.background,
+        paused: project.paused,
+        hasConflict: false,
+      }),
     })),
   };
 }
@@ -63,23 +66,112 @@ function mapIntent(intent: DashboardIntent): DocNestDesktopDashboardCommand | nu
   }
 }
 
-export function createDashboardLiveService(api: DesktopDashboardApi): DashboardService {
+export function createDashboardLiveService(
+  api: DesktopDashboardApi,
+  syncApi: DesktopSyncApi,
+): DashboardService {
   let cachedSnapshot: DashboardSnapshot | null = null;
   const listeners = new Set<Parameters<DashboardService["subscribe"]>[0]>();
 
+  function emitSnapshot(snapshot: DashboardSnapshot) {
+    const event = { type: "snapshotChanged", snapshot } as const;
+    for (const listener of listeners) listener(event);
+  }
+
+  async function mergeSyncState(snapshot: DocNestDesktopDashboardSnapshot) {
+    const base = mapDesktopDashboardSnapshot(snapshot);
+    const syncSnapshots = await Promise.all(
+      snapshot.projects.map((project) => syncApi.getSnapshot(project.projectKey)),
+    );
+    return {
+      ...base,
+      projects: base.projects.map((project, index) => {
+        const desktopProject = snapshot.projects[index];
+        const sync = mapDesktopProjectSyncSnapshot(syncSnapshots[index]);
+        return {
+          ...project,
+          activity: sync.activity,
+          condition: resolveLiveProjectCondition({
+            storage: snapshot.storage,
+            connection: snapshot.connection,
+            background: snapshot.background,
+            paused: desktopProject.paused,
+            hasConflict: sync.hasConflict,
+          }),
+          ...(sync.latestRun !== undefined ? { latestRun: sync.latestRun } : {}),
+          ...(sync.progress !== undefined ? { progress: sync.progress } : {}),
+        };
+      }),
+    };
+  }
+
+  async function loadSnapshot() {
+    cachedSnapshot = await mergeSyncState(await api.getSnapshot());
+    return cachedSnapshot;
+  }
+
+  function emitProjectSyncing(projectKey: string) {
+    if (cachedSnapshot === null) return;
+    cachedSnapshot = {
+      ...cachedSnapshot,
+      projects: cachedSnapshot.projects.map((project) => (
+        project.key === projectKey
+          ? {
+              ...project,
+              activity: "syncing",
+              progress: { kind: "indeterminate", stage: "Synchronizing…" },
+            }
+          : project
+      )),
+    };
+    emitSnapshot(cachedSnapshot);
+  }
+
   return {
     async getSnapshot() {
-      cachedSnapshot = mapDesktopDashboardSnapshot(await api.getSnapshot());
-      return cachedSnapshot;
+      return loadSnapshot();
     },
 
     async perform(intent) {
+      if (intent.type === "syncProject") {
+        if (cachedSnapshot === null) await loadSnapshot();
+        emitProjectSyncing(intent.projectKey);
+        await syncApi.perform({
+          type: "runProject",
+          projectKey: intent.projectKey,
+          mode: toDesktopSyncMode(intent.mode),
+        });
+        cachedSnapshot = await loadSnapshot();
+        emitSnapshot(cachedSnapshot);
+        return;
+      }
+
+      if (intent.type === "syncAll") {
+        if (cachedSnapshot === null) {
+          cachedSnapshot = await loadSnapshot();
+        }
+        const currentSnapshot = cachedSnapshot;
+        const projectKeys = currentSnapshot.projects.map((project) => project.key);
+        for (const projectKey of projectKeys) {
+          emitProjectSyncing(projectKey);
+          await syncApi.perform({
+            type: "runProject",
+            projectKey,
+            mode: toDesktopSyncMode(intent.mode),
+          });
+          cachedSnapshot = await loadSnapshot();
+          emitSnapshot(cachedSnapshot);
+        }
+        cachedSnapshot = await loadSnapshot();
+        emitSnapshot(cachedSnapshot);
+        return;
+      }
+
       const command = mapIntent(intent);
       if (command === null) return;
 
-      cachedSnapshot = mapDesktopDashboardSnapshot(await api.perform(command));
-      const event = { type: "snapshotChanged", snapshot: cachedSnapshot } as const;
-      for (const listener of listeners) listener(event);
+      cachedSnapshot = await mergeSyncState(await api.perform(command));
+      emitSnapshot(cachedSnapshot);
     },
 
     subscribe(listener) {
