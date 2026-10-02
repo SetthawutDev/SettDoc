@@ -283,7 +283,7 @@ function createSyncRuntime(options = {}) {
     return { project, settings, storageRoot, storage };
   }
 
-  async function runProject(input) {
+  async function runProjectWork(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new TypeError("A project sync request is required.");
     }
@@ -333,7 +333,7 @@ function createSyncRuntime(options = {}) {
     });
   }
 
-  async function getCommittedState(projectKey) {
+  async function getCommittedStateWork(projectKey) {
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
     const snapshot = await storage.load({
       storageRoot,
@@ -355,7 +355,7 @@ function createSyncRuntime(options = {}) {
   const displayedConflicts = new Map();
   const pendingDecisions = new Set();
 
-  async function getConflictSnapshot(projectKey) {
+  async function getConflictSnapshotWork(projectKey) {
     validateConflictProjectKey(projectKey);
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
     const snapshot = await storage.load({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
@@ -382,7 +382,7 @@ function createSyncRuntime(options = {}) {
     };
   }
 
-  async function resolveConflict(input) {
+  async function resolveConflictWork(input) {
     const command = validateConflictCommand(input);
     if (pendingDecisions.has(command.projectKey)) return { status: "unavailable" };
     pendingDecisions.add(command.projectKey);
@@ -425,7 +425,47 @@ function createSyncRuntime(options = {}) {
     catch { return false; }
   }
 
-  return { runProject, getCommittedState, applyRemovalCandidate, getConflictSnapshot, resolveConflict, hasUnresolvedConflict };
+  const removingProjects = new Set();
+  const projectOperations = new Map();
+  function trackProjectOperation(projectKey, operation) {
+    if (removingProjects.has(projectKey)) {
+      return Promise.reject(runtimeError("PROJECT_REMOVING", "The project is being removed."));
+    }
+    const operations = projectOperations.get(projectKey) ?? new Set();
+    projectOperations.set(projectKey, operations);
+    const promise = Promise.resolve().then(operation);
+    operations.add(promise);
+    return promise.finally(() => {
+      operations.delete(promise);
+      if (operations.size === 0) projectOperations.delete(projectKey);
+    });
+  }
+  function beginProjectRemoval(projectKey) {
+    validateConflictProjectKey(projectKey);
+    if (removingProjects.has(projectKey)) throw runtimeError("PROJECT_REMOVING", "The project is being removed.");
+    removingProjects.add(projectKey);
+    return {
+      wait: () => Promise.allSettled([...(projectOperations.get(projectKey) ?? [])]),
+      release: () => { removingProjects.delete(projectKey); displayedConflicts.delete(projectKey); },
+    };
+  }
+  const getCommittedState = (projectKey) => trackProjectOperation(projectKey, () => getCommittedStateWork(projectKey));
+  const getConflictSnapshot = (projectKey) => trackProjectOperation(projectKey, () => getConflictSnapshotWork(projectKey));
+  const runProject = (input) => trackProjectOperation(input?.projectKey, () => runProjectWork(input));
+  const resolveConflict = async (input) => {
+    const command = validateConflictCommand(input);
+    return trackProjectOperation(command.projectKey, () => resolveConflictWork(command));
+  };
+  const applyRemoval = (projectKey, candidate) => trackProjectOperation(projectKey, () => applyRemovalCandidate(projectKey, candidate));
+  async function cleanupProject(projectKey) {
+    if (!removingProjects.has(projectKey) || (projectOperations.get(projectKey)?.size ?? 0) > 0) {
+      throw runtimeError("PROJECT_NOT_QUIESCENT", "Project operations must finish before cleanup.");
+    }
+    const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
+    return storage.cleanupProject({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
+  }
+  return { runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
+    resolveConflict, hasUnresolvedConflict, beginProjectRemoval, cleanupProject };
 }
 
 module.exports = {

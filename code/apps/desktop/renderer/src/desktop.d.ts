@@ -41,6 +41,7 @@ declare global {
 
   type DocNestDesktopProjectDetailsCommand =
     | { type: "removeProjectKeepLocal" }
+    | { type: "removeProjectDeleteManaged" }
     | { type: "revealProjectFile"; nodeKey: string }
     | { type: "setProjectPause"; paused: boolean }
     | { type: "copyProjectPath" }
@@ -166,8 +167,8 @@ declare global {
         ): Promise<DocNestDesktopProjectDetailsSnapshot>;
         perform(
           projectKey: string,
-          command: { type: "removeProjectKeepLocal" },
-        ): Promise<DocNestDesktopProjectDetailsSnapshot | { status: "removed"; localPath: string | null }>;
+          command: { type: "removeProjectKeepLocal" | "removeProjectDeleteManaged" },
+        ): Promise<DocNestDesktopProjectDetailsSnapshot | { status: "removed"; localFiles: "kept" | "deletedManaged" } | { status: "failed" }>;
         perform(
           projectKey: string,
           command: DocNestDesktopProjectDetailsCommand,

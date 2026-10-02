@@ -774,13 +774,37 @@ test("production native build contains no test-hook activation strings", async (
   assert.equal(binary.includes(Buffer.from("DOCNEST_SAFEFS_TEST_")), false);
 });
 
-test("mechanism exposes no destructive cleanup primitive", async () => {
+test("mechanism exposes only empty-directory cleanup and no file deletion primitive", async () => {
   const source = await fs.readFile(nativeSourcePath, "utf8");
-  assert.doesNotMatch(source, /\b(?:unlink|unlinkat|remove)\s*\(/);
+  assert.doesNotMatch(source, /\b(?:unlink|remove)\s*\(/);
+  assert.equal(typeof MacOSSafeFilesystem.prototype.removeEmptyDirectory, "function");
   assert.equal(typeof MacOSSafeFilesystem.prototype.delete, "undefined");
   assert.equal(typeof MacOSSafeFilesystem.prototype.unlink, "undefined");
   assert.equal(typeof MacOSSafeFilesystem.prototype.remove, "undefined");
   assert.equal(typeof MacOSSafeFilesystem.prototype.publishExclusive, "function");
   assert.equal(typeof MacOSSafeFilesystem.prototype.exchangeEntries, "function");
   assert.equal(typeof MacOSSafeFilesystem.prototype.moveExclusive, "function");
+});
+
+
+test("empty-directory cleanup rejects files, non-empty directories, symlinks and root paths", async (t) => {
+  const root = await createSyntheticRoot(t);
+  const outside = await createSyntheticRoot(t);
+  const safeFilesystem = createSafeFilesystem(root);
+  await fs.writeFile(path.join(root, "file.md"), "local content");
+  await fs.mkdir(path.join(root, "nonempty"));
+  await fs.writeFile(path.join(root, "nonempty/user.txt"), "user content");
+  await fs.mkdir(path.join(root, "empty"));
+  await fs.mkdir(path.join(outside, "child"));
+  await fs.symlink(outside, path.join(root, "escape"));
+  await assert.rejects(safeFilesystem.removeEmptyDirectory("file.md"), { code: "PATH_UNSAFE" });
+  await assert.rejects(safeFilesystem.removeEmptyDirectory("nonempty"), { code: "DIRECTORY_NOT_EMPTY" });
+  await assert.rejects(safeFilesystem.removeEmptyDirectory("escape/child"), { code: "PATH_UNSAFE" });
+  for (const invalid of [".", "..", "", "/", "../other"]) await assert.rejects(safeFilesystem.removeEmptyDirectory(invalid), { code: "INVALID_ARGUMENT" });
+  assert.equal((await safeFilesystem.removeEmptyDirectory("empty")).mutationState, "applied");
+  await assert.rejects(fs.stat(path.join(root, "empty")), { code: "ENOENT" });
+  assert.equal(await fs.readFile(path.join(root, "file.md"), "utf8"), "local content");
+  assert.equal(await fs.readFile(path.join(root, "nonempty/user.txt"), "utf8"), "user content");
+  assert.equal((await fs.stat(path.join(outside, "child"))).isDirectory(), true);
+  assert.equal((await fs.stat(root)).isDirectory(), true);
 });

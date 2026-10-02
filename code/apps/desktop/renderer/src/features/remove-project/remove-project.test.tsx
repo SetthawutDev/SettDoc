@@ -136,7 +136,7 @@ describe("UI-07 Remove Project", () => {
       />,
     );
     expect(screen.getByText("Project Was Not Removed")).toBeVisible();
-    expect(screen.getByText(/configuration and local files are unchanged/)).toBeVisible();
+    expect(screen.getByText(/project is still registered/)).toBeVisible();
   });
 });
 

@@ -16,7 +16,7 @@ export function createRemoveProjectLiveService(
         projectName: details.title,
         localPath: details.localPath ?? "Not configured",
         phase: "confirm",
-        managedDeletionAvailable: false,
+        managedDeletionAvailable: true,
       };
       return snapshot;
     });
@@ -25,7 +25,7 @@ export function createRemoveProjectLiveService(
 
   function setPhase(phase: RemoveProjectSnapshot["phase"]) {
     if (!snapshot) return;
-    snapshot = { ...snapshot, phase };
+    snapshot = { ...snapshot, phase, pending: ["keptFiles", "deletedManagedFiles", "failure"].includes(phase) ? false : snapshot.pending };
     for (const listener of listeners) listener({ type: "snapshotChanged", snapshot });
   }
 
@@ -33,20 +33,18 @@ export function createRemoveProjectLiveService(
     getSnapshot,
     async perform(intent) {
       await getSnapshot();
-      if (removing || snapshot?.phase === "keptFiles") return;
+      if (removing || (snapshot?.phase === "keptFiles" || snapshot?.phase === "deletedManagedFiles")) return;
       if (intent.type === "continue") {
         if (snapshot?.phase === "confirm") setPhase("chooseFiles");
         return;
       }
-      if (intent.localFiles !== "keep") {
-        setPhase("failure");
-        return;
-      }
       if (snapshot?.phase !== "chooseFiles") return;
       removing = true;
+      snapshot = { ...snapshot, pending: true };
+      setPhase(intent.localFiles === "deleteManaged" ? "deleting" : "chooseFiles");
       try {
-        const result = await projectDetailsApi.perform(projectKey, { type: "removeProjectKeepLocal" });
-        setPhase("status" in result && result.status === "removed" ? "keptFiles" : "failure");
+        const result = await projectDetailsApi.perform(projectKey, { type: intent.localFiles === "keep" ? "removeProjectKeepLocal" : "removeProjectDeleteManaged" });
+        setPhase("status" in result && result.status === "removed" ? intent.localFiles === "keep" ? "keptFiles" : "deletedManagedFiles" : "failure");
       } catch {
         setPhase("failure");
       } finally {
