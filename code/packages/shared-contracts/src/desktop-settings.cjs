@@ -17,6 +17,14 @@ function validateSettingsCommand(command) {
   }
 
   switch (command.type) {
+    case "validateNotionToken":
+      if (hasExactKeys(command, ["type", "token"])
+        && typeof command.token === "string"
+        && command.token.length > 0
+        && !command.token.includes("\0")) {
+        return command;
+      }
+      break;
     case "setStartAtLogin":
       if (hasExactKeys(command, ["type", "enabled"])
         && typeof command.enabled === "boolean") {
