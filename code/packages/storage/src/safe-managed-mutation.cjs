@@ -285,7 +285,7 @@ function validateRecord(input) {
   };
   if (!validatePhaseState(record)
     || (record.phase === PHASES.MUTATION_STARTED && active === null)
-    || (![PHASES.MUTATION_STARTED, PHASES.MUTATION_UNKNOWN].includes(record.phase)
+    || (![PHASES.MUTATION_STARTED, PHASES.MUTATION_UNKNOWN, PHASES.MUTATION_NOT_APPLIED].includes(record.phase)
       && active !== null)
     || ([PHASES.MUTATION_APPLIED, PHASES.MANIFEST_UNRESOLVED, PHASES.MANIFEST_ADVANCED]
       .includes(record.phase) && record.completedCount !== participants.length)) {

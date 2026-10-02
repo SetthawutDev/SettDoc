@@ -30,7 +30,7 @@ tasks:
 
   - id: I26
     title: Full Core System Testing
-    status: queued
+    status: done
     depends_on: [I25]
     prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
     prompt: agents/integration/implementation-queue/I26-full-core-system-testing.md
