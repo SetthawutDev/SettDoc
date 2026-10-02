@@ -469,3 +469,19 @@ textarea {
   justify-content: flex-end;
   margin-top: var(--dn-space-xl);
 }
+
+.dn-action-feedback:empty { display: none; }
+.dn-action-feedback {
+  padding: var(--dn-space-md) var(--dn-space-xl);
+  border: 1px solid var(--dn-color-border);
+  border-radius: var(--dn-radius-standard);
+  background: var(--dn-color-surface);
+  color: var(--dn-color-text-primary);
+}
+.dn-action-feedback[role="alert"] { border-color: var(--dn-color-error); }
+.dn-sync-action__reason {
+  max-width: 240px;
+  margin-left: var(--dn-space-md);
+  color: var(--dn-color-text-secondary);
+  font-size: var(--dn-type-body-small-size);
+}

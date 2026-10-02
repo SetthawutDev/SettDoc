@@ -67,6 +67,7 @@ export function createSettingsLiveService(api: DesktopSettingsApi): SettingsServ
       const command = mapIntent(intent);
       if (command === null) return;
 
+      const previous = cachedSnapshot;
       if (intent.type === "validateToken") {
         if (cachedSnapshot === null) {
           cachedSnapshot = mapDesktopSettingsSnapshot(await api.getSnapshot());
@@ -83,7 +84,13 @@ export function createSettingsLiveService(api: DesktopSettingsApi): SettingsServ
         for (const listener of listeners) listener(event);
       }
 
-      cachedSnapshot = mapDesktopSettingsSnapshot(await api.perform(command));
+      try {
+        cachedSnapshot = mapDesktopSettingsSnapshot(await api.perform(command));
+      } catch (error) {
+        cachedSnapshot = await api.getSnapshot().then(mapDesktopSettingsSnapshot).catch(() => previous);
+        if (cachedSnapshot) for (const listener of listeners) listener({ type: "snapshotChanged", snapshot: cachedSnapshot });
+        throw error;
+      }
       const event = { type: "snapshotChanged", snapshot: cachedSnapshot } as const;
       for (const listener of listeners) listener(event);
     },

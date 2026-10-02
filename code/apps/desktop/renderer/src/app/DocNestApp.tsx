@@ -140,8 +140,9 @@ export function DocNestApp() {
   }
 
   if (surface.type === "changeStorage" && storageService) {
-    return <ChangeStorageController service={storageService} onCancel={() => {
-      void window.docnest!.storageChange!.perform({ type: "cancel" }).then(() => setSurface({ type: "settings" }));
+    return <ChangeStorageController service={storageService} onCancel={async () => {
+      await window.docnest!.storageChange!.perform({ type: "cancel" });
+      setSurface({ type: "settings" });
     }} />;
   }
 

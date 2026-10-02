@@ -19,7 +19,7 @@ export function createRemoveProjectLiveService(
         managedDeletionAvailable: true,
       };
       return snapshot;
-    });
+    }).catch((error) => { loading = null; throw error; });
     return loading;
   }
 

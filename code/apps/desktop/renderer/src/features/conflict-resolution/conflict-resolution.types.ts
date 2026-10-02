@@ -8,6 +8,7 @@ export type ConflictResolutionPhase =
   | "replacementUnavailable";
 
 export interface ConflictResolutionSnapshot {
+  failure?: boolean;
   projectName: string;
   fileName: string;
   localPath: string;

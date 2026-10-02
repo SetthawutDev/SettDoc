@@ -1,4 +1,6 @@
+import type { ActionFeedbackState } from "../../components";
 import {
+  ActionFeedback,
   Button,
   Callout,
   IconButton,
@@ -25,14 +27,17 @@ const backgroundPresentation: Record<
 };
 
 export interface DashboardProps {
+  feedback?: ActionFeedbackState | null;
+  pending?: ReadonlySet<string>;
   snapshot: DashboardSnapshot;
   onIntent: (intent: DashboardIntent) => void;
 }
 
-export function Dashboard({ snapshot, onIntent }: DashboardProps) {
+export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }: DashboardProps) {
   const projects = [...snapshot.projects].sort((left, right) =>
     left.title.localeCompare(right.title),
   );
+  const syncPending = pending.has(":syncAll") || [...pending].some((key) => key.endsWith(":sync"));
   const background = backgroundPresentation[snapshot.background];
 
   return (
@@ -44,7 +49,9 @@ export function Dashboard({ snapshot, onIntent }: DashboardProps) {
           <Button onClick={() => onIntent({ type: "addProject" })}>Add Project</Button>
           <SyncAction
             label="Sync All"
-            disabled={projects.length === 0 || snapshot.background === "unableToStart"}
+            disabled={projects.length === 0 || snapshot.background === "unableToStart" || snapshot.storage === "unavailable" || snapshot.connection === "disconnected" || syncPending}
+            unavailableReason={projects.length === 0 ? "Add a project to sync." : snapshot.storage === "unavailable" ? "Sync unavailable because storage is unavailable." : snapshot.connection === "disconnected" ? "Connect to Notion in Settings to sync." : snapshot.background === "unableToStart" ? "Open Settings to restore background work." : syncPending ? "A sync request is already pending." : undefined}
+            pending={pending.has(":syncAll")}
             onSync={(mode) => onIntent({ type: "syncAll", mode })}
           />
           <IconButton label="Settings" onClick={() => onIntent({ type: "openSettings" })}>
@@ -74,6 +81,7 @@ export function Dashboard({ snapshot, onIntent }: DashboardProps) {
       </section>
 
       <main className="dn-dashboard-content">
+        <ActionFeedback feedback={feedback ?? null} />
         {snapshot.storage === "unavailable" ? (
           <Callout
             title="Storage Unavailable"
@@ -99,7 +107,7 @@ export function Dashboard({ snapshot, onIntent }: DashboardProps) {
         ) : (
           <section className="dn-dashboard-projects" aria-label="Projects">
             {projects.map((project) => (
-              <ProjectCard key={project.key} project={project} onIntent={onIntent} />
+              <ProjectCard key={project.key} project={project} pending={pending} onIntent={onIntent} />
             ))}
           </section>
         )}
