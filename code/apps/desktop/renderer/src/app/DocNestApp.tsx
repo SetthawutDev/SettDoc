@@ -9,6 +9,7 @@ import {
   dashboardMockService,
 } from "../features/dashboard";
 import {
+  createProjectDetailsLiveService,
   createProjectDetailsMockService,
   ProjectDetailsController,
 } from "../features/project-details";
@@ -26,10 +27,16 @@ type AppSurface =
 
 export function DocNestApp() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
+  const projectKey = surface.type === "project" ? surface.projectKey : null;
   const projectService = useMemo(
-    () =>
-      surface.type === "project" ? createProjectDetailsMockService(surface.projectKey) : null,
-    [surface],
+    () => {
+      if (projectKey === null) return null;
+
+      return typeof window !== "undefined" && window.docnest?.projectDetails
+        ? createProjectDetailsLiveService(projectKey, window.docnest.projectDetails)
+        : createProjectDetailsMockService(projectKey);
+    },
+    [projectKey],
   );
   const addProjectService = useMemo(
     () => (surface.type === "addProject" ? createAddProjectMockService() : null),
