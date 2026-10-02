@@ -119,7 +119,8 @@ Automation-mode Git rule:
 - Do not commit, push, rebase, merge, or switch branches.
 - Implement and validate exactly one task.
 - Mark that task done in queue.yaml only after its required validation passes.
-- If requirements are ambiguous or validation cannot be completed safely, set the task to needs_review and stop.
+- Follow the Native Electron validation environment policy in the queue README. If Electron itself cannot execute in this Codex environment before DocNest behavior is exercised (for example electron --version aborts), classify only that native launch check as VALIDATION_ENVIRONMENT_UNAVAILABLE; record the limitation, continue deterministic validation, and do not set needs_review solely for that environment failure.
+- If requirements are ambiguous, a real test/build/source/safety/product failure remains, or validation cannot otherwise be completed safely, set the task to needs_review and stop.
 - After the task is done or needs_review, exit. Do not inspect or start the next task."
 
   set +e
