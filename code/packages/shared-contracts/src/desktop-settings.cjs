@@ -1,0 +1,46 @@
+"use strict";
+
+const SETTINGS_IPC_CHANNELS = Object.freeze({
+  get: "docnest:settings:get",
+  perform: "docnest:settings:perform",
+});
+
+function hasExactKeys(value, expectedKeys) {
+  const keys = Reflect.ownKeys(value);
+  return keys.length === expectedKeys.length
+    && expectedKeys.every((key) => Object.hasOwn(value, key));
+}
+
+function validateSettingsCommand(command) {
+  if (command === null || typeof command !== "object" || Array.isArray(command)) {
+    throw new TypeError("Invalid settings command.");
+  }
+
+  switch (command.type) {
+    case "setStartAtLogin":
+      if (hasExactKeys(command, ["type", "enabled"])
+        && typeof command.enabled === "boolean") {
+        return command;
+      }
+      break;
+    case "setGlobalPause":
+      if (hasExactKeys(command, ["type", "paused"])
+        && typeof command.paused === "boolean") {
+        return command;
+      }
+      break;
+    case "chooseMainFolder":
+    case "copyMainFolderPath":
+      if (hasExactKeys(command, ["type"])) return command;
+      break;
+    default:
+      break;
+  }
+
+  throw new TypeError("Invalid settings command.");
+}
+
+module.exports = {
+  SETTINGS_IPC_CHANNELS,
+  validateSettingsCommand,
+};
