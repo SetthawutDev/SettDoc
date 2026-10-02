@@ -2,192 +2,514 @@
 
 ## Preflight
 
-- Confirm I23, I24, and I25 are `done`.
-- Require a clean `main` worktree and pull latest `origin/main`.
-- This task validates and repairs the defined core product. It must not invent new requirements.
+Before testing:
 
-If a failure exposes an ambiguous product decision rather than an implementation defect, stop with `NEEDS_REVIEW`.
+```bash
+git status
+git branch --show-current
+git pull --ff-only origin main
+```
 
-## Goal
+Confirm:
 
-Run the formal core-system validation gate for DocNest after feature completion.
+- `I23` is complete.
+- `I24` is complete.
+- `I25` is complete.
+- branch is `main`.
+- working tree is clean.
 
-The system under test must answer this end-to-end question:
+Read:
 
-> Can a user add a Notion project, sync it reliably, understand what happened, handle failures/conflicts, change storage safely, and remove the project without losing protected local data?
+```text
+AGENTS.md
+agents/integration/AGENTS.md
+```
 
-## 1. Restore a trustworthy test gate
+I26 is a **validation and defect-repair task**.
 
-Earlier iterations documented pre-existing failures in reconciliation/conflict suites caused primarily by missing SafeFilesystem test dependencies.
+Do not add new product requirements.
 
-For the formal gate, those failures may no longer be ignored merely because they predate I26.
+If a failure requires a product or architecture decision not already defined by I18–I25:
 
-First:
-- run the complete relevant test suites;
-- classify failures as test-infrastructure defect, real production defect, platform-specific unsupported case, or intentionally skipped case;
-- repair test infrastructure needed to exercise existing production safety behavior;
-- do not weaken assertions to make tests green;
-- do not bypass SafeFilesystem requirements in production code.
+```text
+NEEDS_REVIEW
+```
 
-The final report must distinguish any intentional skips from passing tests.
+---
 
-## 2. Core engine/system scenarios
+# Goal
 
-Cover with existing tests plus focused additions where gaps exist:
+Run the formal DocNest core-system quality gate.
 
-### Add Project
-- valid root;
-- inaccessible root;
-- duplicate root;
-- ancestor/descendant overlap;
-- safe mirror naming/collision handling;
-- Sync Now;
-- Sync Later.
+The system must demonstrate that a user can:
 
-### Synchronization
-- initial Full;
-- Incremental;
-- Refresh Hierarchy;
-- automatic scheduling;
-- manual sync;
-- progress;
-- Cancel;
-- Retry;
-- rate limits/transient failures;
-- unavailable storage;
-- partial page failures;
-- assets;
-- hierarchy/path changes;
-- safe reconciliation/removal candidates.
+```text
+add a project
+→ sync reliably
+→ understand sync state
+→ cancel/retry failures
+→ resolve conflicts safely
+→ change storage safely
+→ remove a project safely
+```
 
-### Local-change safety
-- locally modified Markdown;
-- locally modified managed assets;
-- unmanaged neighboring files;
-- conflict detection;
-- Keep Local;
-- Replace with Latest Notion;
-- Later;
-- stale conflict decisions;
-- multiple conflicts.
+without losing protected local data or weakening filesystem safety.
 
-### Storage change
-- Move Existing Mirrors;
-- Create Fresh Mirrors;
-- active-run coordination;
-- failed pre-commit move;
-- target collisions;
-- preservation of user/unmanaged content.
+---
 
-### Project removal
-- Keep Local;
-- Delete Managed;
-- active-run cancellation/drain;
-- modified/conflicted/unmanaged file preservation;
-- retry after operational cleanup failure.
+# 1. Establish a trustworthy test baseline
 
-### Restart/persistence boundaries
-Verify persisted configuration and mirror state survive process/repository reconstruction where the product currently promises persistence.
+Run the complete relevant test suites first.
 
-Do not add latest-run persistence if it remains intentionally post-core.
+Earlier iterations reported:
 
-## 3. Desktop integration
+```text
+35 reconciliation failures
+16 conflict-engine failures
+```
 
-Exercise production contracts from renderer/preload/main/runtime where practical.
+These were previously treated as baseline/test-infrastructure failures.
+
+For I26, they may no longer be ignored solely because they are old.
+
+Classify every failure as one of:
+
+```text
+production defect
+test-infrastructure defect
+unsupported platform condition
+intentional documented skip
+requirement ambiguity
+```
+
+Then:
+
+- fix production defects whose expected behavior is already defined;
+- fix broken test infrastructure required to exercise core behavior;
+- preserve or add regression tests for fixes;
+- do not weaken assertions merely to make tests pass;
+- do not bypass SafeFilesystem protections;
+- do not convert unexplained failures into skips.
+
+Requirement ambiguity must stop the queue with `NEEDS_REVIEW`.
+
+---
+
+# 2. Add Project validation
 
 Verify:
-- renderer cannot provide arbitrary filesystem mutation paths;
-- invalid IPC command shapes are rejected;
-- credentials are not exposed to renderer;
-- current unresolved conflict state is separate from historical sync results;
-- project-operation barriers prevent races during destructive/migration operations;
-- Dashboard/Project Details refresh after state-changing operations.
 
-## 4. Renderer/system UX
+- valid accessible root;
+- malformed/inaccessible root;
+- duplicate root;
+- ancestor overlap;
+- descendant overlap;
+- safe mirror-folder naming;
+- registered-folder collision;
+- unmanaged filesystem collision;
+- Sync Now starts one Full sync;
+- Sync Later starts no immediate sync;
+- duplicate submission protection;
+- failed registration remains recoverable.
 
-Run the full renderer suite and production navigation tests.
+---
 
-Validate:
-- no dead visible controls;
-- pending/duplicate protection;
-- success/failure feedback;
-- empty states;
-- Add Project → Dashboard;
-- Dashboard/Project → Detailed Progress;
-- conflict origin/return;
-- Remove Project completion;
-- Settings → Change Storage → Settings.
+# 3. Synchronization validation
 
-## 5. Build/static/native checks
+Verify all supported modes:
 
-Run all repository-supported:
-- backend/engine/integration test suites;
+```text
+Full
+Incremental
+Refresh Hierarchy
+Automatic
+Manual
+```
+
+Cover:
+
+- initial synchronization;
+- progress reporting;
+- successful completion;
+- partial success;
+- Cancel;
+- Retry;
+- automatic scheduling;
+- manual/automatic coordination;
+- transient Notion failures;
+- rate limiting;
+- unavailable storage;
+- individual page failure;
+- asset synchronization;
+- hierarchy changes;
+- path relocation;
+- safe reconciliation;
+- confirmed managed removals.
+
+Do not invent additional sync modes or scheduling behavior.
+
+---
+
+# 4. Local-data safety
+
+Verify local changes remain protected.
+
+Cover:
+
+- modified managed Markdown;
+- modified managed assets;
+- unmanaged files beside managed files;
+- unmanaged nested content;
+- conflict creation;
+- conflict persistence;
+- Keep Local;
+- Replace with Latest;
+- Later;
+- stale conflict decisions;
+- multiple conflicts;
+- unrelated pages continuing to synchronize.
+
+No test fix may weaken these protections.
+
+---
+
+# 5. Storage-change validation
+
+Verify both production strategies:
+
+```text
+Move Existing Mirrors
+Create Fresh Mirrors
+```
+
+### Move Existing Mirrors
+
+Verify:
+
+- active operations are quiesced;
+- existing mirror content moves intact;
+- locally modified files survive;
+- unmanaged files survive;
+- target collisions fail safely;
+- failed pre-commit migration keeps old storage authoritative;
+- successful migration updates `mainFolder`.
+
+### Create Fresh Mirrors
+
+Verify:
+
+- old mirrors remain untouched;
+- target collisions are rejected;
+- new storage becomes authoritative safely;
+- one Full sync starts per configured project;
+- later sync failure does not roll back storage selection.
+
+---
+
+# 6. Project-removal validation
+
+Verify:
+
+```text
+Keep Local Files
+Delete Managed Files
+```
+
+Cover:
+
+- removal during active sync;
+- active operation cancellation/drain;
+- Keep Local changes no mirror files;
+- managed deletion removes only verified managed content;
+- modified content survives;
+- conflicted content survives;
+- unmanaged content survives;
+- operational cleanup failure remains retryable;
+- successful removal unregisters the project.
+
+---
+
+# 7. Operation coordination
+
+Verify destructive or filesystem-moving operations cannot race normal project work.
+
+Cover:
+
+```text
+sync
+retry
+automatic scheduling
+conflict resolution
+project removal
+storage migration
+```
+
+Confirm barriers prevent incompatible simultaneous writes.
+
+Do not redesign the coordinator during I26 unless an actual tested defect requires a small compatible fix.
+
+---
+
+# 8. Persistence boundaries
+
+Reconstruct repositories/runtime where practical and verify persisted core state survives restart.
+
+Verify persistence of behavior already promised by the product, including:
+
+- settings;
+- project registry;
+- main storage location;
+- pause configuration;
+- mirror/manifest ownership state;
+- conflict protection required for safe subsequent operation.
+
+Do **not** add latest-run persistence.
+
+That remains outside core scope unless already implemented independently.
+
+---
+
+# 9. Desktop security and contracts
+
+Verify production renderer → preload → main/runtime boundaries.
+
+At minimum:
+
+- invalid command shapes are rejected;
+- renderer cannot request arbitrary filesystem mutation paths;
+- renderer cannot choose arbitrary storage/project roots for destructive operations;
+- credentials never reach renderer state;
+- raw storage internals are not exposed;
+- unresolved conflict state is distinct from historical sync results;
+- destructive/migration operations use backend-derived project paths.
+
+---
+
+# 10. Production UI validation
+
+Run the full production renderer suite.
+
+Verify:
+
+- no dead production controls;
+- duplicate submissions are blocked;
+- pending states are visible;
+- success/failure feedback works;
+- empty states work;
+- forms preserve recoverable input;
+- safe keyboard/dialog behavior works.
+
+Verify navigation:
+
+```text
+Dashboard → Project Details → Dashboard
+
+Dashboard → Add Project → Dashboard
+
+Dashboard / Project Details
+→ Detailed Progress
+→ origin
+
+Dashboard / Project Details
+→ Conflict Resolution
+→ origin
+
+Project Details
+→ Remove Project
+→ Dashboard
+
+Settings
+→ Change Storage
+→ Settings
+```
+
+Closing Detailed Progress must not cancel sync.
+
+`Later` must not resolve the conflict.
+
+---
+
+# 11. Test environment safety
+
+Prefer deterministic fixtures, mocks, and existing integration harnesses.
+
+Do not require:
+
+- the owner's private Notion workspace;
+- real private project content;
+- production credentials;
+- user-specific local directories.
+
+Do not commit secrets, tokens, private page content, or machine-specific paths.
+
+Use live external services only if the repository already defines an explicit safe integration-test mechanism.
+
+---
+
+# 12. Build and static validation
+
+Run all applicable repository-supported checks:
+
+- engine tests;
+- storage/safety tests;
+- desktop integration tests;
 - renderer tests;
-- TypeScript typecheck;
-- renderer production build;
+- TypeScript checks;
 - CommonJS syntax checks;
-- native SafeFilesystem compilation/tests applicable on macOS.
+- renderer production build;
+- macOS native SafeFilesystem compilation/tests.
 
-Do not add release packaging/update-system work.
+Do not perform release packaging in I26.
 
-## 6. Fix policy
+---
 
-You may fix defects discovered by these tests when the expected behavior is already defined by completed I18–I25 requirements.
+# 13. Defect-fix policy
 
-For each fix:
-- add or retain a regression test;
-- preserve safety invariants;
-- avoid unrelated refactors.
+A defect may be fixed during I26 only when expected behavior is already defined by completed core requirements.
 
-Stop with `NEEDS_REVIEW` for requirement ambiguity or a change that would alter product scope.
+For every production fix:
 
-## 7. Pass criteria
+```text
+reproduce
+→ fix
+→ add/retain regression coverage
+→ rerun affected suite
+```
 
-The core gate passes only when:
+Keep fixes narrowly scoped.
+
+Do not perform unrelated refactors.
+
+Stop with:
+
+```text
+NEEDS_REVIEW
+```
+
+if a correct fix requires:
+
+- new product behavior;
+- changed safety policy;
+- changed filesystem ownership semantics;
+- major architectural redesign;
+- scope beyond completed I18–I25 requirements.
+
+---
+
+# 14. Pass criteria
+
+I26 is `PASS` only when:
 
 - all required runnable core tests pass;
-- no unexplained reconciliation/conflict failures remain;
-- renderer tests/build/typecheck pass;
-- native safety checks pass on the supported development platform;
-- any intentional skip is documented with a concrete reason and is not masking a core feature failure.
+- reconciliation failures are resolved or explicitly justified;
+- conflict-engine failures are resolved or explicitly justified;
+- no unexplained core failures remain;
+- renderer tests pass;
+- build/type checks pass;
+- native safety checks pass on the supported macOS development environment;
+- no intentional skip hides a core product failure.
 
-## 8. Final test report
+An environment-dependent test may be skipped only when:
 
-Create a concise report at:
+```text
+the limitation is concrete
+the reason is documented
+the skipped behavior is not silently assumed to work
+```
+
+---
+
+# 15. System test report
+
+Create:
 
 ```text
 agents/integration/implementation-queue/I26-system-test-report.md
 ```
 
+Keep it concise.
+
 Include:
-- commit/HEAD tested;
-- suites/commands run;
-- counts;
-- defects found and fixed;
-- intentional skips/limitations;
-- final PASS or NEEDS_REVIEW status.
 
-Do not include secrets, private Notion content, or local user paths.
+```text
+HEAD tested
+platform/environment
+commands executed
+suite pass/fail counts
 
-## Out of scope
+defects found
+defects fixed
+regression tests added
+
+intentional skips
+remaining limitations
+
+final status:
+PASS
+or
+NEEDS_REVIEW
+```
+
+Do not include:
+
+- credentials;
+- private Notion content;
+- personal filesystem paths;
+- sensitive debug output.
+
+---
+
+# Out of scope
 
 Do not implement:
-- Menu Bar;
-- background lifecycle/explicit quit;
-- Light/Dark mode;
-- latest-run persistence;
-- update checking;
-- DMG/Homebrew/release automation;
-- unrelated feature expansion.
 
-## Completion
+- Menu Bar
+- background/explicit-quit lifecycle
+- system Light/Dark mode
+- latest-run persistence
+- update checking
+- update installation
+- DMG packaging
+- Homebrew distribution
+- release automation
+- new product features
+
+Do not start post-core work.
+
+---
+
+# Git workflow
+
+After the core gate passes:
+
+```bash
+git status
+git diff --stat
+```
+
+Commit only I26 tests, defect fixes, test infrastructure fixes, report, and queue-state changes.
 
 Recommended commit:
 
-```text
-test(system): complete core system validation
+```bash
+git commit -m "test(system): complete core system validation"
 ```
 
-Update `queue.yaml`: I26 → `done`.
+Push:
 
-Push `main` and stop. Do not begin post-core lifecycle or release work automatically.
+```bash
+git push
+```
+
+Do not force-push, rebase shared history, or merge unrelated branches.
+
+Update:
+
+```text
+queue.yaml
+I26 → done
+```
+
+Then stop.
+
+Do not automatically start post-core lifecycle or release work.
