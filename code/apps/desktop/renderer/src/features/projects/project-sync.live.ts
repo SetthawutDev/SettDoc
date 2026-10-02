@@ -4,6 +4,27 @@ import type {
 } from "./project-sync.types";
 
 export type DesktopSyncApi = NonNullable<Window["docnest"]>["sync"];
+
+// Snapshot IPC has no push channel. Refresh only subscribed, active screens.
+export function createProjectSyncRefresh(refresh: () => Promise<void>) {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let refreshing = false;
+  return {
+    setActive(active: boolean) {
+      if (!active) {
+        if (timer !== undefined) clearInterval(timer);
+        timer = undefined;
+      } else if (timer === undefined) {
+        timer = setInterval(async () => {
+          if (refreshing) return;
+          refreshing = true;
+          try { await refresh(); } catch { /* Keep the last safe snapshot. */ }
+          finally { refreshing = false; }
+        }, 1000);
+      }
+    },
+  };
+}
 type SyncMode = "incremental" | "refreshHierarchy" | "full";
 
 export function toDesktopSyncMode(mode: SyncMode) {
@@ -32,11 +53,12 @@ export function mapDesktopProjectSyncSnapshot(
           retryAvailable: snapshot.latestRun.retryAvailable,
         },
     hasConflict: snapshot.latestRun?.hasConflict === true,
-    progress: snapshot.activity === "syncing"
-      ? { kind: "indeterminate", stage: "Synchronizing…" }
-      : snapshot.activity === "canceling"
-        ? { kind: "indeterminate", stage: "Canceling…" }
-        : undefined,
+    progress: snapshot.activity === "idle"
+      ? undefined
+      : snapshot.progress && "total" in snapshot.progress
+        ? { kind: "determinate", ...snapshot.progress }
+        : { kind: "indeterminate", stage: snapshot.progress?.stage ??
+            (snapshot.activity === "canceling" ? "Canceling…" : "Discovering pages…") },
   };
 }
 

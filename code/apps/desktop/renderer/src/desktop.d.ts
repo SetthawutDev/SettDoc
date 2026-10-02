@@ -103,9 +103,13 @@ declare global {
     projectKey: string;
     activity: "idle" | "syncing" | "canceling";
     activeMode: "incremental" | "refresh_hierarchy" | "full" | null;
+    startedAt?: string | null;
+    progress?: { stage: string; completed: number; total: number } | { stage: string } | null;
     latestRun: null | {
       outcome: "success" | "partialSuccess" | "failed";
       completedAt: string;
+      startedAt?: string;
+      mode?: "incremental" | "refresh_hierarchy" | "full";
       counts: {
         successful: number;
         skipped: number;

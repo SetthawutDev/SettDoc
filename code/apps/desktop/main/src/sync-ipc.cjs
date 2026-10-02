@@ -43,7 +43,9 @@ function mapLatestRun(result) {
   const conflicted = summaryCount(result?.summary, "conflicted");
   return {
     outcome,
-    completedAt: new Date().toISOString(),
+    completedAt: result.completedAt,
+    startedAt: result.startedAt,
+    mode: result.mode,
     counts: {
       successful: committed + relocated,
       skipped: unchanged,
@@ -65,6 +67,8 @@ function registerSyncIpc({ syncCoordinator }) {
       projectKey,
       activity: state.activity,
       activeMode: state.activeMode,
+      startedAt: state.startedAt,
+      progress: state.progress,
       latestRun: state.latestResult === null ? null : mapLatestRun(state.latestResult),
     };
   }

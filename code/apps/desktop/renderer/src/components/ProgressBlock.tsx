@@ -14,7 +14,7 @@ export function ProgressBlock({ label, progress, stage }: ProgressBlockProps) {
   const labelId = useId();
   const isDeterminate = progress.kind === "determinate";
   const completed = isDeterminate ? Math.max(0, progress.completed) : undefined;
-  const total = isDeterminate ? Math.max(1, progress.total) : undefined;
+  const total = isDeterminate ? Math.max(0, progress.total) : undefined;
   const boundedCompleted =
     completed !== undefined && total !== undefined ? Math.min(completed, total) : undefined;
 
@@ -30,7 +30,7 @@ export function ProgressBlock({ label, progress, stage }: ProgressBlockProps) {
       </div>
       <progress
         aria-labelledby={labelId}
-        max={total}
+        max={total === 0 ? 1 : total}
         value={boundedCompleted}
       />
       <span className="dn-progress-block__stage dn-type-body-small">

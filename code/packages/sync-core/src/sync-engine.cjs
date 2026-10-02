@@ -277,6 +277,7 @@ class SyncEngine {
         storageRoot: input.storageRoot,
         mode: input.mode,
         signal: input.signal,
+        onProgress: input.onProgress,
       }));
     } catch (error) {
       const summary = initialSummary();
@@ -296,6 +297,12 @@ class SyncEngine {
     const { projectId, rootPageId, storageRoot, mode, signal } = request;
     const summary = initialSummary();
     const pageResults = [];
+    const reportProgress = (progress) => {
+      try { request.onProgress?.(Object.freeze(progress)); } catch {
+        // A progress observer must never interrupt safe synchronization.
+      }
+    };
+    reportProgress({ stage: mode === SYNC_MODES.INCREMENTAL ? "Synchronizing pages…" : "Discovering pages…" });
     const failures = [];
     let runIssues = 0;
     let canceled = signal?.aborted === true;
@@ -367,6 +374,12 @@ class SyncEngine {
       pageIds = new Set((plan?.pages || []).map((page) => page.pageId));
     }
 
+    reportProgress({ completed: 0, total: pageIds.size, stage: "Synchronizing pages…" });
+    const recordPageResult = (result) => {
+      pageResults.push(result);
+      reportProgress({ completed: pageResults.length, total: pageIds.size, stage: "Synchronizing pages…" });
+    };
+
     for (const pageId of [...pageIds].sort()) {
       if (canceled || signal?.aborted) {
         canceled = true;
@@ -377,7 +390,7 @@ class SyncEngine {
       if (!targetRelativePath) {
         summary.failed += 1;
         runIssues += 1;
-        pageResults.push({ pageId, status: "failed", classification: "failed" });
+        recordPageResult({ pageId, status: "failed", classification: "failed" });
         failures.push({ pageId, stage: "path_planning", category: "missing_target" });
         continue;
       }
@@ -396,10 +409,10 @@ class SyncEngine {
         }
         if (isInaccessible(error)) {
           summary.inaccessible += 1;
-          pageResults.push({ pageId, status: "inaccessible", classification: "inaccessible" });
+          recordPageResult({ pageId, status: "inaccessible", classification: "inaccessible" });
         } else {
           summary.failed += 1;
-          pageResults.push({ pageId, status: "failed", classification: "failed" });
+          recordPageResult({ pageId, status: "failed", classification: "failed" });
         }
         failures.push(safeFailure(error, "page_metadata", pageId));
         continue;
@@ -420,7 +433,7 @@ class SyncEngine {
         && priorContent.revision === revision;
       if (existing?.entry.conflict) {
         summary.conflicted += 1;
-        pageResults.push({
+        recordPageResult({
           pageId,
           status: "conflict",
           classification: "conflict",
@@ -446,7 +459,7 @@ class SyncEngine {
           } catch (error) {
             summary.failed += 1;
             failures.push(safeFailure(error, "safe_relocation", pageId));
-            pageResults.push({ pageId, status: "failed", classification: "failed" });
+            recordPageResult({ pageId, status: "failed", classification: "failed" });
             continue;
           }
           if (relocation.status === "conflict") {
@@ -459,14 +472,14 @@ class SyncEngine {
               }
             }
             summary.conflicted += 1;
-            pageResults.push({ pageId, status: "conflict", classification: "conflict" });
+            recordPageResult({ pageId, status: "conflict", classification: "conflict" });
             continue;
           }
           summary.relocated += 1;
-          pageResults.push({ pageId, status: "relocated", classification: "relocated" });
+          recordPageResult({ pageId, status: "relocated", classification: "relocated" });
         } else {
           summary.unchanged += 1;
-          pageResults.push({ pageId, status: "unchanged", classification: "unchanged" });
+          recordPageResult({ pageId, status: "unchanged", classification: "unchanged" });
         }
         contentById.set(pageId, {
           pageId,
@@ -524,7 +537,7 @@ class SyncEngine {
               }
             }
             summary.conflicted += 1;
-            pageResults.push({ pageId, status: "conflict", classification: "conflict" });
+            recordPageResult({ pageId, status: "conflict", classification: "conflict" });
             continue;
           }
         }
@@ -544,11 +557,11 @@ class SyncEngine {
             }
           }
           summary.conflicted += 1;
-          pageResults.push({ pageId, status: "conflict", classification: "conflict" });
+          recordPageResult({ pageId, status: "conflict", classification: "conflict" });
           continue;
         }
         summary.committed += 1;
-        pageResults.push({ pageId, status: "committed", classification });
+        recordPageResult({ pageId, status: "committed", classification });
         contentById.set(pageId, {
           pageId,
           revision,
@@ -561,10 +574,10 @@ class SyncEngine {
         }
         if (isInaccessible(error)) {
           summary.inaccessible += 1;
-          pageResults.push({ pageId, status: "inaccessible", classification: "inaccessible" });
+          recordPageResult({ pageId, status: "inaccessible", classification: "inaccessible" });
         } else {
           summary.failed += 1;
-          pageResults.push({ pageId, status: "failed", classification: "failed" });
+          recordPageResult({ pageId, status: "failed", classification: "failed" });
         }
         failures.push(safeFailure(error, "page_processing", pageId));
       }

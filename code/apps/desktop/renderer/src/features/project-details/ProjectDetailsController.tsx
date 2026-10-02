@@ -6,10 +6,12 @@ export function ProjectDetailsController({
   onBack,
   service,
   onRemoveProject,
+  onViewProgress,
 }: {
   onBack: () => void;
   service: ProjectDetailsService;
   onRemoveProject?: (projectKey: string) => void;
+  onViewProgress?: (projectKey: string) => void;
 }) {
   const snapshot = useFrontendSnapshot(service);
 
@@ -26,6 +28,10 @@ export function ProjectDetailsController({
       snapshot={snapshot}
       onBack={onBack}
       onIntent={(intent) => {
+        if (intent.type === "viewProgress") {
+          onViewProgress?.(snapshot.projectKey);
+          return;
+        }
         if (intent.type === "removeProject") {
           onRemoveProject?.(snapshot.projectKey);
           return;

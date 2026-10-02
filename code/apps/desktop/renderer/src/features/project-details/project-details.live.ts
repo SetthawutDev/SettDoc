@@ -4,6 +4,7 @@ import type {
   ProjectDetailsSnapshot,
 } from "./project-details.types";
 import {
+  createProjectSyncRefresh,
   mapDesktopProjectSyncSnapshot,
   resolveLiveProjectCondition,
   toDesktopSyncMode,
@@ -64,9 +65,18 @@ export function createProjectDetailsLiveService(
   syncApi: DesktopSyncApi,
 ): ProjectDetailsService {
   let cachedSnapshot: ProjectDetailsSnapshot | null = null;
+  const pendingControls = new Set<string>();
   const listeners = new Set<Parameters<ProjectDetailsService["subscribe"]>[0]>();
 
+  const refresh = createProjectSyncRefresh(async () => {
+    emitSnapshot(await loadSnapshot());
+  });
+  function updateRefresh() {
+    refresh.setActive(listeners.size > 0 && cachedSnapshot !== null && cachedSnapshot.activity !== "idle");
+  }
+
   function emitSnapshot(snapshot: ProjectDetailsSnapshot) {
+    updateRefresh();
     const event = { type: "snapshotChanged", snapshot } as const;
     for (const listener of listeners) listener(event);
   }
@@ -99,62 +109,71 @@ export function createProjectDetailsLiveService(
       syncApi.getSnapshot(projectKey),
     ]);
     cachedSnapshot = mergeSyncState(snapshot, syncSnapshot);
+    updateRefresh();
     return cachedSnapshot;
+  }
+
+  async function performIntent(intent: ProjectDetailsIntent) {
+    if (intent.type === "cancelRun") {
+      await syncApi.perform({ type: "cancelProject", projectKey });
+      cachedSnapshot = await loadSnapshot();
+      emitSnapshot(cachedSnapshot);
+      return;
+    }
+
+    if (intent.type === "syncProject" || intent.type === "retryProject") {
+      if (cachedSnapshot === null) {
+        cachedSnapshot = await loadSnapshot();
+      }
+      const currentSnapshot = cachedSnapshot;
+      const syncingSnapshot: ProjectDetailsSnapshot = {
+        ...currentSnapshot,
+        activity: "syncing",
+        cancelable: true,
+        progress: { kind: "indeterminate", stage: "Synchronizing…" },
+      };
+      cachedSnapshot = syncingSnapshot;
+      emitSnapshot(syncingSnapshot);
+      await syncApi.perform(intent.type === "retryProject"
+        ? { type: "retryProject", projectKey }
+        : {
+            type: "runProject",
+            projectKey,
+            mode: toDesktopSyncMode(intent.mode),
+          });
+      cachedSnapshot = await loadSnapshot();
+      emitSnapshot(cachedSnapshot);
+      return;
+    }
+
+    const command = mapIntent(intent);
+    if (command === null) return;
+
+    const snapshot = await api.perform(projectKey, command);
+    cachedSnapshot = mergeSyncState(
+      snapshot,
+      await syncApi.getSnapshot(projectKey),
+    );
+    emitSnapshot(cachedSnapshot);
   }
 
   return {
     async getSnapshot() {
-      if (cachedSnapshot !== null) return cachedSnapshot;
       return loadSnapshot();
     },
 
     async perform(intent) {
-      if (intent.type === "cancelRun") {
-        await syncApi.perform({ type: "cancelProject", projectKey });
-        cachedSnapshot = await loadSnapshot();
-        emitSnapshot(cachedSnapshot);
-        return;
-      }
-
-      if (intent.type === "syncProject" || intent.type === "retryProject") {
-        if (cachedSnapshot === null) {
-          cachedSnapshot = await loadSnapshot();
-        }
-        const currentSnapshot = cachedSnapshot;
-        const syncingSnapshot: ProjectDetailsSnapshot = {
-          ...currentSnapshot,
-          activity: "syncing",
-          cancelable: true,
-          progress: { kind: "indeterminate", stage: "Synchronizing…" },
-        };
-        cachedSnapshot = syncingSnapshot;
-        emitSnapshot(syncingSnapshot);
-        await syncApi.perform(intent.type === "retryProject"
-          ? { type: "retryProject", projectKey }
-          : {
-              type: "runProject",
-              projectKey,
-              mode: toDesktopSyncMode(intent.mode),
-            });
-        cachedSnapshot = await loadSnapshot();
-        emitSnapshot(cachedSnapshot);
-        return;
-      }
-
-      const command = mapIntent(intent);
-      if (command === null) return;
-
-      const snapshot = await api.perform(projectKey, command);
-      cachedSnapshot = mergeSyncState(
-        snapshot,
-        await syncApi.getSnapshot(projectKey),
-      );
-      emitSnapshot(cachedSnapshot);
+      const controlKey = intent.type === "cancelRun" || intent.type === "retryProject" ? projectKey : null;
+      if (controlKey !== null && pendingControls.has(controlKey)) return;
+      if (controlKey !== null) pendingControls.add(controlKey);
+      try { await performIntent(intent); }
+      finally { if (controlKey !== null) pendingControls.delete(controlKey); }
     },
 
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      updateRefresh();
+      return () => { listeners.delete(listener); updateRefresh(); };
     },
   };
 }
