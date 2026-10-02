@@ -1,0 +1,271 @@
+"use strict";
+
+const { constants: fsConstants } = require("node:fs");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const {
+  AssetRetriever,
+} = require("../../../../packages/sync-core/src/asset-retriever.cjs");
+const {
+  NotionHierarchyDiscovery,
+} = require("../../../../packages/sync-core/src/notion-hierarchy-discovery.cjs");
+const {
+  NotionReader,
+} = require("../../../../packages/sync-core/src/notion-reader.cjs");
+const {
+  SyncEngine,
+} = require("../../../../packages/sync-core/src/sync-engine.cjs");
+const {
+  SyncProjectStorage,
+} = require("../../../../packages/storage/src/sync-project-storage.cjs");
+const {
+  SettingsRepository,
+} = require("../../../../packages/storage/src/settings-repository.cjs");
+const {
+  MacOSKeychainCredentialStore,
+} = require("../../../../packages/platform-macos/src/macos-keychain-credential-store.cjs");
+const {
+  createSecurityCommandExecutor,
+} = require("../../../../packages/platform-macos/src/security-command-executor.cjs");
+
+const NOTION_API_BASE_URL = "https://api.notion.com/v1";
+const NOTION_VERSION = "2026-03-11";
+const SYNC_MODES = new Set(["incremental", "refresh_hierarchy", "full"]);
+
+function runtimeError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+function pathIsInside(parentPath, candidatePath) {
+  const relative = path.relative(parentPath, candidatePath);
+  return relative.length > 0
+    && relative !== ".."
+    && !relative.startsWith(`..${path.sep}`)
+    && !path.isAbsolute(relative);
+}
+
+async function requireMainFolder(mainFolder) {
+  try {
+    const realMainFolder = await fs.realpath(mainFolder);
+    const stats = await fs.stat(realMainFolder);
+    if (!stats.isDirectory()) throw new Error("Not a directory.");
+    await fs.access(realMainFolder, fsConstants.W_OK);
+    return realMainFolder;
+  } catch {
+    throw runtimeError("STORAGE_UNAVAILABLE", "The configured storage folder is unavailable.");
+  }
+}
+
+async function prepareStorageRoot(realMainFolder, relativeMirrorFolder) {
+  const storageRoot = path.resolve(realMainFolder, relativeMirrorFolder);
+  if (!pathIsInside(realMainFolder, storageRoot)) {
+    throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+  }
+
+  let stats;
+  try {
+    stats = await fs.lstat(storageRoot);
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    }
+
+    let realParent;
+    try {
+      realParent = await fs.realpath(path.dirname(storageRoot));
+    } catch {
+      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    }
+    if (realParent !== realMainFolder && !pathIsInside(realMainFolder, realParent)) {
+      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    }
+
+    try {
+      await fs.mkdir(storageRoot, { mode: 0o700 });
+    } catch (error) {
+      if (error?.code !== "EEXIST") {
+        throw runtimeError("STORAGE_UNAVAILABLE", "The project storage folder is unavailable.");
+      }
+    }
+
+    try {
+      stats = await fs.lstat(storageRoot);
+    } catch {
+      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    }
+  }
+
+  if (!stats.isDirectory() || stats.isSymbolicLink()) {
+    throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+  }
+
+  let realStorageRoot;
+  try {
+    realStorageRoot = await fs.realpath(storageRoot);
+  } catch {
+    throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+  }
+  if (!pathIsInside(realMainFolder, realStorageRoot)) {
+    throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+  }
+  return storageRoot;
+}
+
+function errorContainsSecret(error, secret) {
+  if (typeof error === "string") return error.includes(secret);
+  return [error?.message, error?.stack, error?.cause?.message]
+    .some((value) => typeof value === "string" && value.includes(secret));
+}
+
+async function safeNotionHttpError(response) {
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  const error = new Error("The Notion request failed.");
+  error.status = response.status;
+  if (body !== null && typeof body === "object" && !Array.isArray(body)
+    && typeof body.code === "string") {
+    error.code = body.code;
+  }
+  return error;
+}
+
+function createNotionApi(fetchImpl, token) {
+  async function request(url, signal) {
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Notion-Version": NOTION_VERSION,
+        },
+        signal,
+      });
+    } catch (error) {
+      if (errorContainsSecret(error, token)) {
+        throw new Error("The Notion network request failed.");
+      }
+      throw error;
+    }
+
+    if (!response.ok) throw await safeNotionHttpError(response);
+    return response.json();
+  }
+
+  return Object.freeze({
+    retrievePage({ pageId, signal }) {
+      return request(`${NOTION_API_BASE_URL}/pages/${encodeURIComponent(pageId)}`, signal);
+    },
+
+    listBlockChildren({ blockId, startCursor, pageSize, signal }) {
+      const query = new URLSearchParams();
+      query.set("page_size", String(pageSize));
+      if (startCursor !== undefined && startCursor !== null) {
+        query.set("start_cursor", startCursor);
+      }
+      return request(
+        `${NOTION_API_BASE_URL}/blocks/${encodeURIComponent(blockId)}/children?${query}`,
+        signal,
+      );
+    },
+
+    retrieveBlock({ blockId, signal }) {
+      return request(`${NOTION_API_BASE_URL}/blocks/${encodeURIComponent(blockId)}`, signal);
+    },
+  });
+}
+
+function createDownloadAdapter(fetchImpl) {
+  return Object.freeze({
+    async download({ url, signal }) {
+      const response = await fetchImpl(url, { method: "GET", signal });
+      if (!response.ok) {
+        const error = new Error("The asset download failed.");
+        error.status = response.status;
+        throw error;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return { bytes };
+    },
+  });
+}
+
+function createSyncRuntime(options = {}) {
+  const repository = new SettingsRepository({
+    stateDirectory: options.stateDirectory,
+  });
+  const credentialStore = new MacOSKeychainCredentialStore({
+    executor: createSecurityCommandExecutor(),
+  });
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("A fetch implementation is required.");
+  }
+
+  async function runProject(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new TypeError("A project sync request is required.");
+    }
+    if (typeof input.projectKey !== "string" || input.projectKey.length === 0) {
+      throw new TypeError("projectKey must be a non-empty string.");
+    }
+    if (!SYNC_MODES.has(input.mode)) {
+      throw new TypeError("mode must be incremental, refresh_hierarchy, or full.");
+    }
+
+    const project = await repository.getProject(input.projectKey);
+    if (project === null) {
+      throw runtimeError("PROJECT_NOT_FOUND", "The project is not configured.");
+    }
+
+    const settings = await repository.load();
+    if (settings.connection.status !== "connected") {
+      throw runtimeError("NOTION_DISCONNECTED", "Notion is disconnected.");
+    }
+    if (settings.mainFolder === null) {
+      throw runtimeError("STORAGE_UNAVAILABLE", "The configured storage folder is unavailable.");
+    }
+
+    const realMainFolder = await requireMainFolder(settings.mainFolder);
+    const storageRoot = await prepareStorageRoot(
+      realMainFolder,
+      project.relativeMirrorFolder,
+    );
+    const token = await credentialStore.readToken();
+    const notionApi = createNotionApi(fetchImpl, token);
+    const reader = new NotionReader({ api: notionApi });
+    const hierarchyDiscovery = new NotionHierarchyDiscovery({ reader });
+    const assetRetriever = new AssetRetriever({
+      notionApi,
+      download: createDownloadAdapter(fetchImpl),
+    });
+    const storage = new SyncProjectStorage();
+    const engine = new SyncEngine({
+      reader,
+      hierarchyDiscovery,
+      assetRetriever,
+      storage,
+    });
+
+    return engine.run({
+      projectId: project.rootPageId,
+      rootPageId: project.rootPageId,
+      storageRoot,
+      mode: input.mode,
+      signal: input.signal,
+    });
+  }
+
+  return { runProject };
+}
+
+module.exports = {
+  createSyncRuntime,
+};
