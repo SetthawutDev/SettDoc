@@ -1,3 +1,4 @@
+import { LifecycleQuitOverlay } from "../features/quit-confirmation/quit-confirmation.live";
 import { ChangeStorageController } from "../features/change-storage";
 import { createChangeStorageLiveService } from "../features/change-storage/change-storage.live";
 import { useMemo, useState } from "react";
@@ -42,6 +43,10 @@ type AppSurface =
   | { type: "progress"; projectKey: string; origin: "dashboard" | "project" };
 
 export function DocNestApp() {
+  return <><DocNestContent />{window.docnest?.lifecycle ? <LifecycleQuitOverlay api={window.docnest.lifecycle} /> : null}</>;
+}
+
+function DocNestContent() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
   const storageService = useMemo(() => window.docnest?.storageChange
     ? createChangeStorageLiveService(window.docnest.storageChange, () => setSurface({ type: "settings" }))

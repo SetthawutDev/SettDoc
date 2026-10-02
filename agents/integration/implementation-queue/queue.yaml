@@ -38,7 +38,7 @@ tasks:
 
   - id: I27
     title: macOS App Lifecycle and Menu Bar
-    status: queued
+    status: done
     depends_on: [I26]
     prepared_against: ba5ad118c7cc7bf0fa43b25d8ca14bca3cfaa18c
     prompt: agents/integration/implementation-queue/I27-macos-app-lifecycle-and-menu-bar.md

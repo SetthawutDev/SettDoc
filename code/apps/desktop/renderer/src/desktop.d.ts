@@ -150,6 +150,11 @@ declare global {
 
   interface Window {
     docnest?: {
+      lifecycle?: {
+        getSnapshot(): Promise<import("./features/quit-confirmation/quit-confirmation.types").QuitConfirmationSnapshot | null>;
+        perform(command: import("./features/quit-confirmation/quit-confirmation.types").QuitConfirmationIntent | { type: "cancel" }): Promise<import("./features/quit-confirmation/quit-confirmation.types").QuitConfirmationSnapshot | null>;
+        subscribe(listener: (snapshot: import("./features/quit-confirmation/quit-confirmation.types").QuitConfirmationSnapshot | null) => void): () => void;
+      };
       storageChange?: {
         getSnapshot(): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;
         perform(command: { type: "selectCandidate" | "moveExistingMirrors" | "createFreshMirrors" | "cancel" }): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;

@@ -3,6 +3,15 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("docnest", {
+  lifecycle: {
+    getSnapshot: () => ipcRenderer.invoke("docnest:lifecycle:get"),
+    perform: (command) => ipcRenderer.invoke("docnest:lifecycle:perform", command),
+    subscribe: (listener) => {
+      const handler = (_event, snapshot) => listener(snapshot);
+      ipcRenderer.on("docnest:lifecycle:changed", handler);
+      return () => ipcRenderer.removeListener("docnest:lifecycle:changed", handler);
+    },
+  },
   storageChange: {
     getSnapshot: () => ipcRenderer.invoke("docnest:storage-change:get"),
     perform: (command) => ipcRenderer.invoke("docnest:storage-change:perform", command),
