@@ -11,4 +11,15 @@ contextBridge.exposeInMainWorld("docnest", {
     getSnapshot: () => ipcRenderer.invoke("docnest:dashboard:get"),
     perform: (command) => ipcRenderer.invoke("docnest:dashboard:perform", command),
   },
+  projectDetails: {
+    getSnapshot: (projectKey) => ipcRenderer.invoke(
+      "docnest:project-details:get",
+      projectKey,
+    ),
+    perform: (projectKey, command) => ipcRenderer.invoke(
+      "docnest:project-details:perform",
+      projectKey,
+      command,
+    ),
+  },
 });

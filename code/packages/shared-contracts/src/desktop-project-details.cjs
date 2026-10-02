@@ -1,0 +1,44 @@
+"use strict";
+
+const PROJECT_DETAILS_IPC_CHANNELS = Object.freeze({
+  get: "docnest:project-details:get",
+  perform: "docnest:project-details:perform",
+});
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasExactKeys(value, expectedKeys) {
+  const keys = Object.keys(value);
+  return keys.length === expectedKeys.length
+    && keys.every((key) => expectedKeys.includes(key));
+}
+
+function validateProjectDetailsCommand(command) {
+  if (!isRecord(command) || typeof command.type !== "string") {
+    throw new TypeError("Project Details command must be a supported command object.");
+  }
+
+  switch (command.type) {
+    case "setProjectPause":
+      if (!hasExactKeys(command, ["type", "paused"])
+        || typeof command.paused !== "boolean") {
+        throw new TypeError("setProjectPause requires exactly a boolean paused value.");
+      }
+      return command;
+    case "copyProjectPath":
+    case "openProjectFolder":
+      if (!hasExactKeys(command, ["type"])) {
+        throw new TypeError(`${command.type} does not accept additional fields.`);
+      }
+      return command;
+    default:
+      throw new TypeError("Project Details command type is not supported.");
+  }
+}
+
+module.exports = {
+  PROJECT_DETAILS_IPC_CHANNELS,
+  validateProjectDetailsCommand,
+};
