@@ -34,6 +34,43 @@ declare global {
     | { type: "copyProjectPath" }
     | { type: "openProjectFolder" };
 
+  interface DocNestDesktopAddProjectSnapshot {
+    phase: "default" | "validationFailure" | "validated";
+    notionRootUrl: string;
+    connection: "connected" | "disconnected";
+    destination: {
+      status: "available" | "missing" | "unavailable";
+      path: string | null;
+    };
+    failure:
+      | null
+      | { kind: "unavailableRoot" }
+      | {
+          kind: "duplicate";
+          existingProjectTitle: string;
+          existingProjectKey: string;
+        };
+    resolved:
+      | null
+      | {
+          pageTitle: string;
+          mirrorFolderName: string;
+        };
+  }
+
+  type DocNestDesktopAddProjectCommand =
+    | {
+        type: "validateRoot";
+        notionRootUrl: string;
+      }
+    | {
+        type: "chooseDestination";
+      }
+    | {
+        type: "registerValidatedProject";
+        notionRootUrl: string;
+      };
+
   interface DocNestDesktopSettingsSnapshot {
     mainFolderPath: string | null;
     storageAvailable: boolean;
@@ -54,6 +91,12 @@ declare global {
 
   interface Window {
     docnest?: {
+      addProject: {
+        getSnapshot(): Promise<DocNestDesktopAddProjectSnapshot>;
+        perform(
+          command: DocNestDesktopAddProjectCommand,
+        ): Promise<DocNestDesktopAddProjectSnapshot>;
+      };
       dashboard: {
         getSnapshot(): Promise<DocNestDesktopDashboardSnapshot>;
         perform(
