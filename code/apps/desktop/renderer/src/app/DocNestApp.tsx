@@ -8,7 +8,11 @@ import {
   createProjectDetailsMockService,
   ProjectDetailsController,
 } from "../features/project-details";
-import { SettingsController, settingsMockService } from "../features/settings";
+import {
+  createSettingsLiveService,
+  SettingsController,
+  settingsMockService,
+} from "../features/settings";
 
 type AppSurface =
   | { type: "dashboard" }
@@ -27,6 +31,14 @@ export function DocNestApp() {
     () => (surface.type === "addProject" ? createAddProjectMockService() : null),
     [surface],
   );
+  const settingsService = useMemo(
+    () => (
+      typeof window !== "undefined" && window.docnest?.settings
+        ? createSettingsLiveService(window.docnest.settings)
+        : settingsMockService
+    ),
+    [],
+  );
 
   if (projectService) {
     return (
@@ -40,7 +52,7 @@ export function DocNestApp() {
   if (surface.type === "settings") {
     return (
       <SettingsController
-        service={settingsMockService}
+        service={settingsService}
         onBack={() => setSurface({ type: "dashboard" })}
       />
     );
