@@ -14,6 +14,18 @@ function createDesktopSyncCoordinator(options = {}) {
   const activeRuns = new Map();
   const latestRuns = new Map();
   let storageChanging = false;
+  let shuttingDown = false;
+  let running = false;
+  let startPromise;
+  let shutdownPromise;
+  const coordinatedOperations = new Set();
+  const shutdownError = () => Object.assign(new Error("DocNest is stopping."), { code: "APP_STOPPING" });
+  function trackOperation(operation) {
+    if (shuttingDown) return Promise.reject(shutdownError());
+    const promise = operation();
+    coordinatedOperations.add(promise);
+    return promise.finally(() => coordinatedOperations.delete(promise));
+  }
   const storageError = () => Object.assign(new Error("Storage is being changed."), { code: "STORAGE_BUSY" });
   const registrationOperations = new Set();
   const removalBarriers = new Set();
@@ -21,6 +33,7 @@ function createDesktopSyncCoordinator(options = {}) {
   const removingError = () => Object.assign(new Error("The project is being removed."), { code: "PROJECT_REMOVING" });
 
   function executeProject({ projectKey, mode, signal }) {
+    if (shuttingDown) return Promise.reject(shutdownError());
     if (storageChanging) return Promise.reject(storageError());
     if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
     if (removedProjects.has(projectKey)) {
@@ -50,9 +63,10 @@ function createDesktopSyncCoordinator(options = {}) {
             }
           },
         });
-        let outcome = result.outcome;
+        let outcome = controller.signal.aborted ? "canceled" : result.outcome;
         if ((result.mode ?? mode) === "full" && outcome === "success") {
           for (const candidate of result.removalCandidates ?? []) {
+            if (controller.signal.aborted) { outcome = "canceled"; break; }
             try {
               const removal = await runtime.applyRemovalCandidate(projectKey, candidate);
               if (removal?.status !== "removed") outcome = "partial_success";
@@ -61,6 +75,7 @@ function createDesktopSyncCoordinator(options = {}) {
             }
           }
         }
+        if (controller.signal.aborted) outcome = "canceled";
         const finalResult = { ...result, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         latestRuns.set(projectKey, finalResult);
         return finalResult;
@@ -118,16 +133,51 @@ function createDesktopSyncCoordinator(options = {}) {
     ...options.schedulerOptions,
   });
 
-  return {
-    start: () => scheduler.start(),
-    stop: () => scheduler.stop(),
-    evaluate: () => scheduler.evaluate(),
+  const coordinator = {
+    start() {
+      if (shuttingDown) return Promise.reject(shutdownError());
+      if (!startPromise) startPromise = scheduler.start().then(() => { running = !shuttingDown; });
+      return startPromise;
+    },
+    stop() { running = false; scheduler.stop(); startPromise = undefined; },
+    isRunning: () => running && !shuttingDown,
+    isShuttingDown: () => shuttingDown,
+    shutdown() {
+      if (shutdownPromise) return shutdownPromise;
+      shuttingDown = true;
+      running = false;
+      scheduler.stop();
+      for (const active of activeRuns.values()) {
+        active.cancelRequested = true;
+        active.controller.abort();
+      }
+      const initialSchedulerBarrier = scheduler.quiescing ? null : scheduler.beginQuiescence();
+      shutdownPromise = (async () => {
+        // Startup may still be installing its timer; stop it again once settled.
+        await startPromise?.catch(() => {});
+        scheduler.stop();
+        // Storage/removal already own barriers. Let those operations finish safely
+        // before acquiring permanent application-wide quiescence.
+        await Promise.allSettled([...coordinatedOperations]);
+        const schedulerBarrier = initialSchedulerBarrier ?? (scheduler.quiescing ? null : scheduler.beginQuiescence());
+        await Promise.allSettled([...registrationOperations]);
+        const runtimeBarrier = storageChanging ? null : runtime.beginStorageChange();
+        await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
+        await schedulerBarrier?.wait();
+        await scheduler.whenIdle();
+        await runtimeBarrier?.wait();
+        // These barriers intentionally remain held until process exit.
+      })();
+      return shutdownPromise;
+    },
+    evaluate: () => shuttingDown ? Promise.reject(shutdownError()) : scheduler.evaluate(),
     async whenIdle() {
       await scheduler.whenIdle();
       await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
     },
     runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
     retryProject(projectKey) {
+      if (shuttingDown) return Promise.reject(shutdownError());
       if (storageChanging) return Promise.reject(storageError());
       if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
       const active = activeRuns.get(projectKey);
@@ -158,6 +208,7 @@ function createDesktopSyncCoordinator(options = {}) {
       return true;
     },
     withProjectRegistration(operation) {
+      if (shuttingDown) return Promise.reject(shutdownError());
       if (storageChanging) return Promise.reject(storageError());
       const promise = Promise.resolve().then(operation);
       registrationOperations.add(promise);
@@ -195,6 +246,7 @@ function createDesktopSyncCoordinator(options = {}) {
       }
     },
     isStorageChanging: () => storageChanging,
+    isProjectRemoving: (projectKey) => removalBarriers.has(projectKey),
     async withProjectRemoval(projectKey, operation) {
       if (storageChanging) throw storageError();
       if (removalBarriers.has(projectKey)) throw removingError();
@@ -233,6 +285,11 @@ function createDesktopSyncCoordinator(options = {}) {
     setGlobalAutomaticPaused: (paused) => scheduler.setGlobalAutomaticPaused(paused),
     setProjectAutomaticPaused: (projectKey, paused) => scheduler.setProjectAutomaticPaused(projectKey, paused),
   };
+  for (const name of ["withStorageChange", "withProjectRemoval"]) {
+    const operation = coordinator[name];
+    coordinator[name] = (...args) => trackOperation(() => operation(...args));
+  }
+  return coordinator;
 }
 
 module.exports = { createDesktopSyncCoordinator };
