@@ -11,9 +11,12 @@ export function mapDesktopSettingsSnapshot(
 ): SettingsSnapshot {
   return {
     connection: {
-      status: "disconnected",
-      validation: "idle",
+      status: snapshot.connectionStatus,
+      validation: snapshot.connectionValidation,
       hasInaccessibleProjects: false,
+      ...(snapshot.workspaceName !== null
+        ? { workspaceName: snapshot.workspaceName }
+        : {}),
     },
     storage: {
       status: snapshot.storageAvailable ? "available" : "unavailable",
@@ -43,6 +46,7 @@ function mapIntent(intent: SettingsIntent): DocNestDesktopSettingsCommand | null
     case "resumeAll":
       return { type: "setGlobalPause", paused: false };
     case "validateToken":
+      return { type: "validateNotionToken", token: intent.token };
     case "reviewUpdate":
       return null;
   }
@@ -62,6 +66,22 @@ export function createSettingsLiveService(api: DesktopSettingsApi): SettingsServ
     async perform(intent) {
       const command = mapIntent(intent);
       if (command === null) return;
+
+      if (intent.type === "validateToken") {
+        if (cachedSnapshot === null) {
+          cachedSnapshot = mapDesktopSettingsSnapshot(await api.getSnapshot());
+        }
+        cachedSnapshot = {
+          ...cachedSnapshot,
+          connection: {
+            ...cachedSnapshot.connection,
+            status: "validating",
+            validation: "idle",
+          },
+        };
+        const event = { type: "snapshotChanged", snapshot: cachedSnapshot } as const;
+        for (const listener of listeners) listener(event);
+      }
 
       cachedSnapshot = mapDesktopSettingsSnapshot(await api.perform(command));
       const event = { type: "snapshotChanged", snapshot: cachedSnapshot } as const;
