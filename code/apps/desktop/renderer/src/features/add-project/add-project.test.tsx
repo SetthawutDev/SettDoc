@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DocNestApp } from "../../app/DocNestApp";
 import { renderWithFoundation } from "../../test/render";
+import { createAddProjectLiveService } from "./add-project.live";
 import { AddProject } from "./AddProject";
 import { AddProjectController } from "./AddProjectController";
 import {
@@ -57,8 +58,8 @@ describe("UI-04 Add Project", () => {
 
     expect(await screen.findByRole("heading", { name: "Ready to Add" })).toBeVisible();
     expect(screen.getByText("Engineering Wiki")).toBeVisible();
-    expect(screen.getByText("engineering-wiki-2")).toBeVisible();
-    expect(screen.getByText("~/Documents/DocNest/engineering-wiki-2")).toBeVisible();
+    expect(screen.getByText("engineering-wiki-2_notion-mirror")).toBeVisible();
+    expect(screen.getByText("~/Documents/DocNest/engineering-wiki-2_notion-mirror")).toBeVisible();
     await user.click(screen.getByRole("radio", { name: /Sync Later/ }));
     await user.click(screen.getByRole("button", { name: "Add Project" }));
 
@@ -76,6 +77,31 @@ describe("UI-04 Add Project", () => {
       ]);
       expect(onAdded).toHaveBeenCalledOnce();
     });
+  });
+
+  it.each(["duplicate", "overlap", "destinationUnavailable"] as const)("keeps UI-04 open after late %s and guards registration", async (kind) => {
+    const user = userEvent.setup();
+    const url = "https://www.notion.so/entered";
+    let current: DocNestDesktopAddProjectSnapshot = {
+      phase: "validated", notionRootUrl: url, connection: "connected",
+      destination: { status: "available", path: "/tmp/mirrors" }, failure: null,
+      resolved: { pageTitle: "Project", mirrorFolderName: "project_notion-mirror" },
+    };
+    let finish!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    const api = { getSnapshot: vi.fn(async () => current), perform: vi.fn(() => new Promise<DocNestDesktopAddProjectSnapshot>(resolve => { finish = resolve; })) };
+    const onAdded = vi.fn();
+    renderWithFoundation(<AddProjectController service={createAddProjectLiveService(api)} onAdded={onAdded} onCancel={vi.fn()} onOpenExistingProject={vi.fn()} onOpenSettings={vi.fn()} />);
+    const button = await screen.findByRole("button", { name: "Add Project" });
+    expect(screen.getByText("/tmp/mirrors/project_notion-mirror")).toBeVisible();
+    await user.dblClick(button);
+    expect(api.perform).toHaveBeenCalledOnce();
+    expect(button).toBeDisabled();
+    current = { ...current, phase: "validationFailure", resolved: null, failure: kind === "destinationUnavailable" ? { kind } : { kind, existingProjectTitle: "Existing", existingProjectKey: "key" } };
+    finish(current);
+    await screen.findByRole("button", { name: "Validate Again" });
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.getByLabelText("Notion root page URL")).toHaveValue(url);
   });
 
   it("preserves the entered URL and opens the existing project for a duplicate", async () => {

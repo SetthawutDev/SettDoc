@@ -58,8 +58,9 @@ declare global {
     failure:
       | null
       | { kind: "unavailableRoot" }
+      | { kind: "destinationUnavailable" }
       | {
-          kind: "duplicate";
+          kind: "duplicate" | "overlap";
           existingProjectTitle: string;
           existingProjectKey: string;
         };
@@ -82,6 +83,7 @@ declare global {
     | {
         type: "registerValidatedProject";
         notionRootUrl: string;
+        firstSync: "syncNow" | "syncLater";
       };
 
   interface DocNestDesktopSettingsSnapshot {

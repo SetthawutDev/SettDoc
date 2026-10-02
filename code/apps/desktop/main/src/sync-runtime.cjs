@@ -470,4 +470,5 @@ function createSyncRuntime(options = {}) {
 
 module.exports = {
   createSyncRuntime,
+  createNotionApi,
 };

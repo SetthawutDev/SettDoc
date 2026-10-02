@@ -21,10 +21,10 @@ export function mapDesktopAddProjectSnapshot(
     },
     failure: snapshot.failure === null
       ? undefined
-      : snapshot.failure.kind === "unavailableRoot"
-        ? { kind: "unavailableRoot" }
+      : (snapshot.failure.kind === "unavailableRoot" || snapshot.failure.kind === "destinationUnavailable")
+        ? { kind: snapshot.failure.kind }
         : {
-            kind: "duplicate",
+            kind: snapshot.failure.kind,
             existingProjectTitle: snapshot.failure.existingProjectTitle,
             existingProjectKey: snapshot.failure.existingProjectKey,
           },
@@ -38,6 +38,7 @@ export function mapDesktopAddProjectSnapshot(
 }
 
 export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProjectService {
+  let pending = false;
   let cachedSnapshot: AddProjectSnapshot | null = null;
   const listeners = new Set<Parameters<AddProjectService["subscribe"]>[0]>();
 
@@ -59,46 +60,51 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
     },
 
     async perform(intent: AddProjectIntent) {
-      switch (intent.type) {
-        case "validateRoot": {
-          if (cachedSnapshot === null) {
-            cachedSnapshot = mapDesktopAddProjectSnapshot(await api.getSnapshot());
-          }
-          cachedSnapshot = {
-            ...cachedSnapshot,
-            phase: "validating",
-            notionRootUrl: intent.notionRootUrl,
-            failure: undefined,
-            resolved: undefined,
-          };
-          emitSnapshot(cachedSnapshot);
+      if (pending) return;
+      pending = true;
+      try {
+        switch (intent.type) {
+          case "validateRoot": {
+            if (cachedSnapshot === null) {
+              cachedSnapshot = mapDesktopAddProjectSnapshot(await api.getSnapshot());
+            }
+            cachedSnapshot = {
+              ...cachedSnapshot,
+              phase: "validating",
+              notionRootUrl: intent.notionRootUrl,
+              failure: undefined,
+              resolved: undefined,
+            };
+            emitSnapshot(cachedSnapshot);
 
-          const finalSnapshot = await storeDesktopSnapshot(api.perform({
-            type: "validateRoot",
-            notionRootUrl: intent.notionRootUrl,
-          }));
-          emitSnapshot(finalSnapshot);
-          return;
+            const finalSnapshot = await storeDesktopSnapshot(api.perform({
+              type: "validateRoot",
+              notionRootUrl: intent.notionRootUrl,
+            }));
+            emitSnapshot(finalSnapshot);
+            return;
+          }
+          case "chooseDestination": {
+            const finalSnapshot = await storeDesktopSnapshot(api.perform({
+              type: "chooseDestination",
+            }));
+            emitSnapshot(finalSnapshot);
+            return;
+          }
+          case "addProject": {
+            const finalSnapshot = await storeDesktopSnapshot(api.perform({
+              type: "registerValidatedProject",
+              notionRootUrl: intent.notionRootUrl,
+              firstSync: intent.firstSync,
+            }));
+            emitSnapshot(finalSnapshot);
+            return;
+          }
+          case "openExistingProject":
+          case "openSettings":
+            return;
         }
-        case "chooseDestination": {
-          const finalSnapshot = await storeDesktopSnapshot(api.perform({
-            type: "chooseDestination",
-          }));
-          emitSnapshot(finalSnapshot);
-          return;
-        }
-        case "addProject": {
-          const finalSnapshot = await storeDesktopSnapshot(api.perform({
-            type: "registerValidatedProject",
-            notionRootUrl: intent.notionRootUrl,
-          }));
-          emitSnapshot(finalSnapshot);
-          return;
-        }
-        case "openExistingProject":
-        case "openSettings":
-          return;
-      }
+      } finally { pending = false; }
     },
 
     subscribe(listener) {

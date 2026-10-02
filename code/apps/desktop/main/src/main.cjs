@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
   syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
   registerConflictsIpc({ runtime });
   registerSettingsIpc({ syncCoordinator });
-  registerAddProjectIpc();
+  registerAddProjectIpc({ syncCoordinator });
   registerDashboardIpc({ syncCoordinator, runtime });
   registerProjectDetailsIpc({ syncCoordinator, runtime });
   registerSyncIpc({ syncCoordinator });
