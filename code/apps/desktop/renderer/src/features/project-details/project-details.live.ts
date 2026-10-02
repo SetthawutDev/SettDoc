@@ -30,7 +30,7 @@ export function mapDesktopProjectDetailsSnapshot(
       paused: snapshot.paused,
       hasConflict: false,
     }),
-    tree: [],
+    tree: snapshot.tree,
   };
 }
 
@@ -47,6 +47,7 @@ function mapIntent(
     case "resumeProject":
       return { type: "setProjectPause", paused: false };
     case "revealFile":
+      return { type: "revealProjectFile", nodeKey: intent.nodeKey };
     case "syncProject":
     case "viewProgress":
     case "cancelRun":

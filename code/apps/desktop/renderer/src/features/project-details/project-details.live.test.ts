@@ -8,6 +8,7 @@ import type { ProjectDetailsIntent } from "./project-details.types";
 import type { DesktopSyncApi } from "../projects";
 
 const desktopSnapshot: DocNestDesktopProjectDetailsSnapshot = {
+  tree: [],
   projectKey: "project-1",
   title: "Project One",
   notionRootUrl: "https://www.notion.so/project-1",
@@ -87,8 +88,14 @@ describe("mapDesktopProjectDetailsSnapshot", () => {
     ).toBe(condition);
   });
 
-  it("always maps an empty tree", () => {
-    expect(mapDesktopProjectDetailsSnapshot(desktopSnapshot).tree).toEqual([]);
+  it("maps the desktop Markdown tree", () => {
+    const tree: DocNestDesktopProjectDetailsTreeNode[] = [{
+      key: "product",
+      name: "product",
+      kind: "folder",
+      children: [{ key: "product/index.md", name: "index.md", kind: "markdown" }],
+    }];
+    expect(mapDesktopProjectDetailsSnapshot({ ...desktopSnapshot, tree }).tree).toEqual(tree);
   });
 });
 
@@ -96,6 +103,10 @@ describe("createProjectDetailsLiveService", () => {
   it.each([
     [{ type: "copyPath" }, { type: "copyProjectPath" }],
     [{ type: "openFolder" }, { type: "openProjectFolder" }],
+    [
+      { type: "revealFile", nodeKey: "product/index.md" },
+      { type: "revealProjectFile", nodeKey: "product/index.md" },
+    ],
     [
       { type: "pauseProject" },
       { type: "setProjectPause", paused: true },
@@ -210,7 +221,6 @@ describe("createProjectDetailsLiveService", () => {
   });
 
   it.each([
-    "revealFile",
     "viewProgress",
     "cancelRun",
     "retryProject",
