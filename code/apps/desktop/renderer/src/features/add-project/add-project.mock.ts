@@ -65,7 +65,7 @@ function validationResult(
     failure: undefined,
     resolved: {
       pageTitle: "Engineering Wiki",
-      mirrorFolderName: "engineering-wiki-2",
+      mirrorFolderName: "engineering-wiki-2_notion-mirror",
     },
   };
 }
@@ -78,6 +78,12 @@ export function createAddProjectMockService(
   return createMockFrontendService<AddProjectSnapshot, AddProjectIntent, AddProjectEvent>({
     initialSnapshot,
     onPerform(intent, control) {
+      if (intent.type === "addProject") {
+        snapshot = { ...snapshot, phase: "default", notionRootUrl: "", resolved: undefined, failure: undefined };
+        control.setSnapshot(snapshot);
+        control.emit({ type: "snapshotChanged", snapshot });
+        return;
+      }
       if (intent.type !== "validateRoot") {
         return;
       }

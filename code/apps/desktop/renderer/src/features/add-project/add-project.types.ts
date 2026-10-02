@@ -3,7 +3,7 @@ import type { FrontendService, SnapshotChangedEvent } from "../../services";
 export type AddProjectPhase = "default" | "validating" | "validationFailure" | "validated";
 export type AddProjectConnection = "connected" | "disconnected";
 export type AddProjectDestinationStatus = "available" | "missing" | "unavailable";
-export type AddProjectFailureKind = "unavailableRoot" | "duplicate" | "overlap";
+export type AddProjectFailureKind = "unavailableRoot" | "destinationUnavailable" | "duplicate" | "overlap";
 export type FirstSyncChoice = "syncNow" | "syncLater";
 
 export interface AddProjectSnapshot {

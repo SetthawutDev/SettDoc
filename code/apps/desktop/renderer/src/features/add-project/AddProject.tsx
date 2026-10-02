@@ -16,6 +16,10 @@ const failureCopy: Record<
     title: "Notion Page Unavailable",
     message: "Check that the page exists and is accessible with the connected workspace.",
   },
+  destinationUnavailable: {
+    title: "Destination Unavailable",
+    message: "Choose an available, writable main folder and validate again.",
+  },
   duplicate: {
     title: "Project Already Added",
     message: "This Notion page is already configured as a DocNest project.",
@@ -28,11 +32,12 @@ const failureCopy: Record<
 
 export interface AddProjectProps {
   snapshot: AddProjectSnapshot;
+  registering?: boolean;
   onCancel: () => void;
   onIntent: (intent: AddProjectIntent) => void;
 }
 
-export function AddProject({ onCancel, onIntent, snapshot }: AddProjectProps) {
+export function AddProject({ onCancel, onIntent, snapshot, registering = false }: AddProjectProps) {
   const formId = useId();
   const [notionRootUrl, setNotionRootUrl] = useState(snapshot.notionRootUrl);
   const [firstSync, setFirstSync] = useState<FirstSyncChoice>("syncNow");
@@ -49,7 +54,7 @@ export function AddProject({ onCancel, onIntent, snapshot }: AddProjectProps) {
     Boolean(trimmedUrl) &&
     snapshot.connection === "connected" &&
     snapshot.destination.status === "available" &&
-    !isValidating;
+    !isValidating && !registering;
   const destinationPath =
     isValidated && snapshot.resolved && snapshot.destination.path
       ? `${snapshot.destination.path}/${snapshot.resolved.mirrorFolderName}`
@@ -74,6 +79,7 @@ export function AddProject({ onCancel, onIntent, snapshot }: AddProjectProps) {
           {isValidated ? (
             <Button
               variant="primary"
+              disabled={registering}
               onClick={() =>
                 onIntent({
                   type: "addProject",

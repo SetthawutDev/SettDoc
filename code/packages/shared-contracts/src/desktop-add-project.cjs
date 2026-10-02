@@ -18,12 +18,16 @@ function validateAddProjectCommand(command) {
 
   switch (command.type) {
     case "validateRoot":
-    case "registerValidatedProject":
       if (hasExactKeys(command, ["type", "notionRootUrl"])
         && typeof command.notionRootUrl === "string"
         && command.notionRootUrl.length > 0) {
         return command;
       }
+      break;
+    case "registerValidatedProject":
+      if (hasExactKeys(command, ["type", "notionRootUrl", "firstSync"])
+        && typeof command.notionRootUrl === "string" && command.notionRootUrl.length > 0
+        && ["syncNow", "syncLater"].includes(command.firstSync)) return command;
       break;
     case "chooseDestination":
       if (hasExactKeys(command, ["type"])) return command;

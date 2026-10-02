@@ -150,7 +150,7 @@ describe("Add Project live service", () => {
     });
   });
 
-  it("maps addProject without sending firstSync", async () => {
+  it("passes firstSync through registration", async () => {
     const api = createApi();
     const service = createAddProjectLiveService(api);
     const notionRootUrl = "https://www.notion.so/Project-0123456789abcdef0123456789abcdef";
@@ -164,8 +164,30 @@ describe("Add Project live service", () => {
     expect(api.perform).toHaveBeenCalledWith({
       type: "registerValidatedProject",
       notionRootUrl,
+      firstSync: "syncNow",
     });
-    expect(api.perform.mock.calls[0][0]).not.toHaveProperty("firstSync");
+    expect(api.perform.mock.calls[0][0]).toHaveProperty("firstSync", "syncNow");
+  });
+
+  it("maps overlap with the configured project", () => {
+    const failure = { kind: "overlap", existingProjectTitle: "Existing", existingProjectKey: "key" } as const;
+    expect(mapDesktopAddProjectSnapshot({ ...desktopSnapshot, phase: "validationFailure", notionRootUrl: "entered", failure }).failure).toEqual(failure);
+  });
+
+  it.each(["validateRoot", "addProject"] as const)("guards repeated %s while pending", async (type) => {
+    let finish!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    const api = createApi();
+    api.perform.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const service = createAddProjectLiveService(api);
+    await service.getSnapshot();
+    const intent = type === "validateRoot"
+      ? { type, notionRootUrl: "entered" } as const
+      : { type, notionRootUrl: "entered", firstSync: "syncNow" } as const;
+    const pending = service.perform(intent);
+    await service.perform(intent);
+    expect(api.perform).toHaveBeenCalledOnce();
+    finish(desktopSnapshot);
+    await pending;
   });
 
   it.each([
