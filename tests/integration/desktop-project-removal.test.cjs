@@ -10,6 +10,7 @@ const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
 const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
 const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
+const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
 const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
 const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
 const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
@@ -103,6 +104,8 @@ for (const choice of ["removeProjectKeepLocal", "removeProjectDeleteManaged"]) {
     const result = await removal;
     assert.equal(result.status, "removed");
     assert.equal(await h.repository.getProject("root"), null);
+    assert.equal((await new LatestRunRepository({ stateDirectory: h.repository.stateDirectory }).load()).runs.length, 0);
+    assert.equal(h.coordinator.getProjectState("root").latestResult, null);
     assert.equal(await fs.readFile(path.join(h.storageRoot, "active-run-note.txt"), "utf8"), "last active write");
     if (choice === "removeProjectKeepLocal") {
       assert.deepEqual(await fs.readFile(path.join(h.storageRoot, "index.md")), localBefore);

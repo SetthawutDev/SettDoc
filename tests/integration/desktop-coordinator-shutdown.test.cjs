@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
 const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
 function deferred() { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; }
 function harness(options = {}) {
@@ -18,7 +19,7 @@ function harness(options = {}) {
     beginStorageChange() { calls.push("runtime-barrier"); return { wait: async () => { await options.runtimeDrain; calls.push("runtime-drained"); }, release: () => calls.push("runtime-release") }; },
     beginProjectRemoval() { return { wait: async () => {}, release: () => {} }; },
   };
-  const coordinator = createDesktopSyncCoordinator({ stateDirectory: "/state", repository, runtime, schedulerOptions: { timer } });
+  const coordinator = createDesktopSyncCoordinator({ latestRunRepository: memoryLatestRuns(), stateDirectory: "/state", repository, runtime, schedulerOptions: { timer } });
   return { coordinator, settings, calls };
 }
 test("shutdown blocks new work, cancels automatic and manual work, stops timer, drains runtime, preserves pauses", async () => {

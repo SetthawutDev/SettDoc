@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
 const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
 const { SCHEDULER_INTERVALS } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
 
@@ -47,7 +48,7 @@ function harness(options = {}) {
       return options.remove ? options.remove(candidate) : { status: "removed" };
     },
   };
-  const coordinator = createDesktopSyncCoordinator({
+  const coordinator = createDesktopSyncCoordinator({ latestRunRepository: memoryLatestRuns(),
     stateDirectory: "/fake/state",
     repository,
     runtime,

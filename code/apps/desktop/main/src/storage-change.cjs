@@ -4,6 +4,9 @@ const { constants } = require("node:fs");
 const path = require("node:path");
 const { validateStorageChangeCommand } = require("../../../../packages/shared-contracts/src/desktop-storage-change.cjs");
 
+const { StorageMigrationRepository } = require("../../../../packages/storage/src/storage-migration-repository.cjs");
+const { reconcileMigration, filesystemIdentity } = require("./storage-migration-recovery.cjs");
+
 function inside(root, entry) {
   const relative = path.relative(root, entry);
   return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
@@ -20,11 +23,30 @@ async function absent(entry) {
   try { await fs.lstat(entry); } catch (error) { if (error.code === "ENOENT") return; throw error; }
   throw new Error("Occupied destination");
 }
-function createStorageChangeService({ repository, syncCoordinator, pickFolder, createFilesystem }) {
+function createStorageChangeService({ repository, syncCoordinator, pickFolder, createFilesystem, migrationRepository = new StorageMigrationRepository({ stateDirectory: repository.stateDirectory }) }) {
   let state = null;
   let pending = null;
   let selectedSettings = null;
   const snapshot = () => state ? { ...state } : null;
+  async function recoverStartup() {
+    let record;
+    try { record = (await migrationRepository.load()).migration; }
+    catch { record = undefined; }
+    if (record === null) return;
+    const settings = await repository.load();
+    state = { currentPath: record?.originalRoot ?? settings.mainFolder ?? "Not configured",
+      newPath: record?.destinationRoot ?? "Unavailable", phase: "failure", recoveryRequired: true };
+    try {
+      await syncCoordinator.withStorageChange(async () => {
+        try {
+          if (!record) throw new Error("Invalid migration metadata.");
+          await reconcileMigration({ record, settings: await repository.load(), createFilesystem });
+          await migrationRepository.clear();
+        } catch { throw Object.assign(new Error("Storage recovery is required."), { storageRecoveryRequired: true }); }
+      });
+      state = null;
+    } catch { /* Keep the existing recovery surface and durable writer gate. */ }
+  }
   async function selectCandidate() {
     if (state?.recoveryRequired) return snapshot();
     const selected = await pickFolder().catch(() => null);
@@ -63,7 +85,7 @@ function createStorageChangeService({ repository, syncCoordinator, pickFolder, c
           // Existing registry paths are validated by SettingsRepository. Nested project
           // directories cannot be moved independently without changing ownership semantics.
           if (path.basename(project.relativeMirrorFolder) !== project.relativeMirrorFolder) throw new Error("Unsupported nested mirror");
-          return { source: path.join(original.mainFolder, project.relativeMirrorFolder), target: path.join(destination, project.relativeMirrorFolder) };
+          return { projectKey: project.rootPageId, relativeMirrorFolder: project.relativeMirrorFolder, source: path.join(original.mainFolder, project.relativeMirrorFolder), target: path.join(destination, project.relativeMirrorFolder) };
         });
         const names = new Set();
         for (const item of targets) {
@@ -72,7 +94,7 @@ function createStorageChangeService({ repository, syncCoordinator, pickFolder, c
           names.add(name);
           await absent(item.target);
         }
-        const moved = [];
+        let journalStarted = false;
         let filesystem;
         let common;
         try {
@@ -89,41 +111,46 @@ function createStorageChangeService({ repository, syncCoordinator, pickFolder, c
               item.identity = stats;
               if (stats && (!stats.isDirectory() || stats.isSymbolicLink() || stats.dev !== (await fs.stat(destination)).dev)) throw new Error("Unsafe source");
             }
+            const record = {
+              operation: "move_existing_mirrors", originalRoot: sourceRoot, destinationRoot: destination,
+              originalIdentity: filesystemIdentity(await fs.stat(sourceRoot)),
+              destinationIdentity: filesystemIdentity(await fs.stat(destination)), phase: "intent",
+              projects: targets.map((item) => ({ projectKey: item.projectKey, relativeMirrorFolder: item.relativeMirrorFolder,
+                sourceIdentity: item.identity ? filesystemIdentity(item.identity) : null })),
+            };
+            journalStarted = true;
+            await migrationRepository.save(record);
             for (const item of targets.filter((item) => item.identity)) {
-              try {
-                await filesystem.moveExclusive(path.relative(common, item.source), path.relative(common, item.target));
-                moved.push(item);
-              } catch (error) {
-                // Native errors distinguish a failed rename from a rename applied before
-                // an identity/durability check failed. Inspect identity before compensation.
-                const target = await fs.lstat(item.target).catch(() => null);
-                if (target?.ino === item.identity.ino && target?.dev === item.identity.dev) moved.push(item);
-                throw error;
-              }
+              const current = await fs.lstat(item.source);
+              if (!current.isDirectory() || current.isSymbolicLink() || current.ino !== item.identity.ino || current.dev !== item.identity.dev) throw new Error("Source changed");
+              await filesystem.moveExclusive(path.relative(common, item.source), path.relative(common, item.target));
             }
+          }
+          if (move) {
+            // Prove the complete moved pool before committing configuration.
+            const record = (await migrationRepository.load()).migration;
+            await reconcileMigration({ record, settings: { ...original, mainFolder: destination }, createFilesystem });
           }
           await repository.setMainFolder(destination);
           committed = true;
+          if (move) await migrationRepository.clear();
         } catch (error) {
-          let recoveryRequired = false;
-          for (const item of moved.reverse()) {
+          if (journalStarted) {
             try {
-              await filesystem.moveExclusive(path.relative(common, item.target), path.relative(common, item.source));
+              const record = (await migrationRepository.load()).migration;
+              if (record) await reconcileMigration({ record, settings: await repository.load(), createFilesystem });
+              await migrationRepository.clear();
             } catch {
-              const source = await fs.lstat(item.source).catch(() => null);
-              if (source?.ino !== item.identity.ino || source?.dev !== item.identity.dev) recoveryRequired = true;
+              state.recoveryRequired = true;
+              throw Object.assign(new Error("Storage recovery is required."), { storageRecoveryRequired: true });
             }
-          }
-          if (recoveryRequired) {
-            state.recoveryRequired = true;
-            throw Object.assign(new Error("Storage recovery is required."), { storageRecoveryRequired: true });
           }
           throw error;
         }
       });
     } catch {
       // Configuration commit is irreversible even if subsequent coordinator refresh fails.
-      if (!committed) { state.phase = "failure"; return snapshot(); }
+      if (!committed || state.recoveryRequired) { state.phase = "failure"; return snapshot(); }
     }
     state.phase = move ? "moved" : "createdFresh";
     if (!move) {
@@ -135,6 +162,7 @@ function createStorageChangeService({ repository, syncCoordinator, pickFolder, c
     return snapshot();
   }
   return {
+    recoverStartup,
     getSnapshot: async () => snapshot(),
     perform(input) {
       const command = validateStorageChangeCommand(input);

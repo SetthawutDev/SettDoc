@@ -3,6 +3,7 @@
 const path = require("node:path");
 const { SyncScheduler } = require("../../../../packages/sync-core/src/sync-scheduler.cjs");
 const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
+const { LatestRunRepository } = require("../../../../packages/storage/src/latest-run-repository.cjs");
 const { createSyncRuntime } = require("./sync-runtime.cjs");
 
 function createDesktopSyncCoordinator(options = {}) {
@@ -11,6 +12,8 @@ function createDesktopSyncCoordinator(options = {}) {
   }
   const repository = options.repository ?? new SettingsRepository({ stateDirectory: options.stateDirectory });
   const runtime = options.runtime ?? createSyncRuntime({ stateDirectory: options.stateDirectory, repository });
+  const latestRunRepository = options.latestRunRepository ?? new LatestRunRepository({ stateDirectory: options.stateDirectory });
+  let initialization;
   const activeRuns = new Map();
   const latestRuns = new Map();
   let storageChanging = false;
@@ -51,44 +54,52 @@ function createDesktopSyncCoordinator(options = {}) {
     if (signal?.aborted) abort();
     else signal?.addEventListener("abort", abort, { once: true });
     const promise = Promise.resolve().then(async () => {
+      let finalResult, runError;
       try {
-        if (removalBarriers.has(projectKey)) throw removingError();
-        const result = await runtime.runProject({
-          projectKey, mode, signal: controller.signal,
-          onProgress(progress, effectiveMode) {
-            const active = activeRuns.get(projectKey);
-            if (active?.controller === controller) {
-              active.progress = { ...progress };
-              if (["incremental", "refresh_hierarchy", "full"].includes(effectiveMode)) active.mode = effectiveMode;
-            }
-          },
-        });
-        let outcome = controller.signal.aborted ? "canceled" : result.outcome;
-        if ((result.mode ?? mode) === "full" && outcome === "success") {
-          for (const candidate of result.removalCandidates ?? []) {
-            if (controller.signal.aborted) { outcome = "canceled"; break; }
-            try {
-              const removal = await runtime.applyRemovalCandidate(projectKey, candidate);
-              if (removal?.status !== "removed") outcome = "partial_success";
-            } catch {
-              outcome = "partial_success";
+        try {
+          if (removalBarriers.has(projectKey)) throw removingError();
+          const result = await runtime.runProject({
+            projectKey, mode, signal: controller.signal,
+            onProgress(progress, effectiveMode) {
+              const active = activeRuns.get(projectKey);
+              if (active?.controller === controller) {
+                active.progress = { ...progress };
+                if (["incremental", "refresh_hierarchy", "full"].includes(effectiveMode)) active.mode = effectiveMode;
+              }
+            },
+          });
+          let outcome = controller.signal.aborted ? "canceled" : result.outcome;
+          if ((result.mode ?? mode) === "full" && outcome === "success") {
+            for (const candidate of result.removalCandidates ?? []) {
+              if (controller.signal.aborted) { outcome = "canceled"; break; }
+              try {
+                const removal = await runtime.applyRemovalCandidate(projectKey, candidate);
+                if (removal?.status !== "removed") outcome = "partial_success";
+              } catch {
+                outcome = "partial_success";
+              }
             }
           }
+          if (controller.signal.aborted) outcome = "canceled";
+          finalResult = { ...result, mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
+        } catch (error) {
+          runError = error;
+          finalResult = {
+            mode: activeRuns.get(projectKey)?.mode ?? mode,
+            outcome: controller.signal.aborted ? "canceled" : "failed",
+            startedAt,
+            completedAt: new Date().toISOString(),
+            summary: { failed: 1 },
+            removalCandidates: [],
+          };
         }
-        if (controller.signal.aborted) outcome = "canceled";
-        const finalResult = { ...result, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
-        latestRuns.set(projectKey, finalResult);
+        if (await repository.getProject(projectKey)) {
+          latestRuns.set(projectKey, finalResult);
+          // A persistence failure must not rewrite an actually reached terminal outcome.
+          await latestRunRepository.set(projectKey, finalResult);
+        }
+        if (runError) throw runError;
         return finalResult;
-      } catch (error) {
-        latestRuns.set(projectKey, {
-          mode,
-          outcome: controller.signal.aborted ? "canceled" : "failed",
-          startedAt,
-          completedAt: new Date().toISOString(),
-          summary: { failed: 1 },
-          removalCandidates: [],
-        });
-        throw error;
       } finally {
         signal?.removeEventListener("abort", abort);
         activeRuns.delete(projectKey);
@@ -134,9 +145,22 @@ function createDesktopSyncCoordinator(options = {}) {
   });
 
   const coordinator = {
+    initialize() {
+      if (!initialization) initialization = (async () => {
+        const settings = await repository.load();
+        const keys = new Set(settings.projects.map((project) => project.rootPageId));
+        const persisted = await latestRunRepository.load();
+        for (const run of persisted.runs) {
+          if (keys.has(run.projectKey)) latestRuns.set(run.projectKey, run);
+        }
+        if (persisted.runs.some((run) => !keys.has(run.projectKey))) await latestRunRepository.retain(keys);
+        if (!storageChanging) await runtime.recoverStartup?.();
+      })();
+      return initialization;
+    },
     start() {
       if (shuttingDown) return Promise.reject(shutdownError());
-      if (!startPromise) startPromise = scheduler.start().then(() => { running = !shuttingDown; });
+      if (!startPromise) startPromise = coordinator.initialize().then(() => scheduler.start()).then(() => { running = !shuttingDown; });
       return startPromise;
     },
     stop() { running = false; scheduler.stop(); startPromise = undefined; },
@@ -207,10 +231,18 @@ function createDesktopSyncCoordinator(options = {}) {
       active.controller.abort();
       return true;
     },
-    withProjectRegistration(operation) {
+    withProjectRegistration(operation, projectKey) {
       if (shuttingDown) return Promise.reject(shutdownError());
       if (storageChanging) return Promise.reject(storageError());
-      const promise = Promise.resolve().then(operation);
+      const promise = Promise.resolve().then(async () => {
+        // Clear a previously unregistered identity before publishing its new
+        // configuration. Other simultaneous registrations/completions are untouched.
+        if (projectKey && !await repository.getProject(projectKey)) {
+          await latestRunRepository.remove(projectKey);
+          latestRuns.delete(projectKey);
+        }
+        return operation();
+      });
       registrationOperations.add(promise);
       return promise.finally(() => registrationOperations.delete(promise));
     },
@@ -270,6 +302,8 @@ function createDesktopSyncCoordinator(options = {}) {
         const result = await operation();
         removed = true;
         removedProjects.add(projectKey);
+        latestRuns.delete(projectKey);
+        await latestRunRepository.remove(projectKey);
         return result;
       } finally {
         try {

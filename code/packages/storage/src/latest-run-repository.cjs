@@ -1,0 +1,49 @@
+"use strict";
+const { AtomicAppState, exact, identity } = require("./atomic-app-state.cjs");
+const COUNTS = ["committed", "relocated", "unchanged", "failed", "inaccessible", "conflicted"];
+function validateLatestRuns(value) {
+  exact(value, ["schemaVersion", "runs"]);
+  if (value.schemaVersion !== 1 || !Array.isArray(value.runs)) throw new Error("Invalid latest runs.");
+  const seen = new Set();
+  for (const run of value.runs) {
+    exact(run, ["projectKey", "mode", "outcome", "startedAt", "completedAt", "summary"]);
+    identity(run.projectKey);
+    if (seen.has(run.projectKey)) throw new Error("Duplicate latest run.");
+    seen.add(run.projectKey);
+    if (!["incremental", "refresh_hierarchy", "full"].includes(run.mode)
+      || !["success", "partial_success", "failed", "canceled"].includes(run.outcome)) throw new Error("Invalid terminal run.");
+    for (const field of ["startedAt", "completedAt"]) {
+      if (typeof run[field] !== "string" || !Number.isFinite(Date.parse(run[field]))
+        || new Date(run[field]).toISOString() !== run[field]) throw new Error("Invalid timestamp.");
+    }
+    if (run.completedAt < run.startedAt) throw new Error("Invalid time order.");
+    exact(run.summary, COUNTS);
+    for (const count of Object.values(run.summary)) if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid count.");
+  }
+  return value;
+}
+function safeLatestRun(projectKey, result) {
+  const run = { projectKey, mode: result.mode, outcome: result.outcome,
+    startedAt: result.startedAt, completedAt: result.completedAt,
+    summary: Object.fromEntries(COUNTS.map((field) => [field, result.summary?.[field] ?? 0])) };
+  validateLatestRuns({ schemaVersion: 1, runs: [run] });
+  return run;
+}
+class LatestRunRepository extends AtomicAppState {
+  constructor(options) { super({ ...options, fileName: "latest-runs.json", validate: validateLatestRuns, empty: () => ({ schemaVersion: 1, runs: [] }) }); }
+  async load() {
+    try { return await super.load(); }
+    catch (error) {
+      if (error.code) throw error;
+      return { schemaVersion: 1, runs: [] };
+    }
+  }
+  set(projectKey, result) {
+    const run = safeLatestRun(projectKey, result);
+    // Malformed non-safety history can be replaced only after a real terminal run.
+    return this.mutate((value) => ({ schemaVersion: 1, runs: [...value.runs.filter((item) => item.projectKey !== projectKey), run] }));
+  }
+  remove(projectKey) { return this.mutate((value) => ({ schemaVersion: 1, runs: value.runs.filter((run) => run.projectKey !== projectKey) })); }
+  retain(projectKeys) { return this.mutate((value) => ({ schemaVersion: 1, runs: value.runs.filter((run) => projectKeys.has(run.projectKey)) })); }
+}
+module.exports = { LatestRunRepository, validateLatestRuns, safeLatestRun };
