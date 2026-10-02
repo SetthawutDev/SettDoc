@@ -40,9 +40,13 @@ declare global {
     globallyPaused: boolean;
     startAtLogin: boolean;
     appVersion: string;
+    connectionStatus: "connected" | "disconnected";
+    workspaceName: string | null;
+    connectionValidation: "idle" | "invalidReplacement";
   }
 
   type DocNestDesktopSettingsCommand =
+    | { type: "validateNotionToken"; token: string }
     | { type: "setStartAtLogin"; enabled: boolean }
     | { type: "setGlobalPause"; paused: boolean }
     | { type: "chooseMainFolder" }

@@ -12,6 +12,9 @@ const desktopSnapshot: DocNestDesktopSettingsSnapshot = {
   globallyPaused: false,
   startAtLogin: true,
   appVersion: "2.3.4",
+  connectionStatus: "disconnected",
+  workspaceName: null,
+  connectionValidation: "idle",
 };
 
 function createDesktopApi(snapshot = desktopSnapshot) {
@@ -22,7 +25,7 @@ function createDesktopApi(snapshot = desktopSnapshot) {
 }
 
 describe("live Settings service", () => {
-  it("maps a desktop snapshot to the renderer Settings snapshot", () => {
+  it("maps a disconnected desktop snapshot", () => {
     expect(mapDesktopSettingsSnapshot(desktopSnapshot)).toEqual({
       connection: {
         status: "disconnected",
@@ -42,7 +45,33 @@ describe("live Settings service", () => {
         currentVersion: "2.3.4",
       },
     });
+  });
 
+  it("maps a connected desktop snapshot and workspace name", () => {
+    expect(mapDesktopSettingsSnapshot({
+      ...desktopSnapshot,
+      connectionStatus: "connected",
+      workspaceName: "Example Workspace",
+    }).connection).toEqual({
+      status: "connected",
+      validation: "idle",
+      hasInaccessibleProjects: false,
+      workspaceName: "Example Workspace",
+    });
+  });
+
+  it("maps desktop connection validation", () => {
+    expect(mapDesktopSettingsSnapshot({
+      ...desktopSnapshot,
+      connectionValidation: "invalidReplacement",
+    }).connection).toEqual({
+      status: "disconnected",
+      validation: "invalidReplacement",
+      hasInaccessibleProjects: false,
+    });
+  });
+
+  it("keeps storage and background snapshot mappings", () => {
     expect(mapDesktopSettingsSnapshot({
       ...desktopSnapshot,
       mainFolderPath: null,
@@ -78,6 +107,10 @@ describe("live Settings service", () => {
       intent: { type: "resumeAll" },
       command: { type: "setGlobalPause", paused: false },
     },
+    {
+      intent: { type: "validateToken", token: "replacement-token" },
+      command: { type: "validateNotionToken", token: "replacement-token" },
+    },
   ])("maps $intent.type to its desktop command", async ({ intent, command }) => {
     const api = createDesktopApi();
     const service = createSettingsLiveService(api);
@@ -109,14 +142,107 @@ describe("live Settings service", () => {
     expect(api.getSnapshot).not.toHaveBeenCalled();
   });
 
-  it.each<SettingsIntent>([
-    { type: "validateToken", token: "replacement-token" },
-    { type: "reviewUpdate" },
-  ])("does not invoke the desktop API for $type", async (intent) => {
+  it("emits validating before a valid final connection state", async () => {
+    const connectedSnapshot: DocNestDesktopSettingsSnapshot = {
+      ...desktopSnapshot,
+      connectionStatus: "connected",
+      workspaceName: "Example Workspace",
+    };
+    let resolvePerform!: (snapshot: DocNestDesktopSettingsSnapshot) => void;
+    const api = {
+      getSnapshot: vi.fn(async () => desktopSnapshot),
+      perform: vi.fn(() => new Promise<DocNestDesktopSettingsSnapshot>((resolve) => {
+        resolvePerform = resolve;
+      })),
+    } satisfies DesktopSettingsApi;
+    const service = createSettingsLiveService(api);
+    const listener = vi.fn();
+    service.subscribe(listener);
+
+    const pending = service.perform({ type: "validateToken", token: "valid-token" });
+    await Promise.resolve();
+
+    expect(api.getSnapshot).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0].snapshot.connection).toEqual({
+      status: "validating",
+      validation: "idle",
+      hasInaccessibleProjects: false,
+    });
+
+    resolvePerform(connectedSnapshot);
+    await pending;
+
+    expect(listener.mock.calls[1][0].snapshot.connection).toEqual({
+      status: "connected",
+      validation: "idle",
+      hasInaccessibleProjects: false,
+      workspaceName: "Example Workspace",
+    });
+    expect(await service.getSnapshot()).toEqual(mapDesktopSettingsSnapshot(connectedSnapshot));
+  });
+
+  it("maps an invalid result while disconnected", async () => {
+    const invalidSnapshot: DocNestDesktopSettingsSnapshot = {
+      ...desktopSnapshot,
+      connectionValidation: "invalidReplacement",
+    };
+    const api = {
+      getSnapshot: vi.fn(async () => desktopSnapshot),
+      perform: vi.fn(async () => invalidSnapshot),
+    } satisfies DesktopSettingsApi;
+    const service = createSettingsLiveService(api);
+    const listener = vi.fn();
+    service.subscribe(listener);
+
+    await service.perform({ type: "validateToken", token: "invalid-token" });
+
+    expect(listener.mock.calls[1][0].snapshot.connection).toEqual({
+      status: "disconnected",
+      validation: "invalidReplacement",
+      hasInaccessibleProjects: false,
+    });
+  });
+
+  it("keeps an existing connection after an invalid replacement", async () => {
+    const connectedSnapshot: DocNestDesktopSettingsSnapshot = {
+      ...desktopSnapshot,
+      connectionStatus: "connected",
+      workspaceName: "Existing Workspace",
+    };
+    const invalidReplacementSnapshot: DocNestDesktopSettingsSnapshot = {
+      ...connectedSnapshot,
+      connectionValidation: "invalidReplacement",
+    };
+    const api = {
+      getSnapshot: vi.fn(async () => connectedSnapshot),
+      perform: vi.fn(async () => invalidReplacementSnapshot),
+    } satisfies DesktopSettingsApi;
+    const service = createSettingsLiveService(api);
+    const listener = vi.fn();
+    service.subscribe(listener);
+
+    await service.perform({ type: "validateToken", token: "invalid-replacement" });
+
+    expect(listener.mock.calls[0][0].snapshot.connection).toEqual({
+      status: "validating",
+      validation: "idle",
+      hasInaccessibleProjects: false,
+      workspaceName: "Existing Workspace",
+    });
+    expect(listener.mock.calls[1][0].snapshot.connection).toEqual({
+      status: "connected",
+      validation: "invalidReplacement",
+      hasInaccessibleProjects: false,
+      workspaceName: "Existing Workspace",
+    });
+  });
+
+  it("keeps reviewUpdate as a no-op", async () => {
     const api = createDesktopApi();
     const service = createSettingsLiveService(api);
 
-    await service.perform(intent);
+    await service.perform({ type: "reviewUpdate" });
 
     expect(api.getSnapshot).not.toHaveBeenCalled();
     expect(api.perform).not.toHaveBeenCalled();
