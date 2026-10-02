@@ -7,6 +7,7 @@ export function DashboardController({
   onOpenProject,
   onOpenSettings,
   onViewProgress,
+  onReviewConflict,
   service,
 }: {
   service: DashboardService;
@@ -14,6 +15,7 @@ export function DashboardController({
   onOpenProject?: (projectKey: string) => void;
   onOpenSettings?: () => void;
   onViewProgress?: (projectKey: string) => void;
+  onReviewConflict?: (projectKey: string) => void;
 }) {
   const snapshot = useFrontendSnapshot(service);
 
@@ -26,6 +28,10 @@ export function DashboardController({
   }
 
   const handleIntent = async (intent: Parameters<typeof service.perform>[0]) => {
+    if (intent.type === "reviewConflict") {
+      onReviewConflict?.(intent.projectKey);
+      return;
+    }
     if (intent.type === "viewProgress") {
       onViewProgress?.(intent.projectKey);
       return;

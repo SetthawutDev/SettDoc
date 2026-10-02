@@ -1,5 +1,8 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
+const { ConflictResolver } = require("../../../../packages/sync-core/src/conflict-resolver.cjs");
+const { validateConflictCommand, validateConflictProjectKey } = require("../../../../packages/shared-contracts/src/desktop-conflicts.cjs");
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -242,7 +245,7 @@ function createSyncRuntime(options = {}) {
   const repository = options.repository ?? new SettingsRepository({
     stateDirectory: options.stateDirectory,
   });
-  const credentialStore = new MacOSKeychainCredentialStore({
+  const credentialStore = options.credentialStore ?? new MacOSKeychainCredentialStore({
     executor: createSecurityCommandExecutor(),
   });
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -269,13 +272,13 @@ function createSyncRuntime(options = {}) {
       realMainFolder,
       project.relativeMirrorFolder,
     );
-    const helperExecutable = await ensureNativeHelper();
-    const safeFilesystemFactory = async (rootPath) =>
+    const helperExecutable = options.safeFilesystemFactory ? null : await ensureNativeHelper();
+    const safeFilesystemFactory = options.safeFilesystemFactory ?? (async (rootPath) =>
       new MacOSSafeFilesystem({
         rootPath,
         helperExecutable,
         executor: createSafeFilesystemCommandExecutor(helperExecutable),
-      });
+      }));
     const storage = new SyncProjectStorage({ safeFilesystemFactory });
     return { project, settings, storageRoot, storage };
   }
@@ -348,7 +351,81 @@ function createSyncRuntime(options = {}) {
     return storage.applyRemovalCandidate({ storageRoot, candidate });
   }
 
-  return { runProject, getCommittedState, applyRemovalCandidate };
+  // Evidence never leaves the main process. Each project retains only its current descriptor.
+  const displayedConflicts = new Map();
+  const pendingDecisions = new Set();
+
+  async function getConflictSnapshot(projectKey) {
+    validateConflictProjectKey(projectKey);
+    const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
+    const snapshot = await storage.load({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
+    if (snapshot.status !== "ready") throw runtimeError("STORAGE_UNAVAILABLE", "The conflict is unavailable.");
+    const entries = snapshot.pages.map((item) => item.entry)
+      .filter((entry) => entry.conflict?.state === "unresolved")
+      .sort((a, b) => a.targetRelativePath < b.targetRelativePath ? -1 : a.targetRelativePath > b.targetRelativePath ? 1 : a.pageId.localeCompare(b.pageId));
+    const entry = entries[0];
+    if (!entry) {
+      displayedConflicts.delete(projectKey);
+      return null;
+    }
+    const evidence = JSON.stringify({ storageRoot, pageId: entry.pageId, targetRelativePath: entry.targetRelativePath, conflict: entry.conflict });
+    let displayed = displayedConflicts.get(projectKey);
+    if (displayed?.evidence !== evidence) {
+      displayed = { descriptor: randomUUID(), evidence, storageRoot, pageId: entry.pageId, targetRelativePath: entry.targetRelativePath, conflict: entry.conflict };
+      displayedConflicts.set(projectKey, displayed);
+    }
+    return {
+      descriptor: displayed.descriptor,
+      projectName: project.displayTitle,
+      fileName: path.basename(entry.targetRelativePath),
+      localPath: path.join(storageRoot, entry.targetRelativePath),
+    };
+  }
+
+  async function resolveConflict(input) {
+    const command = validateConflictCommand(input);
+    if (pendingDecisions.has(command.projectKey)) return { status: "unavailable" };
+    pendingDecisions.add(command.projectKey);
+    try {
+      const displayed = displayedConflicts.get(command.projectKey);
+      if (!displayed || displayed.descriptor !== command.descriptor) return { status: "stale" };
+      const { project, storageRoot, storage } = await prepareProjectStorage(command.projectKey);
+      if (storageRoot !== displayed.storageRoot) return { status: "stale" };
+      const committed = await storage.load({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
+      if (committed.status !== "ready") return { status: "unavailable" };
+      const entry = committed.pages.find((item) => item.entry.pageId === displayed.pageId)?.entry;
+      if (!entry || entry.targetRelativePath !== displayed.targetRelativePath) return { status: "stale" };
+      // The resolver revalidates the decision evidence under the existing storage locks.
+      // Keep Local and Later work offline; only replacement retrieves a credential.
+      const remoteUnavailable = () => { throw new Error("Remote retrieval is unavailable for this action."); };
+      let reader = { retrievePage: remoteUnavailable, readPage: remoteUnavailable };
+      let assetRetriever = { retrieve: remoteUnavailable };
+      if (command.action === "replace_latest") {
+        const token = await credentialStore.readToken();
+        const notionApi = createNotionApi(fetchImpl, token);
+        reader = new NotionReader({ api: notionApi });
+        assetRetriever = new AssetRetriever({ notionApi, download: createDownloadAdapter(fetchImpl) });
+      }
+      const result = await new ConflictResolver({ reader, assetRetriever, storage }).resolve({
+        projectId: project.rootPageId, rootPageId: project.rootPageId,
+        storageRoot, pageId: displayed.pageId, conflict: displayed.conflict, action: command.action,
+      });
+      if (["kept_local", "replaced", "deferred"].includes(result.status)) return { status: "completed" };
+      if (["stale_conflict", "conflict_changed", "stale_evidence"].includes(result.status)) return { status: "stale" };
+      return { status: "unavailable" };
+    } catch {
+      return { status: "unavailable" };
+    } finally {
+      pendingDecisions.delete(command.projectKey);
+    }
+  }
+
+  async function hasUnresolvedConflict(projectKey) {
+    try { return (await getConflictSnapshot(projectKey)) !== null; }
+    catch { return false; }
+  }
+
+  return { runProject, getCommittedState, applyRemovalCandidate, getConflictSnapshot, resolveConflict, hasUnresolvedConflict };
 }
 
 module.exports = {

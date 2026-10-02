@@ -23,7 +23,7 @@ export function mapDetailedProgressSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
   now = Date.now(),
 ): DetailedProgressSnapshot {
-  const sync = mapDesktopProjectSyncSnapshot(snapshot);
+  const sync = mapDesktopProjectSyncSnapshot(snapshot, project.hasUnresolvedConflict === true);
   const mode = snapshot.activeMode ?? snapshot.latestRun?.mode ?? "incremental";
   return {
     projectName: project.title,

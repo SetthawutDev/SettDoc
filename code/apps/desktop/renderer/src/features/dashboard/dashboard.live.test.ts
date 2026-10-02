@@ -151,7 +151,7 @@ describe("dashboard live service", () => {
         retryAvailable: true,
       },
     });
-    const service = createDashboardLiveService(createApi(), syncApi);
+    const service = createDashboardLiveService(createApi({ ...desktopSnapshot, projects: desktopSnapshot.projects.map((project) => ({ ...project, hasUnresolvedConflict: true })) }), syncApi);
 
     expect((await service.getSnapshot()).projects[0]).toMatchObject({
       activity: "syncing",

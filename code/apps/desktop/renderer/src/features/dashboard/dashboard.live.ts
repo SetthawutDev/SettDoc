@@ -30,7 +30,7 @@ export function mapDesktopDashboardSnapshot(
         connection: snapshot.connection,
         background: snapshot.background,
         paused: project.paused,
-        hasConflict: false,
+        hasConflict: project.hasUnresolvedConflict === true,
       }),
     })),
   };
@@ -97,7 +97,7 @@ export function createDashboardLiveService(
       ...base,
       projects: base.projects.map((project, index) => {
         const desktopProject = snapshot.projects[index];
-        const sync = mapDesktopProjectSyncSnapshot(syncSnapshots[index]);
+        const sync = mapDesktopProjectSyncSnapshot(syncSnapshots[index], desktopProject.hasUnresolvedConflict === true);
         return {
           ...project,
           activity: sync.activity,
@@ -107,7 +107,7 @@ export function createDashboardLiveService(
             connection: snapshot.connection,
             background: snapshot.background,
             paused: desktopProject.paused,
-            hasConflict: sync.hasConflict,
+            hasConflict: desktopProject.hasUnresolvedConflict === true,
           }),
           ...(sync.latestRun !== undefined ? { latestRun: sync.latestRun } : {}),
           ...(sync.progress !== undefined ? { progress: sync.progress } : {}),

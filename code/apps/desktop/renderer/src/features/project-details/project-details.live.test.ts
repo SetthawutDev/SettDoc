@@ -158,7 +158,7 @@ describe("createProjectDetailsLiveService", () => {
         retryAvailable: true,
       },
     });
-    const service = createProjectDetailsLiveService("project-1", createApi(), syncApi);
+    const service = createProjectDetailsLiveService("project-1", createApi({ ...desktopSnapshot, hasUnresolvedConflict: true }), syncApi);
 
     expect(await service.getSnapshot()).toMatchObject({
       activity: "syncing",

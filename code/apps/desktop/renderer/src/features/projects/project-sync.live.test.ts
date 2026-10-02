@@ -69,7 +69,7 @@ describe("project sync live mapping", () => {
     expect(mapped.latestRun?.retryAvailable).toBe(true);
   });
 
-  it("maps conflict state from the latest run", () => {
+  it("keeps historical conflict counts separate from current conflict state", () => {
     expect(mapDesktopProjectSyncSnapshot({
       ...idleSnapshot,
       latestRun: {
@@ -79,7 +79,8 @@ describe("project sync live mapping", () => {
         hasConflict: true,
         retryAvailable: true,
       },
-    }).hasConflict).toBe(true);
+    }).hasConflict).toBe(false);
+    expect(mapDesktopProjectSyncSnapshot(idleSnapshot, true).hasConflict).toBe(true);
   });
 
   it.each([

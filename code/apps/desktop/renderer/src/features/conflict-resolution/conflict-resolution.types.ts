@@ -20,10 +20,10 @@ export type ConflictResolutionIntent =
   | { type: "later" }
   | { type: "retryReplacement" };
 
-export type ConflictResolutionEvent = SnapshotChangedEvent<ConflictResolutionSnapshot>;
+export type ConflictResolutionEvent = SnapshotChangedEvent<ConflictResolutionSnapshot | null>;
 
 export type ConflictResolutionService = FrontendService<
-  ConflictResolutionSnapshot,
+  ConflictResolutionSnapshot | null,
   ConflictResolutionIntent,
   ConflictResolutionEvent
 >;

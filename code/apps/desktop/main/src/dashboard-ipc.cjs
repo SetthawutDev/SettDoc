@@ -25,7 +25,7 @@ async function isWritableDirectory(directoryPath) {
   }
 }
 
-function registerDashboardIpc({ syncCoordinator } = {}) {
+function registerDashboardIpc({ syncCoordinator, runtime } = {}) {
   if (registered) return;
   registered = true;
 
@@ -38,20 +38,21 @@ function registerDashboardIpc({ syncCoordinator } = {}) {
     const storageAvailable = settings.mainFolder !== null
       && await isWritableDirectory(settings.mainFolder);
 
+    const projects = await Promise.all(settings.projects.map(async (project) => ({
+      hasUnresolvedConflict: runtime ? await runtime.hasUnresolvedConflict(project.rootPageId) : false,
+      projectKey: project.rootPageId,
+      title: project.displayTitle,
+      localPath: settings.mainFolder === null
+        ? null
+        : path.join(settings.mainFolder, project.relativeMirrorFolder),
+      paused: project.paused,
+    })));
+
     return {
       connection: settings.connection.status,
       background: settings.globallyPaused ? "paused" : "running",
       storage: storageAvailable ? "available" : "unavailable",
-      projects: settings.projects
-        .map((project) => ({
-          projectKey: project.rootPageId,
-          title: project.displayTitle,
-          localPath: settings.mainFolder === null
-            ? null
-            : path.join(settings.mainFolder, project.relativeMirrorFolder),
-          paused: project.paused,
-        }))
-        .sort((left, right) => left.title.localeCompare(right.title)),
+      projects: projects.sort((left, right) => left.title.localeCompare(right.title)),
     };
   }
 
