@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   AddProjectController,
+  createAddProjectLiveService,
   createAddProjectMockService,
 } from "../features/add-project";
 import {
@@ -39,7 +40,13 @@ export function DocNestApp() {
     [projectKey],
   );
   const addProjectService = useMemo(
-    () => (surface.type === "addProject" ? createAddProjectMockService() : null),
+    () => {
+      if (surface.type !== "addProject") return null;
+
+      return typeof window !== "undefined" && window.docnest?.addProject
+        ? createAddProjectLiveService(window.docnest.addProject)
+        : createAddProjectMockService();
+    },
     [surface],
   );
   const settingsService = useMemo(

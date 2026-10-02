@@ -69,7 +69,6 @@ export function createDashboardLiveService(api: DesktopDashboardApi): DashboardS
 
   return {
     async getSnapshot() {
-      if (cachedSnapshot !== null) return cachedSnapshot;
       cachedSnapshot = mapDesktopDashboardSnapshot(await api.getSnapshot());
       return cachedSnapshot;
     },

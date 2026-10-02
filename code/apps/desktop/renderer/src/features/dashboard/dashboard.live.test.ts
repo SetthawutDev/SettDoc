@@ -88,6 +88,34 @@ describe("dashboard live service", () => {
     });
   });
 
+  it("refreshes the desktop snapshot on every getSnapshot call", async () => {
+    const refreshedDesktopSnapshot: DocNestDesktopDashboardSnapshot = {
+      ...desktopSnapshot,
+      projects: [
+        ...desktopSnapshot.projects,
+        {
+          projectKey: "project-2",
+          title: "Project Two",
+          localPath: "/Users/example/Documents/DocNest/project-two",
+          paused: false,
+        },
+      ],
+    };
+    const api = {
+      getSnapshot: vi.fn()
+        .mockResolvedValueOnce(desktopSnapshot)
+        .mockResolvedValueOnce(refreshedDesktopSnapshot),
+      perform: vi.fn().mockResolvedValue(refreshedDesktopSnapshot),
+    } satisfies DesktopDashboardApi;
+    const service = createDashboardLiveService(api);
+
+    expect(await service.getSnapshot()).toEqual(mapDesktopDashboardSnapshot(desktopSnapshot));
+    expect(await service.getSnapshot()).toEqual(
+      mapDesktopDashboardSnapshot(refreshedDesktopSnapshot),
+    );
+    expect(api.getSnapshot).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     { type: "addProject" },
     { type: "openSettings" },
