@@ -59,3 +59,11 @@ tasks:
     prepared_against: 4c8ae42fa473f82e1b5e333b1d0e90c1b332c12d
     prompt: agents/integration/implementation-queue/I29-persistence-and-restart-recovery.md
     expected_commit: "feat(desktop): persist run state and harden restart recovery"
+
+  - id: I30
+    title: macOS Packaging Foundation
+    status: queued
+    depends_on: [I29]
+    prepared_against: 2d299f9828d472c49b300f0f3859eeb9ed76d401
+    prompt: agents/integration/implementation-queue/I30-macos-packaging-foundation.md
+    expected_commit: "build(desktop): add self-contained macOS packaging"
