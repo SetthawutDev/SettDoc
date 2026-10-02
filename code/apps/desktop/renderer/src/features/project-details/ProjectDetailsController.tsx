@@ -5,9 +5,11 @@ import type { ProjectDetailsService } from "./project-details.types";
 export function ProjectDetailsController({
   onBack,
   service,
+  onRemoveProject,
 }: {
   onBack: () => void;
   service: ProjectDetailsService;
+  onRemoveProject?: (projectKey: string) => void;
 }) {
   const snapshot = useFrontendSnapshot(service);
 
@@ -23,7 +25,13 @@ export function ProjectDetailsController({
     <ProjectDetails
       snapshot={snapshot}
       onBack={onBack}
-      onIntent={(intent) => void service.perform(intent)}
+      onIntent={(intent) => {
+        if (intent.type === "removeProject") {
+          onRemoveProject?.(snapshot.projectKey);
+          return;
+        }
+        void service.perform(intent);
+      }}
     />
   );
 }

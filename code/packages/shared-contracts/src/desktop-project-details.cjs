@@ -42,6 +42,7 @@ function validateProjectDetailsCommand(command) {
       return command;
     case "copyProjectPath":
     case "openProjectFolder":
+    case "removeProjectKeepLocal":
       if (!hasExactKeys(command, ["type"])) {
         throw new TypeError(`${command.type} does not accept additional fields.`);
       }
