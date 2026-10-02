@@ -2,6 +2,7 @@
 
 const path = require("node:path");
 const { app, BrowserWindow } = require("electron");
+const { registerAddProjectIpc } = require("./add-project-ipc.cjs");
 const { registerDashboardIpc } = require("./dashboard-ipc.cjs");
 const { registerProjectDetailsIpc } = require("./project-details-ipc.cjs");
 const { registerSettingsIpc } = require("./settings-ipc.cjs");
@@ -29,6 +30,7 @@ function createMainWindow() {
 
 app.whenReady().then(() => {
   registerSettingsIpc();
+  registerAddProjectIpc();
   registerDashboardIpc();
   registerProjectDetailsIpc();
   createMainWindow();

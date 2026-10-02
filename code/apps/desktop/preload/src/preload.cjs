@@ -3,6 +3,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("docnest", {
+  addProject: {
+    getSnapshot: () => ipcRenderer.invoke("docnest:add-project:get"),
+    perform: (command) => ipcRenderer.invoke("docnest:add-project:perform", command),
+  },
   settings: {
     getSnapshot: () => ipcRenderer.invoke("docnest:settings:get"),
     perform: (command) => ipcRenderer.invoke("docnest:settings:perform", command),
