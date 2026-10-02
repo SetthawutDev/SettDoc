@@ -1,0 +1,232 @@
+import { useId, useState, type FormEvent } from "react";
+import { Button, Callout, DialogShell, Panel, PathRow } from "../../components";
+import type {
+  AddProjectFailureKind,
+  AddProjectIntent,
+  AddProjectSnapshot,
+  FirstSyncChoice,
+} from "./add-project.types";
+import "./add-project.css";
+
+const failureCopy: Record<
+  AddProjectFailureKind,
+  { title: string; message: string }
+> = {
+  unavailableRoot: {
+    title: "Notion Page Unavailable",
+    message: "Check that the page exists and is accessible with the connected workspace.",
+  },
+  duplicate: {
+    title: "Project Already Added",
+    message: "This Notion page is already configured as a DocNest project.",
+  },
+  overlap: {
+    title: "Project Roots Overlap",
+    message: "Choose a page that is not above or below an existing project root.",
+  },
+};
+
+export interface AddProjectProps {
+  snapshot: AddProjectSnapshot;
+  onCancel: () => void;
+  onIntent: (intent: AddProjectIntent) => void;
+}
+
+export function AddProject({ onCancel, onIntent, snapshot }: AddProjectProps) {
+  const formId = useId();
+  const [notionRootUrl, setNotionRootUrl] = useState(snapshot.notionRootUrl);
+  const [firstSync, setFirstSync] = useState<FirstSyncChoice>("syncNow");
+  const trimmedUrl = notionRootUrl.trim();
+  const isValidating = snapshot.phase === "validating";
+  const matchesValidatedUrl = trimmedUrl === snapshot.notionRootUrl;
+  const isValidated =
+    snapshot.phase === "validated" && Boolean(snapshot.resolved) && matchesValidatedUrl;
+  const failure =
+    snapshot.phase === "validationFailure" && snapshot.failure && matchesValidatedUrl
+      ? snapshot.failure
+      : undefined;
+  const canValidate =
+    Boolean(trimmedUrl) &&
+    snapshot.connection === "connected" &&
+    snapshot.destination.status === "available" &&
+    !isValidating;
+  const destinationPath =
+    isValidated && snapshot.resolved && snapshot.destination.path
+      ? `${snapshot.destination.path}/${snapshot.resolved.mirrorFolderName}`
+      : snapshot.destination.path;
+
+  const submitValidation = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (canValidate) {
+      onIntent({ type: "validateRoot", notionRootUrl: trimmedUrl });
+    }
+  };
+
+  return (
+    <DialogShell
+      open
+      title="Add Project"
+      description="Add one Notion page as a local Markdown project."
+      onDismiss={onCancel}
+      actions={
+        <>
+          <Button onClick={onCancel}>Cancel</Button>
+          {isValidated ? (
+            <Button
+              variant="primary"
+              onClick={() =>
+                onIntent({
+                  type: "addProject",
+                  notionRootUrl: trimmedUrl,
+                  firstSync,
+                })
+              }
+            >
+              Add Project
+            </Button>
+          ) : (
+            <Button
+              disabled={!canValidate}
+              form={formId}
+              type="submit"
+              variant="primary"
+            >
+              {isValidating
+                ? "Validating…"
+                : failure
+                  ? "Validate Again"
+                  : "Continue"}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <form className="dn-add-project" id={formId} onSubmit={submitValidation}>
+        {snapshot.connection === "disconnected" ? (
+          <Callout
+            title="Notion Connection Required"
+            action={
+              <Button size="compact" onClick={() => onIntent({ type: "openSettings" })}>
+                Open Settings
+              </Button>
+            }
+          >
+            Connect DocNest to Notion before adding a project.
+          </Callout>
+        ) : null}
+
+        {snapshot.destination.status !== "available" ? (
+          <Callout
+            tone={snapshot.destination.status === "unavailable" ? "error" : "attention"}
+            title={
+              snapshot.destination.status === "unavailable"
+                ? "Storage Unavailable"
+                : "Choose a Main Folder"
+            }
+            action={
+              <Button
+                size="compact"
+                onClick={() => onIntent({ type: "chooseDestination" })}
+              >
+                Choose Folder
+              </Button>
+            }
+          >
+            Select one writable main folder for all DocNest projects.
+          </Callout>
+        ) : null}
+
+        <div className="dn-add-project__field">
+          <label htmlFor="dn-add-project-root">Notion root page URL</label>
+          <input
+            id="dn-add-project-root"
+            autoComplete="off"
+            disabled={isValidating}
+            onChange={(event) => setNotionRootUrl(event.target.value)}
+            placeholder="https://www.notion.so/..."
+            spellCheck={false}
+            type="url"
+            value={notionRootUrl}
+          />
+          <span>Use the page that should become the root of this local project.</span>
+        </div>
+
+        {destinationPath ? (
+          <div className="dn-add-project__destination">
+            <span>Destination</span>
+            <PathRow label="Destination path" path={destinationPath} />
+          </div>
+        ) : null}
+
+        {failure ? (
+          <Callout
+            tone="error"
+            title={failureCopy[failure.kind].title}
+            action={
+              failure.kind === "duplicate" && failure.existingProjectKey ? (
+                <Button
+                  size="compact"
+                  onClick={() =>
+                    onIntent({
+                      type: "openExistingProject",
+                      projectKey: failure.existingProjectKey as string,
+                    })
+                  }
+                >
+                  Open Existing Project
+                </Button>
+              ) : undefined
+            }
+          >
+            {failureCopy[failure.kind].message}
+            {failure.existingProjectTitle ? ` Open ${failure.existingProjectTitle} instead.` : ""}
+          </Callout>
+        ) : null}
+
+        {isValidated && snapshot.resolved ? (
+          <>
+            <Panel className="dn-add-project__confirmation" title="Ready to Add">
+              <dl>
+                <div>
+                  <dt>Notion page</dt>
+                  <dd>{snapshot.resolved.pageTitle}</dd>
+                </div>
+                <div>
+                  <dt>Mirror folder</dt>
+                  <dd className="dn-type-data">{snapshot.resolved.mirrorFolderName}</dd>
+                </div>
+              </dl>
+            </Panel>
+            <fieldset className="dn-add-project__sync-choice">
+              <legend>First sync</legend>
+              <label>
+                <input
+                  checked={firstSync === "syncNow"}
+                  name="first-sync"
+                  onChange={() => setFirstSync("syncNow")}
+                  type="radio"
+                />
+                <span>
+                  <strong>Sync Now</strong>
+                  <small>Start the first sync after adding the project.</small>
+                </span>
+              </label>
+              <label>
+                <input
+                  checked={firstSync === "syncLater"}
+                  name="first-sync"
+                  onChange={() => setFirstSync("syncLater")}
+                  type="radio"
+                />
+                <span>
+                  <strong>Sync Later</strong>
+                  <small>Add the project without starting its first sync.</small>
+                </span>
+              </label>
+            </fieldset>
+          </>
+        ) : null}
+      </form>
+    </DialogShell>
+  );
+}

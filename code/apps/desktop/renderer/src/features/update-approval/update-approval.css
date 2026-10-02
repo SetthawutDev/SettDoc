@@ -1,0 +1,205 @@
+.dn-dialog-shell__backdrop:has(.dn-update-approval) {
+  padding: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.dn-dialog-shell:has(.dn-update-approval) {
+  width: min(100%, 620px);
+  overflow: hidden;
+  padding: 0;
+  background: var(--dn-color-chrome);
+  border-color: var(--dn-color-border-active);
+  box-shadow: 0 24px 64px -8px rgb(0 0 0 / 85%);
+}
+
+.dn-dialog-shell:has(.dn-update-approval) > h2 {
+  display: flex;
+  height: 52px;
+  margin: 0;
+  padding: 0 46px 0 88px;
+  align-items: center;
+  background: var(--dn-color-surface);
+  border-bottom: 1px solid var(--dn-color-border);
+  font-size: 15px;
+}
+
+.dn-dialog-shell:has(.dn-update-approval) > h2::before {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin-left: -70px;
+  background: #ff5f56;
+  border-radius: 50%;
+  box-shadow: 20px 0 #ffbd2e, 40px 0 #27c93f;
+  content: "";
+}
+
+.dn-update-approval__accessible-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dn-dialog-shell:has(.dn-update-approval) > .dn-dialog-shell__description {
+  margin: 0;
+  padding: 12px 16px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.dn-dialog-shell:has(.dn-update-approval) > .dn-dialog-shell__body {
+  margin: 0;
+  padding: 8px 16px 16px;
+}
+
+.dn-update-approval {
+  display: grid;
+  gap: 12px;
+}
+
+.dn-update-approval__versions {
+  display: grid;
+  grid-template-columns: 1fr 30px 1fr;
+  gap: 8px;
+  padding: 12px;
+  background: var(--dn-color-window);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 8px;
+  align-items: center;
+}
+
+.dn-update-approval__versions > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--dn-color-chrome);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 6px;
+  align-items: center;
+}
+
+.dn-update-approval__versions > div > span:first-child {
+  grid-column: 1 / -1;
+  color: var(--dn-color-text-tertiary);
+  font-size: 10px;
+  letter-spacing: .06em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.dn-update-approval__versions strong {
+  font: 700 15px/20px var(--dn-font-data);
+}
+
+.dn-update-approval__version-arrow {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  color: var(--dn-color-primary);
+  background: var(--dn-color-surface);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.dn-update-approval__assurance,
+.dn-update-approval__integrity {
+  background: var(--dn-color-surface);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 6px;
+}
+
+.dn-update-approval__assurance {
+  display: flex;
+  gap: 10px;
+  padding: 11px 12px;
+}
+
+.dn-update-approval__assurance > span {
+  color: var(--dn-color-primary);
+}
+
+.dn-update-approval__assurance p,
+.dn-update-approval__integrity p {
+  margin: 0;
+  color: var(--dn-color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.dn-update-approval__integrity {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+}
+
+.dn-update-approval__integrity h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+
+.dn-update-approval__integrity p {
+  display: flex;
+  gap: 8px;
+}
+
+.dn-update-approval__integrity p span {
+  color: var(--dn-color-success);
+}
+
+.dn-update-approval__explanation {
+  margin: 0;
+  color: var(--dn-color-text-secondary);
+  font-size: 11px;
+}
+
+.dn-dialog-shell:has(.dn-update-approval) > .dn-dialog-shell__actions {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--dn-color-surface);
+  border-top: 1px solid var(--dn-color-border);
+}
+
+.dn-update-approval__footer-content {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dn-update-approval__footer-content > span {
+  color: var(--dn-color-text-tertiary);
+  font-size: 11px;
+}
+
+.dn-update-approval__footer-content > div {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 520px) {
+  .dn-update-approval__versions {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-update-approval__version-arrow {
+    margin: -3px auto;
+    transform: rotate(90deg);
+  }
+
+  .dn-update-approval__footer-content {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dn-update-approval__footer-content > div {
+    justify-content: flex-end;
+  }
+}

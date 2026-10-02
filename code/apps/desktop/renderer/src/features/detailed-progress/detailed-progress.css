@@ -1,0 +1,288 @@
+.dn-detailed-progress {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  color: var(--dn-color-text-primary);
+  background: var(--dn-color-window);
+  place-items: center;
+}
+
+.dn-detailed-progress__window {
+  width: min(100%, 540px);
+  overflow: hidden;
+  background: var(--dn-color-chrome);
+  border: 1px solid color-mix(in srgb, var(--dn-color-border) 70%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 24px 50px rgb(0 0 0 / 65%);
+}
+
+.dn-detailed-progress__titlebar {
+  position: relative;
+  display: flex;
+  height: 52px;
+  padding: 0 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--dn-color-window) 80%, transparent);
+  border-bottom: 1px solid var(--dn-color-border);
+}
+
+.dn-detailed-progress__traffic-lights {
+  display: flex;
+  width: 80px;
+  gap: 8px;
+}
+
+.dn-detailed-progress__traffic-lights span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.dn-detailed-progress__traffic-lights span:nth-child(1) { background: #ff5f56; }
+.dn-detailed-progress__traffic-lights span:nth-child(2) { background: #ffbd2e; }
+.dn-detailed-progress__traffic-lights span:nth-child(3) { background: #27c93f; }
+
+.dn-detailed-progress__window-title {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.dn-detailed-progress__window-title span {
+  color: var(--dn-color-text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.dn-detailed-progress__shortcut {
+  padding: 2px 6px;
+  color: var(--dn-color-text-secondary);
+  background: var(--dn-color-surface-hover);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+  font: 11px/14px var(--dn-font-data);
+}
+
+.dn-detailed-progress__content {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.dn-detailed-progress__identity {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  align-items: center;
+  background: var(--dn-color-surface);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+}
+
+.dn-detailed-progress__project-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  color: var(--dn-color-primary);
+  background: var(--dn-color-surface-hover);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.dn-detailed-progress__project-icon svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.dn-detailed-progress__identity-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.dn-detailed-progress__identity-copy h1,
+.dn-detailed-progress__identity-copy p {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dn-detailed-progress__identity-copy h1 {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.dn-detailed-progress__identity-copy p {
+  color: var(--dn-color-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.dn-detailed-progress__badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.dn-detailed-progress__mode {
+  padding: 2px 8px;
+  color: var(--dn-color-text-secondary);
+  background: var(--dn-color-surface-hover);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dn-detailed-progress__progress {
+  padding: 2px 0;
+}
+
+.dn-detailed-progress__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  background: var(--dn-color-border);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+}
+
+.dn-detailed-progress__stats > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--dn-color-surface);
+}
+
+.dn-detailed-progress__stats > div:only-child {
+  grid-column: 1 / -1;
+}
+
+.dn-detailed-progress__stats dt {
+  color: var(--dn-color-text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .06em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.dn-detailed-progress__stats dd {
+  margin: 0;
+  font: 600 13px/16px var(--dn-font-data);
+}
+
+.dn-detailed-progress__final-counts {
+  grid-column: 1 / -1;
+}
+
+.dn-detailed-progress__final-counts dd {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dn-detailed-progress__final-counts strong {
+  color: var(--dn-color-text-primary);
+  font: inherit;
+}
+
+.dn-detailed-progress__safety-note {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  color: var(--dn-color-text-secondary);
+  background: color-mix(in srgb, var(--dn-color-surface) 60%, transparent);
+  border: 1px solid var(--dn-color-border);
+  border-radius: 4px;
+  align-items: center;
+}
+
+.dn-detailed-progress__safety-note span {
+  color: var(--dn-color-text-tertiary);
+}
+
+.dn-detailed-progress__safety-note p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.dn-detailed-progress__summary {
+  margin: 0;
+  color: var(--dn-color-text-secondary);
+}
+
+.dn-detailed-progress__footer {
+  display: flex;
+  min-height: 48px;
+  padding: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--dn-color-window) 60%, transparent);
+  border-top: 1px solid var(--dn-color-border);
+}
+
+.dn-detailed-progress__footer > span {
+  color: var(--dn-color-text-secondary);
+  font-size: 11px;
+}
+
+.dn-detailed-progress__terminal-actions {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dn-detailed-progress-loading {
+  display: grid;
+  min-height: 100vh;
+  color: var(--dn-color-text-secondary);
+  background: var(--dn-color-window);
+  place-items: center;
+}
+
+@media (max-width: 540px) {
+  .dn-detailed-progress {
+    padding: 12px;
+  }
+
+  .dn-detailed-progress__window-title span,
+  .dn-detailed-progress__shortcut,
+  .dn-detailed-progress__footer > span {
+    display: none;
+  }
+
+  .dn-detailed-progress__identity {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .dn-detailed-progress__badges {
+    width: 100%;
+    padding-left: 36px;
+  }
+
+  .dn-detailed-progress__stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-detailed-progress__final-counts {
+    grid-column: auto;
+  }
+}
