@@ -16,7 +16,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   let pendingQuit = false;
   let readyForUI = false;
   let shutdown;
-  const windows = createMainWindowOwner({ BrowserWindow, platform, canClose: () => confirmedQuit });
+  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, platform, canClose: () => confirmedQuit });
   function publish(next) {
     snapshot = next;
     const window = windows.get();
@@ -78,6 +78,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
     requestQuit();
   });
   app.on("window-all-closed", () => { if (platform !== "darwin" && !confirmedQuit) requestQuit(); });
+  app.once("will-quit", () => windows.dispose());
 
   function start() {
     if (startup) return startup;

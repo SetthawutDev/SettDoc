@@ -18,7 +18,7 @@ export function MainWindowShell({
   const classes = ["dn-main-window-shell", className].filter(Boolean).join(" ");
 
   return (
-    <div className={classes} data-theme="dark">
+    <div className={classes}>
       <header className="dn-main-window-toolbar">
         <div className="dn-main-window-toolbar__leading">
           {navigation ? <div className="dn-main-window-toolbar__navigation">{navigation}</div> : null}

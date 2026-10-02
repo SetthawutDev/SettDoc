@@ -70,14 +70,9 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
   const finalCounts = snapshot.latestRun?.counts;
 
   return (
-    <main ref={rootRef} className="dn-detailed-progress" data-theme="dark" tabIndex={-1} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
+    <main ref={rootRef} className="dn-detailed-progress" tabIndex={-1} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
       <section className="dn-detailed-progress__window" aria-labelledby="progress-title">
         <header className="dn-detailed-progress__titlebar">
-          <div className="dn-detailed-progress__traffic-lights" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
           <p className="dn-detailed-progress__window-title">
             Detailed Progress
           </p>

@@ -46,7 +46,7 @@ tasks:
 
   - id: I28
     title: macOS System Appearance and UI Polish
-    status: queued
+    status: done
     depends_on: [I27]
     prepared_against: 1d3d878661545918e168dfa7096c7a5c2058005f
     prompt: agents/integration/implementation-queue/I28-macos-system-appearance-and-ui-polish.md

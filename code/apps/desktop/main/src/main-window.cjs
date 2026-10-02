@@ -1,13 +1,22 @@
 "use strict";
 const path = require("node:path");
 
-function createMainWindowOwner({ BrowserWindow, platform = process.platform, canClose = () => false, rendererUrl = process.env.DOCNEST_RENDERER_URL }) {
+function createMainWindowOwner({ BrowserWindow, nativeTheme, platform = process.platform, canClose = () => false, rendererUrl = process.env.DOCNEST_RENDERER_URL }) {
   let window;
   const available = () => Boolean(window && !window.isDestroyed());
+  // Chromium's system color scheme also drives renderer CSS and native chrome.
+  const background = () => nativeTheme?.shouldUseDarkColors ? "#121316" : "#f5f6f8";
+  const updateAppearance = () => { if (available()) window.setBackgroundColor(background()); };
+  if (nativeTheme) {
+    nativeTheme.themeSource = "system";
+    nativeTheme.on("updated", updateAppearance);
+  }
   function create() {
     if (available()) return window;
     window = new BrowserWindow({
       width: 1200, height: 800, show: false,
+      minWidth: 760, minHeight: 600,
+      backgroundColor: background(),
       webPreferences: {
         preload: path.join(__dirname, "../../preload/src/preload.cjs"),
         contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -33,6 +42,7 @@ function createMainWindowOwner({ BrowserWindow, platform = process.platform, can
     create, show, focus: show, restore: show, available,
     hide: () => { if (available()) window.hide(); },
     get: () => available() ? window : null,
+    dispose: () => nativeTheme?.removeListener("updated", updateAppearance),
   };
 }
 module.exports = { createMainWindowOwner };
