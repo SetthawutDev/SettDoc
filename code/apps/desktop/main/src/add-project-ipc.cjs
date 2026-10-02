@@ -24,7 +24,9 @@ function parseNotionPageId(notionRootUrl) {
   try {
     const parsed = new URL(notionRootUrl);
     if (parsed.protocol !== "https:"
-      || (parsed.hostname !== "notion.so" && parsed.hostname !== "www.notion.so")) {
+      || (parsed.hostname !== "notion.so"
+        && parsed.hostname !== "www.notion.so"
+        && parsed.hostname !== "app.notion.com")) {
       return null;
     }
 
