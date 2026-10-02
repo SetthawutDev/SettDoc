@@ -18,6 +18,7 @@ function harness(options = {}) {
       super(); windows.push(this); this.config = config; this.visible = config.show; this.destroyed = false;
       this.webContents = { isDestroyed: () => this.destroyed, send: (...args) => calls.push(["send", ...args]) };
     }
+    setBackgroundColor(color) { this.backgroundColor = color; }
     loadURL(url) { calls.push(["loadURL", url]); return Promise.resolve(); }
     loadFile(file) { calls.push(["loadFile", file]); return Promise.resolve(); }
     isDestroyed() { return this.destroyed; }
@@ -58,7 +59,8 @@ function harness(options = {}) {
   };
   const repository = { load: async () => settings };
   let initializes = 0;
-  const electron = { app, BrowserWindow: Window, Tray, ipcMain: { handle: (key, handler) => handlers.set(key, handler) },
+  const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: options.dark === true });
+  const electron = { nativeTheme, app, BrowserWindow: Window, Tray, ipcMain: { handle: (key, handler) => handlers.set(key, handler) },
     Menu: { buildFromTemplate: (template) => template, setApplicationMenu: (menu) => { electron.applicationMenu = menu; } },
     nativeImage: { createFromPath: (file) => ({ file, setTemplateImage: (value) => calls.push(["template", value]) }) } };
   const lifecycle = installApplicationLifecycle({ electron, platform: "darwin", initializeServices: async () => {
@@ -211,4 +213,28 @@ test("lifecycle IPC accepts only the owning main renderer and exact approved com
   assert.throws(() => validateLifecycleCommand({ type: "quit" }), TypeError);
   await h.handlers.get("docnest:lifecycle:perform")({ sender: h.windows[0].webContents }, { type: "cancel" });
   assert.equal(h.lifecycle.getSnapshot(), null);
+});
+
+for (const dark of [false, true]) test(`system appearance initializes ${dark ? "Dark" : "Light"} native window`, async () => {
+  const h = harness({ dark }); await h.lifecycle.start();
+  assert.equal(h.electron.nativeTheme.themeSource, "system");
+  assert.equal(h.windows[0].config.backgroundColor, dark ? "#121316" : "#f5f6f8");
+  assert.equal(h.windows[0].config.minWidth, 760); assert.equal(h.windows[0].config.minHeight, 600);
+});
+test("appearance tracks hidden operation and recreated windows without restarting services or menus", async () => {
+  const h = harness(); await h.lifecycle.start(); h.windows[0].hide();
+  h.electron.nativeTheme.shouldUseDarkColors = true; h.electron.nativeTheme.emit("updated");
+  assert.equal(h.windows[0].backgroundColor, "#121316"); assert.equal(h.windows[0].visible, false);
+  h.windows[0].destroyed = true; h.windows[0].emit("closed");
+  h.electron.nativeTheme.shouldUseDarkColors = false; h.electron.nativeTheme.emit("updated");
+  h.app.emit("activate"); assert.equal(h.windows[1].config.backgroundColor, "#f5f6f8");
+  assert.equal(h.initializes(), 1); assert.equal(h.coordinator.starts, 1); assert.equal(h.trays.length, 1);
+  assert.equal((await h.lifecycle.getMenuBar().refresh())[3].label, "Open App");
+  h.app.emit("will-quit"); assert.equal(h.electron.nativeTheme.listenerCount("updated"), 0);
+});
+test("login launch without a window uses latest appearance when first opened", async () => {
+  const h = harness({ login: true }); await h.lifecycle.start();
+  h.electron.nativeTheme.shouldUseDarkColors = true; h.electron.nativeTheme.emit("updated");
+  assert.equal(h.windows.length, 0); h.app.emit("activate");
+  assert.equal(h.windows[0].config.backgroundColor, "#121316"); assert.equal(h.initializes(), 1);
 });

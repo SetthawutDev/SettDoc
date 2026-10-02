@@ -5,11 +5,11 @@
 
 .dn-dialog-shell:has(.dn-change-storage) {
   width: min(100%, 620px);
-  overflow: hidden;
+  overflow-y: auto;
   padding: 0;
   background: var(--dn-color-chrome);
   border-color: var(--dn-color-border-active);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 70%);
+  box-shadow: var(--dn-shadow-dialog);
 }
 
 .dn-dialog-shell:has(.dn-change-storage) > h2 {
@@ -142,7 +142,7 @@
 
 .dn-change-storage__choice:has(input:disabled) {
   cursor: default;
-  opacity: .52;
+  color: var(--dn-color-text-tertiary);
 }
 
 .dn-change-storage__choice > input {

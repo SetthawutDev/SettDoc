@@ -13,7 +13,7 @@
   background: var(--dn-color-chrome);
   border: 1px solid color-mix(in srgb, var(--dn-color-border) 70%, transparent);
   border-radius: 8px;
-  box-shadow: 0 24px 50px rgb(0 0 0 / 65%);
+  box-shadow: var(--dn-shadow-dialog);
 }
 
 .dn-detailed-progress__titlebar {
@@ -27,29 +27,17 @@
   border-bottom: 1px solid var(--dn-color-border);
 }
 
-.dn-detailed-progress__traffic-lights {
-  display: flex;
-  width: 80px;
-  gap: 8px;
-}
 
-.dn-detailed-progress__traffic-lights span {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
 
-.dn-detailed-progress__traffic-lights span:nth-child(1) { background: #ff5f56; }
-.dn-detailed-progress__traffic-lights span:nth-child(2) { background: #ffbd2e; }
-.dn-detailed-progress__traffic-lights span:nth-child(3) { background: #27c93f; }
 
 .dn-detailed-progress__window-title {
-  position: absolute;
-  left: 50%;
+  min-width: 0;
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  transform: translateX(-50%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dn-detailed-progress__window-title span {

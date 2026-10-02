@@ -14,7 +14,7 @@ export function ActionFeedback({ feedback }: {
 }
 
 export function LoadFeedback({ error, retry, label }: { error: boolean; retry: () => void; label: string }) {
-  return <div data-theme="dark" role={error ? "alert" : "status"}>
+  return <div role={error ? "alert" : "status"}>
     {error ? `${label} could not be loaded. Try again.` : `Loading ${label}…`}
     {error ? <Button onClick={retry}>Try Again</Button> : null}
   </div>;
