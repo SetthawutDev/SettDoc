@@ -2,174 +2,434 @@
 
 ## Preflight
 
-- Confirm I24 is `done`.
-- Inspect every production surface and live service after I18–I24.
-- Do not redesign product flows or introduce new core features.
-- If a visible control depends on an undefined backend/product behavior, stop with `NEEDS_REVIEW` rather than inventing it.
+Before editing:
 
-## Goal
+```bash
+git status
+git branch --show-current
+git pull --ff-only origin main
+```
 
-Harden the production UI so every visible control has clear, safe, accessible interaction behavior.
+Confirm:
+
+- `I24` is complete.
+- branch is `main`.
+- working tree is clean.
+
+Read:
+
+```text
+AGENTS.md
+agents/integration/AGENTS.md
+```
+
+Inspect all production frontend surfaces and live services.
+
+If a visible control requires undefined product behavior or a new backend decision, stop with:
+
+```text
+NEEDS_REVIEW
+```
+
+Do not invent product behavior.
+
+---
+
+# Goal
+
+Harden the production UI so every interaction is:
+
+```text
+functional
+clear
+safe
+consistent
+accessible
+```
 
 Core rule:
 
 ```text
-Every visible control must:
-1. perform a real action, or
-2. clearly communicate why it is unavailable, or
-3. be removed from the production surface.
+Every visible control must either:
+
+1. perform a supported action;
+2. clearly explain why it is unavailable; or
+3. not appear in the production UI.
 ```
 
-This iteration is interaction/NFR hardening, not a visual redesign.
+I25 is interaction and NFR hardening.
 
-## Required audit
+Do not redesign the application.
 
-Audit production versions of at least:
+---
 
-- Dashboard;
-- Project Details;
-- Add Project;
-- Detailed Progress;
-- Conflict Resolution;
-- Remove Project;
-- Settings;
-- Change Storage.
+# Scope
 
-For every button, menu/action, radio, checkbox, form submission, dialog close/dismiss, and navigation control, verify:
+Audit production versions of:
 
-1. what happens immediately after activation;
-2. duplicate-click protection;
-3. state while work is pending;
-4. success feedback;
-5. failure feedback;
-6. recovery path;
-7. keyboard/focus behavior;
-8. whether the user can tell what happened.
+- Dashboard
+- Project Details
+- Add Project
+- Detailed Progress
+- Conflict Resolution
+- Remove Project
+- Settings
+- Change Storage
 
-Fix gaps found by this audit.
+Ignore mock/review-only surfaces unless they share components with production.
 
-## Interaction requirements
+---
 
-### Loading/pending
+# 1. Interaction audit
 
-Noticeable asynchronous operations must expose a pending state.
+For every production:
+
+```text
+button
+form
+checkbox
+radio
+dialog action
+close/dismiss action
+navigation action
+```
+
+verify:
+
+1. activation performs the intended action;
+2. immediate feedback is visible;
+3. duplicate activation is prevented;
+4. pending state is clear;
+5. success is understandable;
+6. failure is understandable;
+7. recovery is possible;
+8. keyboard behavior is correct.
+
+Fix gaps found during this audit.
+
+---
+
+# 2. Pending states
+
+Noticeable asynchronous actions must show pending state.
+
+Examples:
+
+```text
+validation
+settings changes
+sync commands
+conflict decisions
+project removal
+storage migration
+```
 
 While pending:
-- disable duplicate destructive/submission actions;
-- do not disable unrelated safe navigation unless required;
-- use existing button/progress patterns;
-- avoid fabricated percentages.
 
-### Success feedback
+- prevent duplicate submissions;
+- disable only incompatible controls;
+- keep unrelated safe actions usable;
+- use existing loading/progress patterns;
+- do not invent percentages or ETA.
 
-Add a small reusable success-feedback mechanism where an operation succeeds without an obvious navigation/state change.
+Prefer clear action labels such as:
 
-Prefer a lightweight accessible toast/status treatment.
+```text
+Validate → Validating…
+Save → Saving…
+Delete Local Files → Deleting…
+```
 
-Do not add a complex notification center.
+---
 
-Avoid redundant success toasts when the resulting screen/state already makes success unmistakable.
+# 3. Success feedback
 
-### Errors
+Do not add feedback when success is already obvious through navigation or state change.
 
-Replace generic/no-op failures with concise user-facing guidance:
+Examples that generally need no extra toast:
+
+```text
+Add Project → Dashboard
+Remove Project → Dashboard
+Change Storage → Settings
+```
+
+Use lightweight success feedback only when the result would otherwise be unclear.
+
+Examples:
+
+```text
+path copied
+pause/resume completed
+small settings mutation completed
+```
+
+Prefer one reusable accessible toast/status primitive.
+
+Do not create a notification system.
+
+---
+
+# 4. Error feedback
+
+Errors must tell the user:
 
 ```text
 what happened
-why, when safely knowable
-what the user can do next
+what they can do next
 ```
 
+Include a reason only when safely known.
+
 Never expose:
-- raw exception text;
-- IPC/preload terminology;
-- manifests/hashes/internal IDs;
-- credentials;
-- worker/daemon/debug details.
 
-### Disabled controls
+- raw exceptions
+- stack traces
+- IPC/preload terminology
+- manifests
+- hashes
+- internal IDs
+- credentials
+- native helper/debug details
 
-A disabled action whose reason is not obvious must have nearby helper text, accessible description, or equivalent explanation.
+Use concise product-level language.
+
+---
+
+# 5. Disabled controls
+
+Do not leave unexplained disabled actions.
+
+If the reason is not obvious, provide nearby helper text or an accessible description.
+
+Examples:
+
+```text
+Sync unavailable because storage is unavailable.
+Move Existing Mirrors unavailable because the original location is unavailable.
+```
 
 Do not rely on color alone.
 
-### Forms
+---
 
-- preserve entered values on recoverable validation failure;
+# 6. Forms
+
+Production forms must:
+
+- preserve input after recoverable failure;
 - show validation near the relevant field;
-- Enter triggers the safe intended primary action;
-- pending submission prevents duplicates;
-- invalid submission does not silently do nothing.
+- prevent duplicate submission;
+- support Enter for the intended primary action;
+- avoid silent failure;
+- preserve reasonable focus after validation errors.
 
-### Dialogs/destructive actions
+Do not introduce a new form framework.
 
-- Escape dismisses only when dismissal is safe;
-- destructive actions remain explicitly labeled;
-- pending destructive operations cannot be dismissed in a way that implies cancellation when cancellation is unsupported;
-- defaults remain the safe choice.
+---
 
-### Navigation consistency
+# 7. Dialog behavior
 
-Verify:
-- Back returns to the expected parent;
-- modal/surface completion returns to the documented origin;
+For every production dialog:
+
+- Escape dismisses only when safe;
+- active destructive work cannot be dismissed ambiguously;
+- close must not imply cancellation when cancellation is unsupported;
+- destructive actions remain explicit;
+- safe defaults remain unchanged.
+
+Important distinctions:
+
+```text
+Close Detailed Progress
+≠
+Cancel Sync
+```
+
+```text
+Later
+≠
+Resolve Conflict
+```
+
+---
+
+# 8. Navigation
+
+Verify these flows:
+
+```text
+Dashboard
+→ Project Details
+→ Dashboard
+```
+
+```text
+Dashboard
+→ Add Project
+→ Dashboard
+```
+
+```text
+Dashboard / Project Details
+→ Detailed Progress
+→ original surface
+```
+
+```text
+Dashboard / Project Details
+→ Conflict Resolution
+→ original surface
+```
+
+```text
+Project Details
+→ Remove Project
+→ Dashboard
+```
+
+```text
+Settings
+→ Change Storage
+→ Settings
+```
+
+Requirements:
+
 - closing Detailed Progress does not cancel sync;
-- Later in Conflict Resolution preserves unresolved state;
-- Remove Project completion returns to Dashboard;
-- Change Storage success returns to refreshed Settings;
-- Add Project success returns to Dashboard.
+- `Later` preserves unresolved conflict state;
+- failures remain on a useful recovery surface.
 
-### Empty states
+---
+
+# 9. Empty states
 
 Provide clear production empty states for:
+
 - zero projects;
-- no sync history where applicable;
-- empty mirror tree where legitimate.
+- no previous sync result;
+- empty project tree when valid.
+
+Where useful, state the next available action.
 
 Do not add marketing content.
 
-### Accessibility baseline
+---
 
-Ensure production controls provide:
-- semantic buttons/inputs;
-- visible keyboard focus;
+# 10. Accessibility baseline
+
+Ensure major production controls have:
+
+- semantic elements;
+- associated labels;
 - accessible names;
-- labels associated with inputs;
-- readable status text in addition to color;
-- safe Escape behavior;
+- visible keyboard focus;
 - keyboard activation;
-- reasonable contrast using existing design tokens.
+- text status in addition to color;
+- correct disabled semantics;
+- safe Escape behavior.
 
-Do not attempt a full WCAG certification in this task.
+Use existing design tokens.
 
-## Shared components
+Do not attempt full WCAG certification.
 
-Prefer fixing/reusing existing shared components rather than one-off behavior.
+---
 
-Create small shared primitives only when multiple surfaces genuinely need them, such as:
-- Toast/status feedback;
-- consistent pending Button treatment;
-- FormField/ErrorMessage;
-- accessible helper text.
+# 11. Shared components
 
-Do not create a new global state framework.
+Prefer improving existing components.
 
-## Testing
+Create a shared primitive only when multiple production surfaces need it.
 
-Add/strengthen renderer tests so production live flows cover:
+Allowed examples:
 
-1. all production-visible buttons have real handlers or intentional disabled explanations;
-2. duplicate submissions are guarded;
-3. pending states appear for async operations;
-4. success feedback appears where state/navigation does not already communicate success;
-5. failures provide actionable safe feedback;
-6. recoverable forms preserve input;
-7. Enter submits valid forms;
-8. Escape dismisses safe dialogs and cannot dismiss protected pending operations;
-9. navigation returns to correct origins;
-10. empty states render correctly;
-11. keyboard focus remains visible/usable for major flows;
-12. no user-facing internal/debug terminology is introduced.
+```text
+Toast / status feedback
+pending Button behavior
+FormField / ErrorMessage
+accessible helper text
+```
+
+Do not introduce:
+
+- global state framework
+- routing framework
+- notification framework
+- new design system
+
+---
+
+# 12. Preserve product behavior
+
+Do not change the functional semantics completed in I18–I24.
+
+Preserve:
+
+- sync behavior;
+- conflict behavior;
+- project removal safety;
+- Add Project rules;
+- storage migration rules;
+- filesystem ownership rules;
+- scheduler behavior.
+
+If UX work reveals a real implementation defect, make the smallest compatible fix and add regression coverage.
+
+If fixing it requires a new product decision:
+
+```text
+NEEDS_REVIEW
+```
+
+---
+
+# Tests
+
+Add or strengthen production renderer coverage for:
+
+## Controls
+
+1. production actions have real handlers;
+2. unavailable actions have clear context;
+3. duplicate submissions are blocked.
+
+## Pending / feedback
+
+4. async actions expose pending state;
+5. invisible successful actions expose feedback;
+6. failures provide recovery guidance.
+
+## Forms
+
+7. recoverable failures preserve input;
+8. Enter submits valid forms;
+9. invalid input does not silently submit.
+
+## Dialogs
+
+10. safe dialogs support Escape;
+11. active protected operations cannot be dismissed incorrectly;
+12. destructive defaults remain safe.
+
+## Navigation
+
+13. Add Project returns to Dashboard.
+14. Detailed Progress returns to its origin.
+15. Conflict Resolution returns to its origin.
+16. Remove Project returns to Dashboard.
+17. Change Storage returns to Settings.
+
+## Empty / accessibility
+
+18. zero-project state is clear.
+19. no-sync-history state is clear.
+20. empty project-tree state is clear.
+21. major controls have accessible names and labels.
+22. status is not communicated by color alone.
+
+---
+
+# Validation
 
 Run:
 
@@ -178,29 +438,65 @@ npm --prefix code/apps/desktop/renderer run test:run
 npm --prefix code/apps/desktop/renderer run build
 ```
 
-Also run relevant backend/integration tests for any contract behavior touched by UX fixes.
+Run relevant TypeScript/static checks.
 
-## Out of scope
+If backend contracts or behavior are touched, also run the affected backend/integration tests.
+
+Fix all I25 regressions before committing.
+
+---
+
+# Out of scope
 
 Do not implement:
-- system Light/Dark mode;
-- Menu Bar;
-- background quit lifecycle;
-- Start-at-Login architecture changes beyond fixing an already-wired control;
-- update installation/release engineering;
-- run-history browser;
-- logs/analytics;
-- new synchronization features;
-- new product workflows.
 
-## Completion
+- system Light/Dark mode
+- Menu Bar
+- background/quit lifecycle
+- new Start-at-Login architecture
+- latest-run persistence
+- update installation
+- release packaging
+- run-history browser
+- analytics/log viewer
+- new sync features
+- new product workflows
+- visual redesign
+
+Do not refactor unrelated code.
+
+---
+
+# Git workflow
+
+After validation:
+
+```bash
+git status
+git diff --stat
+```
+
+Stage only relevant changes.
 
 Recommended commit:
 
-```text
-feat(desktop): harden frontend interaction feedback
+```bash
+git commit -m "feat(desktop): harden frontend interaction feedback"
 ```
 
-Update `queue.yaml`: I25 → `done`.
+Push:
 
-Push `main`, then continue according to the queue runner.
+```bash
+git push
+```
+
+Do not force-push, rebase shared history, or merge unrelated branches.
+
+Update:
+
+```text
+queue.yaml
+I25 → done
+```
+
+Then continue according to the implementation queue rules.
