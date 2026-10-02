@@ -1,0 +1,194 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+const { SCHEDULER_INTERVALS } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function harness(options = {}) {
+  const settings = {
+    connection: { status: "connected" },
+    mainFolder: "/fake/mirror",
+    globallyPaused: false,
+    projects: [{ rootPageId: "root-a", relativeMirrorFolder: "a", paused: false }],
+    ...options.settings,
+  };
+  const repository = {
+    async load() { return settings; },
+    async getProject(key) { return settings.projects.find((project) => project.rootPageId === key) ?? null; },
+    async setGlobalPause(paused) { settings.globallyPaused = paused; },
+    async setProjectPause(key, paused) { (await this.getProject(key)).paused = paused; },
+  };
+  const calls = [];
+  const stateCalls = [];
+  const removals = [];
+  const clock = { value: Date.parse("2026-10-01T00:00:00Z"), now() { return this.value; } };
+  const timer = {
+    delay: null,
+    cleared: false,
+    setInterval(operation, delay) { this.operation = operation; this.delay = delay; return 1; },
+    clearInterval(handle) { assert.equal(handle, 1); this.cleared = true; },
+  };
+  const runtime = {
+    async getCommittedState(key) { stateCalls.push(key); return options.state ?? {}; },
+    async runProject(input) {
+      calls.push(input);
+      return options.run ? options.run(input) : { mode: input.mode, outcome: "success", removalCandidates: [] };
+    },
+    async applyRemovalCandidate(key, candidate) {
+      removals.push({ key, candidate });
+      return options.remove ? options.remove(candidate) : { status: "removed" };
+    },
+  };
+  const coordinator = createDesktopSyncCoordinator({
+    stateDirectory: "/fake/state",
+    repository,
+    runtime,
+    schedulerOptions: { clock, timer, ...options.schedulerOptions },
+  });
+  return { coordinator, calls, stateCalls, removals, settings, clock, timer };
+}
+
+test("automatic identities use the registered rootPageId for both fields", async () => {
+  const inputs = [];
+  const h = harness({ schedulerOptions: { syncRunner: { async run(input) {
+    inputs.push(input);
+    return { mode: input.mode, outcome: "success", removalCandidates: [] };
+  } } } });
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.equal(inputs.length, 1);
+  assert.equal(inputs[0].projectId, "root-a");
+  assert.equal(inputs[0].rootPageId, "root-a");
+  assert.equal(inputs[0].storageRoot, path.join(h.settings.mainFolder, "a"));
+  assert.deepEqual(h.stateCalls, ["root-a"]);
+});
+
+test("start discovers configured connected projects and uses the scheduler timer", async () => {
+  const h = harness();
+  await h.coordinator.start();
+  await h.coordinator.whenIdle();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].projectKey, "root-a");
+  assert.equal(h.calls[0].mode, "full");
+  assert.equal(h.timer.delay, SCHEDULER_INTERVALS.evaluationMs);
+  h.coordinator.stop();
+  assert.equal(h.timer.cleared, true);
+});
+
+test("disconnected connection yields no automatic work", async () => {
+  const h = harness({ settings: { connection: { status: "disconnected" } } });
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.stateCalls, []);
+});
+
+test("missing mainFolder yields no automatic work", async () => {
+  const h = harness({ settings: { mainFolder: null } });
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls, []);
+});
+
+for (const scope of ["global", "project"]) {
+  test(`${scope} pause clears pending automatic work without canceling the active writer`, async () => {
+    const gate = deferred();
+    const now = "2026-10-01T00:00:00Z";
+    const h = harness({ state: { lastFullReconciliationAt: now }, run: async (input) => {
+      await gate.promise;
+      return { mode: input.mode, outcome: "success", removalCandidates: [] };
+    } });
+    await h.coordinator.evaluate();
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls[0].mode, "incremental");
+    if (scope === "global") await h.coordinator.setGlobalAutomaticPaused(true);
+    else await h.coordinator.setProjectAutomaticPaused("root-a", true);
+    assert.equal(scope === "global" ? h.settings.globallyPaused : h.settings.projects[0].paused, true);
+    assert.equal(h.calls[0].signal.aborted, false);
+    gate.resolve();
+    await h.coordinator.whenIdle();
+    h.clock.value += SCHEDULER_INTERVALS.fullMs;
+    await h.coordinator.evaluate();
+    await h.coordinator.whenIdle();
+    assert.equal(h.calls.length, 1);
+    await h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+    assert.equal(h.calls.length, 2);
+  });
+}
+
+test("concurrent manual and automatic execution shares one writer and reports final state", async () => {
+  const gate = deferred();
+  const result = { mode: "full", outcome: "success", summary: { committed: 2 }, removalCandidates: [] };
+  const h = harness({ run: () => gate.promise });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", latestResult: null });
+  const first = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+  const second = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
+  assert.equal(first, second);
+  await h.coordinator.evaluate();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.coordinator.getProjectState("root-a").activity, "syncing");
+  gate.resolve(result);
+  assert.deepEqual(await first, result);
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", latestResult: result });
+});
+
+test("successful automatic Full applies each removal once and clears candidates", async () => {
+  const candidates = [{ projectId: "root-a", pageId: "one" }, { projectId: "root-a", pageId: "two" }];
+  const h = harness({ run: (input) => ({ mode: input.mode, outcome: "success", removalCandidates: candidates }) });
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.removals, candidates.map((candidate) => ({ key: "root-a", candidate })));
+  assert.equal(h.coordinator.getProjectState("root-a").latestResult.outcome, "success");
+  assert.deepEqual(h.coordinator.getProjectState("root-a").latestResult.removalCandidates, []);
+});
+
+for (const failure of ["status", "throw"]) {
+  test(`managed removal ${failure} failure produces partial_success and still attempts every candidate`, async () => {
+    const candidates = [{ pageId: "bad" }, { pageId: "good" }];
+    const h = harness({
+      run: () => ({ mode: "full", outcome: "success", removalCandidates: candidates }),
+      remove(candidate) {
+        if (candidate.pageId === "good") return { status: "removed" };
+        if (failure === "throw") throw new Error("removal failed");
+        return { status: "retained" };
+      },
+    });
+    const result = await h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+    assert.equal(result.outcome, "partial_success");
+    assert.deepEqual(result.removalCandidates, []);
+    assert.equal(h.removals.length, 2);
+    assert.equal(h.coordinator.getProjectState("root-a").latestResult, result);
+  });
+}
+
+test("cancelProject aborts the active runtime signal and clears the active writer", async () => {
+  const h = harness({ run: (input) => new Promise((resolve) => {
+    input.signal.addEventListener("abort", () => resolve({ outcome: "canceled", removalCandidates: [] }), { once: true });
+  }) });
+  assert.equal(h.coordinator.cancelProject("root-a"), false);
+  const running = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+  await Promise.resolve();
+  assert.equal(h.coordinator.cancelProject("root-a"), true);
+  assert.equal(h.calls[0].signal.aborted, true);
+  await running;
+  assert.equal(h.coordinator.getProjectState("root-a").activity, "idle");
+  assert.equal(h.coordinator.cancelProject("root-a"), false);
+});
+
+test("runtime rejection retains a failure result and allows a subsequent writer", async () => {
+  const h = harness({ run: () => { throw new Error("sync failed"); } });
+  await assert.rejects(h.coordinator.runProject({ projectKey: "root-a", mode: "full" }), /sync failed/);
+  assert.equal(h.coordinator.getProjectState("root-a").activity, "idle");
+  assert.equal(h.coordinator.getProjectState("root-a").latestResult.outcome, "failed");
+  await assert.rejects(h.coordinator.runProject({ projectKey: "root-a", mode: "full" }), /sync failed/);
+  assert.equal(h.calls.length, 2);
+});

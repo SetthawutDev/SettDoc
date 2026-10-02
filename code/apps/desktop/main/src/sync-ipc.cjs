@@ -1,11 +1,10 @@
 "use strict";
 
-const { app, ipcMain } = require("electron");
+const { ipcMain } = require("electron");
 const {
   SYNC_IPC_CHANNELS,
   validateSyncCommand,
 } = require("../../../../packages/shared-contracts/src/desktop-sync.cjs");
-const { createSyncRuntime } = require("./sync-runtime.cjs");
 
 let registered = false;
 
@@ -55,55 +54,25 @@ function mapLatestRun(result) {
   };
 }
 
-function failedLatestRun() {
-  return {
-    outcome: "failed",
-    completedAt: new Date().toISOString(),
-    counts: {
-      successful: 0,
-      skipped: 0,
-      failed: 1,
-    },
-    hasConflict: false,
-    retryAvailable: true,
-  };
-}
-
-function registerSyncIpc() {
+function registerSyncIpc({ syncCoordinator }) {
   if (registered) return;
   registered = true;
 
-  const runtime = createSyncRuntime({
-    stateDirectory: app.getPath("userData"),
-  });
-  const activeProjects = new Set();
-  const latestRuns = new Map();
-
   function getSnapshot(inputProjectKey) {
     const projectKey = validateProjectKey(inputProjectKey);
+    const state = syncCoordinator.getProjectState(projectKey);
     return {
       projectKey,
-      activity: activeProjects.has(projectKey) ? "syncing" : "idle",
-      latestRun: latestRuns.get(projectKey) ?? null,
+      activity: state.activity,
+      latestRun: state.latestResult === null ? null : mapLatestRun(state.latestResult),
     };
   }
 
   async function runProject(command) {
-    if (activeProjects.has(command.projectKey)) {
-      return getSnapshot(command.projectKey);
-    }
-
-    activeProjects.add(command.projectKey);
     try {
-      const result = await runtime.runProject({
-        projectKey: command.projectKey,
-        mode: command.mode,
-      });
-      latestRuns.set(command.projectKey, mapLatestRun(result));
+      await syncCoordinator.runProject({ projectKey: command.projectKey, mode: command.mode });
     } catch {
-      latestRuns.set(command.projectKey, failedLatestRun());
-    } finally {
-      activeProjects.delete(command.projectKey);
+      // The coordinator retains the failed result for the existing snapshot contract.
     }
     return getSnapshot(command.projectKey);
   }

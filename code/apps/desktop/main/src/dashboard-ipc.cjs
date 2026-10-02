@@ -25,7 +25,7 @@ async function isWritableDirectory(directoryPath) {
   }
 }
 
-function registerDashboardIpc() {
+function registerDashboardIpc({ syncCoordinator } = {}) {
   if (registered) return;
   registered = true;
 
@@ -70,7 +70,11 @@ function registerDashboardIpc() {
 
     switch (command.type) {
       case "setProjectPause":
-        await repository.setProjectPause(command.projectKey, command.paused);
+        if (syncCoordinator) {
+          await syncCoordinator.setProjectAutomaticPaused(command.projectKey, command.paused);
+        } else {
+          await repository.setProjectPause(command.projectKey, command.paused);
+        }
         break;
       case "copyProjectPath": {
         const projectPath = await getProjectPath(command.projectKey);

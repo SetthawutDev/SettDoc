@@ -8,6 +8,10 @@ const { registerProjectDetailsIpc } = require("./project-details-ipc.cjs");
 const { registerSettingsIpc } = require("./settings-ipc.cjs");
 const { registerSyncIpc } = require("./sync-ipc.cjs");
 
+const { createDesktopSyncCoordinator } = require("./sync-coordinator.cjs");
+
+let syncCoordinator;
+
 function createMainWindow() {
   const mainWindow = new BrowserWindow({
     width: 1200,
@@ -29,12 +33,14 @@ function createMainWindow() {
   }
 }
 
-app.whenReady().then(() => {
-  registerSettingsIpc();
+app.whenReady().then(async () => {
+  syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData") });
+  registerSettingsIpc({ syncCoordinator });
   registerAddProjectIpc();
-  registerDashboardIpc();
-  registerProjectDetailsIpc();
-  registerSyncIpc();
+  registerDashboardIpc({ syncCoordinator });
+  registerProjectDetailsIpc({ syncCoordinator });
+  registerSyncIpc({ syncCoordinator });
+  await syncCoordinator.start();
   createMainWindow();
 
   app.on("activate", () => {
@@ -42,6 +48,10 @@ app.whenReady().then(() => {
       createMainWindow();
     }
   });
+});
+
+app.on("before-quit", () => {
+  syncCoordinator?.stop();
 });
 
 app.on("window-all-closed", () => {
