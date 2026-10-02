@@ -1,3 +1,10 @@
 "use strict";
 
-// Intentionally empty. Renderer APIs will be exposed explicitly when IPC is added.
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("docnest", {
+  settings: {
+    getSnapshot: () => ipcRenderer.invoke("docnest:settings:get"),
+    perform: (command) => ipcRenderer.invoke("docnest:settings:perform", command),
+  },
+});
