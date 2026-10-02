@@ -18,6 +18,22 @@ declare global {
     | { type: "copyProjectPath"; projectKey: string }
     | { type: "openProjectFolder"; projectKey: string };
 
+  interface DocNestDesktopProjectDetailsSnapshot {
+    projectKey: string;
+    title: string;
+    notionRootUrl: string;
+    localPath: string | null;
+    paused: boolean;
+    connection: "connected" | "disconnected";
+    background: "running" | "paused";
+    storage: "available" | "unavailable";
+  }
+
+  type DocNestDesktopProjectDetailsCommand =
+    | { type: "setProjectPause"; paused: boolean }
+    | { type: "copyProjectPath" }
+    | { type: "openProjectFolder" };
+
   interface DocNestDesktopSettingsSnapshot {
     mainFolderPath: string | null;
     storageAvailable: boolean;
@@ -39,6 +55,15 @@ declare global {
         perform(
           command: DocNestDesktopDashboardCommand,
         ): Promise<DocNestDesktopDashboardSnapshot>;
+      };
+      projectDetails: {
+        getSnapshot(
+          projectKey: string,
+        ): Promise<DocNestDesktopProjectDetailsSnapshot>;
+        perform(
+          projectKey: string,
+          command: DocNestDesktopProjectDetailsCommand,
+        ): Promise<DocNestDesktopProjectDetailsSnapshot>;
       };
       settings: {
         getSnapshot(): Promise<DocNestDesktopSettingsSnapshot>;
