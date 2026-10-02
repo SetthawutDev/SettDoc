@@ -18,7 +18,15 @@ declare global {
     | { type: "copyProjectPath"; projectKey: string }
     | { type: "openProjectFolder"; projectKey: string };
 
+  interface DocNestDesktopProjectDetailsTreeNode {
+    key: string;
+    name: string;
+    kind: "folder" | "markdown";
+    children?: DocNestDesktopProjectDetailsTreeNode[];
+  }
+
   interface DocNestDesktopProjectDetailsSnapshot {
+    tree: DocNestDesktopProjectDetailsTreeNode[];
     projectKey: string;
     title: string;
     notionRootUrl: string;
@@ -30,6 +38,7 @@ declare global {
   }
 
   type DocNestDesktopProjectDetailsCommand =
+    | { type: "revealProjectFile"; nodeKey: string }
     | { type: "setProjectPause"; paused: boolean }
     | { type: "copyProjectPath" }
     | { type: "openProjectFolder" };

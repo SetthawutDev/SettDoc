@@ -38,6 +38,67 @@ async function isWritableDirectory(directoryPath) {
   }
 }
 
+function isInside(rootPath, targetPath) {
+  const relative = path.relative(rootPath, targetPath);
+  return relative.length > 0 && relative !== ".."
+    && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+async function statWithoutSymlinks(targetPath) {
+  const absolute = path.resolve(targetPath);
+  let current = path.parse(absolute).root;
+  let stats;
+  for (const part of absolute.slice(current.length).split(path.sep)) {
+    current = path.join(current, part);
+    try {
+      stats = await fs.lstat(current);
+    } catch (error) {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return null;
+      throw error;
+    }
+    if (stats.isSymbolicLink()) return null;
+  }
+  return stats;
+}
+
+async function readMirrorTree(rootPath, nodeKey = "") {
+  const directory = path.join(rootPath, nodeKey);
+  const stats = await statWithoutSymlinks(directory);
+  if (!stats?.isDirectory()) return [];
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return [];
+    throw error;
+  }
+  entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  const tree = [];
+  for (const entry of entries) {
+    if (entry.name === ".docnest" || entry.isSymbolicLink()) continue;
+    const key = nodeKey ? `${nodeKey}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      const children = await readMirrorTree(rootPath, key);
+      if (children.length > 0) {
+        tree.push({ key, name: entry.name, kind: "folder", children });
+      }
+    } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      const fileStats = await statWithoutSymlinks(path.join(rootPath, key));
+      if (fileStats?.isFile()) tree.push({ key, name: entry.name, kind: "markdown" });
+    }
+  }
+  return tree;
+}
+
+function resolveProjectRoot(project, settings) {
+  if (settings.mainFolder === null) return null;
+  const rootPath = path.join(settings.mainFolder, project.relativeMirrorFolder);
+  if (!isInside(path.resolve(settings.mainFolder), path.resolve(rootPath))) {
+    throw new Error("The project mirror root is unsafe.");
+  }
+  return rootPath;
+}
+
 function registerProjectDetailsIpc() {
   if (registered) return;
   registered = true;
@@ -58,8 +119,11 @@ function registerProjectDetailsIpc() {
     const { project, settings } = await getProjectAndSettings(projectKey);
     const storageAvailable = settings.mainFolder !== null
       && await isWritableDirectory(settings.mainFolder);
+    const rootPath = resolveProjectRoot(project, settings);
+    const tree = rootPath === null ? [] : await readMirrorTree(rootPath);
 
     return {
+      tree,
       projectKey: project.rootPageId,
       title: project.displayTitle,
       notionRootUrl: project.rootPageUrl,
@@ -100,6 +164,19 @@ function registerProjectDetailsIpc() {
         case "openProjectFolder": {
           const projectPath = await getProjectPath(normalizedProjectKey);
           if (projectPath !== null) await shell.openPath(projectPath);
+          break;
+        }
+        case "revealProjectFile": {
+          const { project, settings } = await getProjectAndSettings(normalizedProjectKey);
+          const rootPath = resolveProjectRoot(project, settings);
+          if (rootPath === null) throw new Error("The project mirror is unavailable.");
+          const targetPath = path.resolve(rootPath, command.nodeKey);
+          if (!isInside(path.resolve(rootPath), targetPath)) {
+            throw new Error("The project file path is unsafe.");
+          }
+          const stats = await statWithoutSymlinks(targetPath);
+          if (!stats?.isFile()) throw new Error("The project file is unavailable.");
+          shell.showItemInFolder(targetPath);
           break;
         }
         default:

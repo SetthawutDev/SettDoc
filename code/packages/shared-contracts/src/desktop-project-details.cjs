@@ -1,5 +1,7 @@
 "use strict";
 
+const path = require("node:path");
+
 const PROJECT_DETAILS_IPC_CHANNELS = Object.freeze({
   get: "docnest:project-details:get",
   perform: "docnest:project-details:perform",
@@ -21,6 +23,17 @@ function validateProjectDetailsCommand(command) {
   }
 
   switch (command.type) {
+    case "revealProjectFile": {
+      const key = command.nodeKey;
+      if (!hasExactKeys(command, ["type", "nodeKey"])
+        || typeof key !== "string" || key.trim().length === 0
+        || key.includes("\0") || key.includes("\\")
+        || path.posix.isAbsolute(key) || path.win32.isAbsolute(key)
+        || key.split("/").some((part) => part === ".." || part === ".docnest")) {
+        throw new TypeError("revealProjectFile requires a safe relative nodeKey.");
+      }
+      return command;
+    }
     case "setProjectPause":
       if (!hasExactKeys(command, ["type", "paused"])
         || typeof command.paused !== "boolean") {
