@@ -6,6 +6,7 @@ const { registerAddProjectIpc } = require("./add-project-ipc.cjs");
 const { registerDashboardIpc } = require("./dashboard-ipc.cjs");
 const { registerProjectDetailsIpc } = require("./project-details-ipc.cjs");
 const { registerSettingsIpc } = require("./settings-ipc.cjs");
+const { registerSyncIpc } = require("./sync-ipc.cjs");
 
 function createMainWindow() {
   const mainWindow = new BrowserWindow({
@@ -33,6 +34,7 @@ app.whenReady().then(() => {
   registerAddProjectIpc();
   registerDashboardIpc();
   registerProjectDetailsIpc();
+  registerSyncIpc();
   createMainWindow();
 
   app.on("activate", () => {
