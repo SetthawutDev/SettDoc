@@ -26,8 +26,8 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
   );
   const isActive = snapshot.phase === "moving" || snapshot.phase === "creatingFresh";
   const isSuccess = snapshot.phase === "moved" || snapshot.phase === "createdFresh";
-  const canMove = snapshot.phase !== "originalUnavailable" && !isActive && !isSuccess;
-  const canCreateFresh = snapshot.phase !== "invalidDestination" && !isActive && !isSuccess;
+  const canMove = !snapshot.recoveryRequired && snapshot.phase !== "invalidDestination" && snapshot.phase !== "originalUnavailable" && !isActive && !isSuccess;
+  const canCreateFresh = !snapshot.recoveryRequired && snapshot.phase !== "invalidDestination" && !isActive && !isSuccess;
   const selectedStrategy = preferredStrategy === "move" && canMove
     ? "move"
     : preferredStrategy === "fresh" && canCreateFresh
@@ -163,8 +163,10 @@ export function ChangeStorage({ snapshot, onCancel, onIntent }: ChangeStoragePro
         ) : null}
 
         {snapshot.phase === "failure" ? (
-          <Callout title="Storage Location Was Not Changed" tone="error">
-            The operation could not be completed. The original destination remains active.
+          <Callout title={snapshot.recoveryRequired ? "Storage Recovery Required" : "Storage Location Was Not Changed"} tone="error">
+            {snapshot.recoveryRequired
+              ? "Some mirrors could not be restored to the original folder. Sync remains blocked to protect your files. Check both displayed folders before restarting DocNest."
+              : "The operation could not be completed. The original destination remains active."}
           </Callout>
         ) : null}
 

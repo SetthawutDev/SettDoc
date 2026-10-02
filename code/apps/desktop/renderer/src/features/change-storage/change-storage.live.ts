@@ -1,0 +1,41 @@
+import type { ChangeStorageService, ChangeStorageSnapshot } from "./change-storage.types";
+export function createChangeStorageLiveService(
+  api: NonNullable<Window["docnest"]>["storageChange"],
+  onCompleted: () => void,
+): ChangeStorageService {
+  let cached: ChangeStorageSnapshot | null = null;
+  let pending = false;
+  const listeners = new Set<Parameters<ChangeStorageService["subscribe"]>[0]>();
+  function publish(snapshot: ChangeStorageSnapshot) {
+    cached = snapshot;
+    for (const listener of listeners) listener({ type: "snapshotChanged", snapshot });
+  }
+  return {
+    async getSnapshot() {
+      const state = await api!.getSnapshot();
+      if (!state) throw new Error("No storage change is pending.");
+      cached = state;
+      return state;
+    },
+    async perform(intent) {
+      if (pending || !cached || cached.recoveryRequired || !["choice", "failure", "originalUnavailable"].includes(cached.phase)) return;
+      pending = true;
+      publish({ ...cached, phase: intent.type === "moveExistingMirrors" ? "moving" : "creatingFresh" });
+      try {
+        const state = await api!.perform(intent);
+        if (state) {
+          publish(state);
+          if (state.phase === "moved" || state.phase === "createdFresh") {
+            await api!.perform({ type: "cancel" });
+            onCompleted();
+          }
+        }
+      } catch {
+        // Query the authoritative state after transport failure; do not claim rollback.
+        const state = await api!.getSnapshot().catch(() => null);
+        if (state) publish(state);
+      } finally { pending = false; }
+    },
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}

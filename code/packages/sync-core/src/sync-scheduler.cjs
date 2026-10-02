@@ -159,6 +159,7 @@ class SyncScheduler {
     );
     this.manualBurstLimit = positiveInteger(options.manualBurstLimit ?? 3, "manualBurstLimit");
 
+    this.quiescing = false;
     this.globalAutomaticPaused = false;
     this.projectAutomaticPaused = new Map();
     this.projects = new Map();
@@ -333,7 +334,7 @@ class SyncScheduler {
   }
 
   automaticPaused(projectId) {
-    return this.globalAutomaticPaused || this.projectAutomaticPaused.get(projectId) === true;
+    return this.quiescing || this.globalAutomaticPaused || this.projectAutomaticPaused.get(projectId) === true;
   }
 
   async readGlobalAutomaticPaused() {
@@ -434,7 +435,27 @@ class SyncScheduler {
       ? job : oldest);
   }
 
+  beginQuiescence() {
+    if (this.quiescing) throw new Error("Scheduler is already quiescing.");
+    this.quiescing = true;
+    this.pending = [];
+    for (const job of this.active.values()) {
+      job.cancelRequested = true;
+      job.controller.abort();
+    }
+    return {
+      wait: async () => {
+        await this.evaluationInFlight?.catch(() => {});
+        this.pending = [];
+        this.resolveIdle();
+        await this.whenIdle();
+      },
+      release: () => { this.quiescing = false; },
+    };
+  }
+
   dispatch() {
+    if (this.quiescing) { this.resolveIdle(); return; }
     while (this.active.size < this.maxConcurrentProjects) {
       const job = this.nextRunnableJob();
       if (!job) break;

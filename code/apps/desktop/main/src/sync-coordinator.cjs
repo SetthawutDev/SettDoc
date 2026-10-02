@@ -13,11 +13,15 @@ function createDesktopSyncCoordinator(options = {}) {
   const runtime = options.runtime ?? createSyncRuntime({ stateDirectory: options.stateDirectory, repository });
   const activeRuns = new Map();
   const latestRuns = new Map();
+  let storageChanging = false;
+  const storageError = () => Object.assign(new Error("Storage is being changed."), { code: "STORAGE_BUSY" });
+  const registrationOperations = new Set();
   const removalBarriers = new Set();
   const removedProjects = new Set();
   const removingError = () => Object.assign(new Error("The project is being removed."), { code: "PROJECT_REMOVING" });
 
   function executeProject({ projectKey, mode, signal }) {
+    if (storageChanging) return Promise.reject(storageError());
     if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
     if (removedProjects.has(projectKey)) {
       return repository.getProject(projectKey).then((project) => {
@@ -86,6 +90,7 @@ function createDesktopSyncCoordinator(options = {}) {
     projectProvider: {
       async listProjects() {
         const settings = await repository.load();
+        if (storageChanging) return [];
         if (settings.connection.status !== "connected" || settings.mainFolder === null) return [];
         return settings.projects.filter((project) => !removalBarriers.has(project.rootPageId)).map((project) => ({
           projectId: project.rootPageId,
@@ -123,6 +128,7 @@ function createDesktopSyncCoordinator(options = {}) {
     },
     runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
     retryProject(projectKey) {
+      if (storageChanging) return Promise.reject(storageError());
       if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
       const active = activeRuns.get(projectKey);
       if (active) return active.promise;
@@ -151,7 +157,46 @@ function createDesktopSyncCoordinator(options = {}) {
       active.controller.abort();
       return true;
     },
+    withProjectRegistration(operation) {
+      if (storageChanging) return Promise.reject(storageError());
+      const promise = Promise.resolve().then(operation);
+      registrationOperations.add(promise);
+      return promise.finally(() => registrationOperations.delete(promise));
+    },
+    async withStorageChange(operation) {
+      if (storageChanging || removalBarriers.size > 0) throw storageError();
+      storageChanging = true;
+      let barrier;
+      let schedulerBarrier;
+      let recoveryRequired = false;
+      try {
+        barrier = runtime.beginStorageChange();
+        schedulerBarrier = scheduler.beginQuiescence();
+        for (const [projectKey, active] of activeRuns) {
+          scheduler.cancel(projectKey);
+          active.cancelRequested = true;
+          active.controller.abort();
+        }
+        await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
+        await barrier.wait();
+        await Promise.allSettled([...registrationOperations]);
+        await schedulerBarrier.wait();
+        return await operation();
+      } catch (error) {
+        recoveryRequired = error?.storageRecoveryRequired === true;
+        throw error;
+      } finally {
+        // Do not let writers recreate old mirror paths if compensation was blocked.
+        if (!recoveryRequired) {
+          barrier?.release();
+          storageChanging = false;
+          schedulerBarrier?.release();
+        }
+      }
+    },
+    isStorageChanging: () => storageChanging,
     async withProjectRemoval(projectKey, operation) {
+      if (storageChanging) throw storageError();
       if (removalBarriers.has(projectKey)) throw removingError();
       removalBarriers.add(projectKey);
       let previousPaused;

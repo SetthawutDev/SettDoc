@@ -14,7 +14,7 @@ tasks:
 
   - id: I24
     title: Storage Location and Coordination
-    status: queued
+    status: done
     depends_on: [I23]
     prepared_against: 43958615b18d9028d891a5ed419e775bfa9fbad8
     prompt: agents/integration/implementation-queue/I24-storage-location-and-coordination.md

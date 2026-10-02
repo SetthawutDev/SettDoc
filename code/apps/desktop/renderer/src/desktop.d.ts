@@ -150,6 +150,10 @@ declare global {
 
   interface Window {
     docnest?: {
+      storageChange?: {
+        getSnapshot(): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;
+        perform(command: { type: "selectCandidate" | "moveExistingMirrors" | "createFreshMirrors" | "cancel" }): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;
+      };
       conflicts: DocNestDesktopConflictsApi;
       addProject: {
         getSnapshot(): Promise<DocNestDesktopAddProjectSnapshot>;

@@ -1,3 +1,5 @@
+import { ChangeStorageController } from "../features/change-storage";
+import { createChangeStorageLiveService } from "../features/change-storage/change-storage.live";
 import { useMemo, useState } from "react";
 import { createRemoveProjectLiveService, RemoveProjectController } from "../features/remove-project";
 import {
@@ -36,10 +38,14 @@ type AppSurface =
   | { type: "project"; projectKey: string }
   | { type: "removeProject"; projectKey: string }
   | { type: "settings" }
+  | { type: "changeStorage" }
   | { type: "progress"; projectKey: string; origin: "dashboard" | "project" };
 
 export function DocNestApp() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
+  const storageService = useMemo(() => window.docnest?.storageChange
+    ? createChangeStorageLiveService(window.docnest.storageChange, () => setSurface({ type: "settings" }))
+    : null, []);
   const conflictService = useMemo(() => {
     if (surface.type !== "conflict" || !window.docnest?.conflicts) return null;
     return createConflictResolutionLiveService(surface.projectKey, window.docnest.conflicts, () =>
@@ -88,7 +94,7 @@ export function DocNestApp() {
         ? createSettingsLiveService(window.docnest.settings)
         : settingsMockService
     ),
-    [],
+    [surface.type],
   );
   const dashboardService = useMemo(
     () =>
@@ -133,10 +139,19 @@ export function DocNestApp() {
     );
   }
 
+  if (surface.type === "changeStorage" && storageService) {
+    return <ChangeStorageController service={storageService} onCancel={() => {
+      void window.docnest!.storageChange!.perform({ type: "cancel" }).then(() => setSurface({ type: "settings" }));
+    }} />;
+  }
+
   if (surface.type === "settings") {
     return (
       <SettingsController
         service={settingsService}
+        onStorageSelected={async () => {
+          if (await window.docnest?.storageChange?.getSnapshot()) setSurface({ type: "changeStorage" });
+        }}
         onBack={() => setSurface({ type: "dashboard" })}
       />
     );
