@@ -11,6 +11,12 @@ const {
 const {
   SettingsRepository,
 } = require("../../../../packages/storage/src/settings-repository.cjs");
+const {
+  MacOSKeychainCredentialStore,
+} = require("../../../../packages/platform-macos/src/macos-keychain-credential-store.cjs");
+const {
+  createSecurityCommandExecutor,
+} = require("../../../../packages/platform-macos/src/security-command-executor.cjs");
 
 let registered = false;
 
@@ -25,6 +31,38 @@ async function isWritableDirectory(directoryPath) {
   }
 }
 
+async function validateNotionConnection(token) {
+  try {
+    const response = await globalThis.fetch("https://api.notion.com/v1/users/me", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Notion-Version": "2026-03-11",
+      },
+    });
+    if (!response.ok) return { ok: false };
+
+    const body = await response.json();
+    if (body === null || typeof body !== "object" || Array.isArray(body)
+      || body.type !== "bot"
+      || body.bot === null || typeof body.bot !== "object" || Array.isArray(body.bot)
+      || typeof body.bot.workspace_id !== "string"
+      || body.bot.workspace_id.length === 0) {
+      return { ok: false };
+    }
+
+    return {
+      ok: true,
+      workspaceId: body.bot.workspace_id,
+      workspaceName: typeof body.bot.workspace_name === "string"
+        ? body.bot.workspace_name
+        : null,
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function registerSettingsIpc() {
   if (registered) return;
   registered = true;
@@ -32,6 +70,11 @@ function registerSettingsIpc() {
   const repository = new SettingsRepository({
     stateDirectory: app.getPath("userData"),
   });
+  const credentialStore = new MacOSKeychainCredentialStore({
+    executor: createSecurityCommandExecutor(),
+  });
+  let workspaceName = null;
+  let connectionValidation = "idle";
 
   async function getSnapshot() {
     const settings = await repository.load();
@@ -43,6 +86,9 @@ function registerSettingsIpc() {
       globallyPaused: settings.globallyPaused,
       startAtLogin: settings.startAtLogin,
       appVersion: app.getVersion(),
+      connectionStatus: settings.connection.status,
+      workspaceName,
+      connectionValidation,
     };
   }
 
@@ -51,6 +97,21 @@ function registerSettingsIpc() {
     const command = validateSettingsCommand(input);
 
     switch (command.type) {
+      case "validateNotionToken": {
+        const validation = await validateNotionConnection(command.token);
+        if (validation.ok === false) {
+          connectionValidation = "invalidReplacement";
+          break;
+        }
+        await credentialStore.storeToken(command.token);
+        await repository.setConnectionMetadata({
+          status: "connected",
+          workspaceId: validation.workspaceId,
+        });
+        workspaceName = validation.workspaceName;
+        connectionValidation = "idle";
+        break;
+      }
       case "setStartAtLogin":
         app.setLoginItemSettings({ openAtLogin: command.enabled });
         await repository.setStartAtLogin(command.enabled);
