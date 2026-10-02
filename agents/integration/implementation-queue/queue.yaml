@@ -1,5 +1,6 @@
 schema_version: 1
 workflow: docnest-core-completion
+session_policy: one_task_per_codex_session
 
 tasks:
   - id: I23
