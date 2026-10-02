@@ -1,219 +1,467 @@
 # I24 — Storage Location and Coordination
 
-## Preflight
+## Baseline
 
 Before editing:
 
-- Confirm `I23` is complete on current `main`.
-- Read current Settings, Change Storage UI-08, sync coordinator/runtime, storage safety, and project registry code.
-- Verify the current product still uses one shared `mainFolder` plus per-project `relativeMirrorFolder`.
-- If I23 materially changed storage identity or project registration semantics, stop with `NEEDS_REVIEW`.
+```bash
+git status
+git branch --show-current
+git pull --ff-only origin main
+```
 
-Do not access external requirements. This file is authoritative for I24 behavior.
+Confirm:
 
-## Goal
+- `I23` is complete.
+- branch is `main`.
+- working tree is clean.
 
-Make Change Storage Location a real production flow and coordinate it safely with project operations.
+Read:
+
+```text
+AGENTS.md
+agents/integration/AGENTS.md
+```
+
+Then inspect the current:
+
+- Settings storage flow
+- UI-08 Change Storage
+- sync coordinator/runtime
+- project registry
+- storage/filesystem safety code
+
+If I23 materially changed project storage identity or folder semantics, stop with `NEEDS_REVIEW`.
+
+---
+
+# Goal
+
+Make **Change Storage Location** fully functional in production.
 
 Required flow:
 
 ```text
 Settings
 → Change Storage Location
-→ native macOS folder picker
-→ validate candidate without changing current configuration
+→ native folder picker
+→ validate candidate
 → UI-08
    ├─ Move Existing Mirrors
    └─ Create Fresh Mirrors
-→ success
-→ Settings/Dashboard use new main folder
+→ complete safely
+→ refresh Settings
 ```
 
-The currently configured folder must remain authoritative until the chosen operation reaches its safe commit point.
+The current `mainFolder` remains authoritative until the storage change reaches its safe commit point.
 
-## Current known gap
+---
+
+# Current gaps
 
 At the prepared baseline:
 
-- Settings `chooseMainFolder` immediately writes `mainFolder`.
+- Settings immediately writes `mainFolder` after folder selection.
 - UI-08 exists only as frontend/mock behavior.
-- `DocNestApp` does not route to a live Change Storage surface.
-- I22 introduced project-operation quiescing/barriers; reuse or minimally generalize those concepts rather than creating a second large coordination framework.
+- `DocNestApp` does not route to a live UI-08 flow.
+- I22 already introduced project-operation quiescing/barriers.
 
-## Required behavior
+Reuse the existing coordination model where practical.
 
-### 1. Stage, do not immediately persist, a replacement folder
+Do not create a second large operation-management system.
 
-When Settings chooses a new folder while a current main folder already exists:
+---
 
-- open the native directory picker;
-- canonicalize and validate the selected directory;
-- require it to exist, be a writable directory, and be safe;
-- reject the same folder;
-- reject old/new ancestor-descendant relationships that could make migration recursive or ambiguous;
-- do not change `settings.mainFolder` yet;
-- expose a pending storage-change snapshot for UI-08.
+# 1. Stage the new storage location
+
+When changing an existing storage location:
+
+1. open the native macOS folder picker;
+2. canonicalize the selected directory;
+3. validate that it:
+   - exists;
+   - is a directory;
+   - is writable;
+   - is safe;
+4. reject:
+   - the current folder;
+   - ancestor/descendant relationships between old and new roots;
+5. store it only as a pending candidate.
+
+Do **not** update:
+
+```text
+settings.mainFolder
+```
+
+during folder selection.
 
 Canceling the picker changes nothing.
 
-Initial setup where no main folder exists may keep the existing simple setup behavior if that is still required by Add Project; do not force a migration dialog when there is no existing storage pool.
+If no main folder is configured yet, the existing initial-storage setup may remain simple and does not need UI-08.
 
-### 2. Production UI-08
+---
 
-Create the live Change Storage service and production navigation.
+# 2. Wire production UI-08
 
-Settings:
+Create the live Change Storage service and navigation.
+
+Required flow:
+
 ```text
-Change Storage Location
-→ picker succeeds
-→ UI-08 opens
+Settings
+→ Change Storage Location
+→ valid candidate selected
+→ UI-08
 ```
 
-UI-08 already defines:
-- current path;
-- new path;
-- Move Existing Mirrors;
-- Create Fresh Mirrors;
-- moving/creating progress;
-- success/failure states.
+UI-08 already supports:
+
+```text
+Move Existing Mirrors
+Create Fresh Mirrors
+moving
+creatingFresh
+moved
+createdFresh
+failure states
+```
 
 Do not redesign UI-08.
 
-Cancel before execution clears the pending candidate and leaves configuration unchanged.
+Cancel before starting an operation must:
 
-After success, return to Settings with refreshed state.
+```text
+discard pending candidate
+→ preserve current mainFolder
+→ return to Settings
+```
 
-### 3. Global storage-change barrier
+After success:
 
-Storage migration must coordinate all configured projects.
+```text
+return to Settings
+→ refresh storage state
+```
 
-During an active storage change:
+---
 
-- no new manual sync may start;
-- no retry may start;
-- automatic work must not start;
-- conflict resolution and other filesystem-writing project operations must not race migration;
-- active runs are canceled and drained before filesystem migration begins.
+# 3. Coordinate storage changes globally
 
-Preserve the user's previous global/project pause settings and restore them if the operation fails before committing the new storage configuration.
+A storage change affects every configured project.
 
-Reuse/refactor I22 coordination where clean. Do not build a general job-orchestration subsystem.
+Before migration starts:
 
-### 4. Move Existing Mirrors
+```text
+block new project operations
+→ pause automatic work
+→ cancel active sync runs
+→ wait for active project filesystem operations to finish
+→ perform storage operation
+```
 
-Move means relocating the existing local project mirror directories, including user-created or modified content inside those project directories. This operation is not managed-file cleanup.
+While migration is active, block:
 
-Safety requirements:
+- manual sync
+- retry
+- automatic sync
+- conflict-resolution writes
+- other project filesystem mutations
 
-- derive source/target project paths from registered configuration only;
-- renderer never supplies filesystem paths to mutate;
-- do not merge a project into an already-existing target directory;
-- do not overwrite arbitrary files at the destination;
-- do not follow unsafe symlinks outside controlled paths;
-- preserve all bytes/content inside the project mirror, including unmanaged user files;
-- do not change `mainFolder` until all projects are safely staged/relocated;
-- on pre-commit failure, keep the old configuration authoritative and preserve the old mirrors;
-- use rollback/staging where necessary to avoid a half-configured pool;
-- cross-volume moves must either be handled safely or fail while preserving the original configuration and data.
+Reuse or minimally generalize I22 coordination.
 
-After the new pool is safely usable:
-- persist the new `mainFolder`;
-- old locations may be cleaned only when doing so is proven safe;
-- never treat deletion of arbitrary neighboring files in the old main folder as part of migration.
+Preserve previous global/project pause states and restore them if the operation fails before the configuration commit point.
 
-Do not rename project-relative folders in I24.
+Do not redesign the scheduler.
 
-### 5. Create Fresh Mirrors
+---
 
-Create Fresh means:
+# 4. Move Existing Mirrors
 
-- old project mirror directories remain untouched;
-- validate that each target relative project directory at the new main folder is safe and does not collide with existing filesystem content;
-- quiesce current project operations;
-- switch `mainFolder` to the new validated folder at a safe commit point;
-- start one Full sync for each configured project using the existing coordinator;
-- do not invent fake latest-run results;
-- do not rollback the storage setting merely because a subsequently started Full sync fails;
-- normal live sync state reports those failures.
+`Move Existing Mirrors` relocates the **entire existing project directories**.
 
-Do not wait for every Full sync to finish before allowing the storage-change UI to complete unless the current architecture already provides a simple bounded way to do so.
+This is not managed-file cleanup.
 
-### 6. Failure behavior
+Preserve:
 
-Before the configuration commit point:
-- old `mainFolder` remains configured;
-- project registry remains intact;
-- previous pause state is restored;
-- UI-08 reports a safe failure/original-unavailable state.
+- DocNest-managed files
+- locally modified files
+- unmanaged files
+- user-created nested content
+- conflict-protected files
+- `.docnest` state belonging to the mirror
 
-After the configuration commit point:
-- do not falsely claim the old configuration is still active;
-- report truthful safe status and preserve data.
+Derive source and target paths only from:
 
-No raw filesystem/internal error codes in renderer text.
+```text
+registered project configuration
++ current mainFolder
++ pending new mainFolder
+```
 
-### 7. Contract/security
+Renderer must never provide filesystem paths to move.
 
-Add the smallest dedicated desktop contract needed for staged storage change and UI-08 actions.
+## Safety requirements
+
+Do not:
+
+- merge into an existing target project directory;
+- overwrite target files;
+- recursively delete unrelated content;
+- follow unsafe symlinks outside controlled roots;
+- change `mainFolder` before all project moves are safely prepared.
+
+If a target project directory already exists:
+
+```text
+fail safely
+→ preserve old configuration
+```
+
+If migration fails before commit:
+
+```text
+old mainFolder remains authoritative
+→ existing mirrors remain usable
+```
+
+Use staging/rollback where needed to prevent a half-migrated pool.
+
+For cross-volume moves:
+
+```text
+either implement a verified safe move
+or fail without changing configuration/data
+```
+
+Do not rename `relativeMirrorFolder`.
+
+---
+
+# 5. Create Fresh Mirrors
+
+`Create Fresh Mirrors` must leave all existing mirrors untouched.
+
+Required flow:
+
+```text
+validate target folder
+→ validate all target project paths are unused
+→ quiesce project operations
+→ commit new mainFolder
+→ start one Full sync per configured project
+```
+
+Do not overwrite existing filesystem content at target project paths.
+
+Old mirrors remain unchanged.
+
+After `mainFolder` is successfully committed, start:
+
+```text
+Full sync
+```
+
+for each configured project using the existing coordinator.
+
+Do not:
+
+- create fake run history;
+- rollback the new storage location because a later Full sync fails;
+- create another first-sync implementation.
+
+The storage-change UI does not need to wait for all Full syncs to finish.
+
+Normal Dashboard/Project sync state should show those runs.
+
+---
+
+# 6. Commit-point behavior
+
+Before the storage configuration is committed:
+
+```text
+old mainFolder stays active
+project registry unchanged
+pause state recoverable
+```
+
+After the new configuration is committed:
+
+```text
+new mainFolder is authoritative
+```
+
+Do not display misleading messages claiming the old storage is still active after commit.
+
+Failures should expose only safe user-facing information.
+
+Never show raw:
+
+- filesystem errors
+- internal error codes
+- IPC details
+- manifest data
+- internal paths not already intentionally visible
+
+---
+
+# 7. Desktop contract
+
+Add the smallest dedicated contract needed for:
+
+```text
+select candidate folder
+get pending storage-change state
+move existing mirrors
+create fresh mirrors
+cancel pending change
+```
 
 Validate exact command shapes.
 
-Never accept arbitrary source/target project paths from renderer input.
+Renderer may choose an action but must not supply mutation paths.
 
-## Tests
+---
 
-Add focused coverage for at least:
+# 8. Duplicate-action protection
 
-1. picker cancellation changes nothing;
-2. invalid/unwritable replacement is rejected;
-3. same folder is rejected;
-4. ancestor/descendant old/new storage roots are rejected;
-5. candidate selection does not immediately persist `mainFolder`;
-6. Settings opens live UI-08 after valid selection;
-7. UI-08 Cancel preserves old configuration;
-8. active project sync is canceled/drained before migration;
-9. new manual/retry/automatic work is blocked during migration;
-10. Move preserves modified and unmanaged files;
-11. Move does not overwrite an existing target project directory;
-12. Move failure before commit leaves old configuration/data authoritative;
-13. successful Move updates `mainFolder`;
-14. Create Fresh leaves old mirrors unchanged;
-15. Create Fresh rejects target directory collisions;
-16. Create Fresh updates `mainFolder` and starts exactly one Full run per configured project;
-17. Full-sync failure after Create Fresh does not rollback project registration/storage selection;
-18. previous pause state is restored on pre-commit failure;
-19. duplicate migration submissions are guarded;
-20. successful UI-08 flow returns to refreshed Settings.
+Only one storage migration may run at a time.
 
-Run focused backend/integration tests plus:
+Repeated clicks such as:
+
+```text
+Move Existing Mirrors × 3
+Create Fresh Mirrors × 2
+```
+
+must not start duplicate operations.
+
+Disable incompatible controls while migration is active.
+
+---
+
+# Tests
+
+Add focused coverage for:
+
+## Candidate selection
+
+1. picker cancel changes nothing.
+2. invalid/unwritable directory is rejected.
+3. current folder is rejected.
+4. ancestor/descendant storage roots are rejected.
+5. selecting a candidate does not update `mainFolder`.
+
+## Navigation / UI-08
+
+6. valid selection opens production UI-08.
+7. cancel discards candidate and preserves old storage.
+8. success returns to refreshed Settings.
+9. duplicate migration submissions are blocked.
+
+## Coordination
+
+10. active sync is canceled and drained.
+11. new manual sync is blocked.
+12. retry is blocked.
+13. automatic work does not start.
+14. filesystem-writing conflict operations cannot race migration.
+15. previous pause state is restored on pre-commit failure.
+
+## Move Existing Mirrors
+
+16. managed files survive.
+17. modified files survive.
+18. unmanaged files survive.
+19. target collisions fail safely.
+20. failed move preserves old configuration and mirrors.
+21. successful move updates `mainFolder`.
+22. project-relative folder names remain unchanged.
+
+## Create Fresh Mirrors
+
+23. old mirrors remain untouched.
+24. target collisions are rejected.
+25. new `mainFolder` is committed safely.
+26. exactly one Full sync starts per configured project.
+27. later Full-sync failure does not rollback storage configuration.
+
+---
+
+# Validation
+
+Run focused tests for:
+
+- Settings IPC/contracts
+- storage-change runtime
+- coordinator/barriers
+- filesystem migration
+- UI-08 live service/navigation
+
+Then run:
 
 ```bash
 npm --prefix code/apps/desktop/renderer run test:run
 npm --prefix code/apps/desktop/renderer run build
 ```
 
-Run syntax/type checks for changed CommonJS/TypeScript and any native code changed.
+Run relevant CommonJS/TypeScript syntax and type checks.
 
-## Out of scope
+Run native filesystem tests if native code is changed.
+
+Fix every regression introduced by I24.
+
+---
+
+# Out of scope
 
 Do not implement:
-- root-title folder renaming;
-- migration of old project naming conventions;
-- Menu Bar/background quit lifecycle;
-- latest-run persistence;
-- Light/Dark theme work;
-- update/release packaging;
-- broad scheduler redesign;
-- I25 UX hardening beyond what is required to make UI-08 functional.
 
-## Completion
+- root-title folder renaming
+- migration of existing naming conventions
+- general queue/scheduler redesign
+- Menu Bar
+- quit/background lifecycle
+- latest-run persistence
+- Light/Dark theme work
+- update/release packaging
+- general I25 UX hardening
+
+Do not refactor unrelated modules.
+
+---
+
+# Git workflow
+
+After validation:
+
+```bash
+git status
+git diff --stat
+```
+
+Stage only relevant files.
 
 Recommended commit:
 
-```text
-feat(desktop): wire safe storage relocation
+```bash
+git commit -m "feat(desktop): wire safe storage relocation"
 ```
 
-Update `queue.yaml`: I24 → `done`.
+Push:
 
-Then push `main` and continue only according to the queue runner rules.
+```bash
+git push
+```
+
+Do not force-push, rebase shared history, or merge unrelated branches.
+
+Update:
+
+```text
+queue.yaml
+I24 → done
+```
+
+Then continue only according to the implementation queue rules.
