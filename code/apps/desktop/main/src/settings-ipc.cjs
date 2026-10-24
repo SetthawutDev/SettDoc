@@ -2,6 +2,7 @@
 
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
+const { createNotionRequest } = require("./sync-runtime.cjs");
 const { app, clipboard, ipcMain } = require("electron");
 const {
   SETTINGS_IPC_CHANNELS,
@@ -32,16 +33,8 @@ async function isWritableDirectory(directoryPath) {
 
 async function validateNotionConnection(token) {
   try {
-    const response = await globalThis.fetch("https://api.notion.com/v1/users/me", {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Notion-Version": "2026-03-11",
-      },
-    });
-    if (!response.ok) return { ok: false };
-
-    const body = await response.json();
+    const request = createNotionRequest(globalThis.fetch, token);
+    const body = await request("https://api.notion.com/v1/users/me");
     if (body === null || typeof body !== "object" || Array.isArray(body)
       || body.type !== "bot"
       || body.bot === null || typeof body.bot !== "object" || Array.isArray(body.bot)

@@ -1,0 +1,76 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const os = require("node:os");
+const { execFileSync } = require("node:child_process");
+const { prepareStage, buildHelper, builderConfiguration, stage, architectures, targetArchitecture } = require("../../code/apps/desktop/packaging/build.cjs");
+const { verifyTree, filesIn } = require("../../code/apps/desktop/packaging/verify.cjs");
+const { resolvePackagedHelper } = require("../../code/apps/desktop/main/src/packaged-helper.cjs");
+const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
+const { createMainWindowOwner } = require("../../code/apps/desktop/main/src/main-window.cjs");
+
+test("production stage is generated from source and contains closed runtime dependencies", async () => {
+  await prepareStage(); await verifyTree(stage);
+  const files = await filesIn(stage);
+  assert.ok(files.every((name) => !/node_modules|tests\/|agents\/|views\/|\.env|native\//.test(name)));
+  for (const name of ["package-stage", "release", "build/native"]) {
+    execFileSync("git", ["check-ignore", `code/apps/desktop/${name}/fixture`]);
+  }
+});
+test("local configuration uses explicit non-release identity, version and external helper", () => {
+  for (const arch of ["arm64", "x64"]) {
+    const config = builderConfiguration(arch);
+    assert.equal(config.appId, "dev.docnest.local"); assert.equal(config.productName, "DocNest");
+    assert.ok(config.artifactName.includes(require("../../code/apps/desktop/package.json").version));
+    assert.ok(config.extraResources[0].from.includes(`/native/${arch}/`));
+    assert.equal(config.extraResources[0].to, "native/docnest-safe-filesystem");
+    assert.equal(config.mac.identity, null); assert.equal(config.mac.notarize, false); assert.equal(config.publish, null);
+    assert.deepEqual(config.mac.binaries, ["Contents/Resources/native/docnest-safe-filesystem"]);
+  }
+  assert.throws(() => targetArchitecture("universal"));
+});
+test("helpers are executable thin binaries built for both requested architectures", async () => {
+  for (const arch of ["arm64", "x64"]) {
+    const helper = await buildHelper(arch);
+    await fs.access(helper, require("node:fs").constants.X_OK);
+    assert.equal(execFileSync("/usr/bin/lipo", ["-archs", helper], { encoding: "utf8" }).trim(), architectures[arch]);
+  }
+});
+test("installed helper resolution fails closed without creating development native output", async (t) => {
+  const temporary = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-helper-resolution-")));
+  t.after(() => fs.rm(temporary, { recursive: true, force: true }));
+  const resources = path.join(temporary, "Resources");
+  const stateDirectory = path.join(temporary, "state");
+  const runtime = createSyncRuntime({ stateDirectory, isPackaged: true, resourcesPath: resources });
+  await assert.rejects(runtime.createMigrationFilesystem(temporary));
+  await assert.rejects(fs.access(stateDirectory));
+  await assert.rejects(resolvePackagedHelper("relative"));
+  await fs.mkdir(path.join(resources, "native"), { recursive: true });
+  const helper = path.join(resources, "native/docnest-safe-filesystem");
+  await fs.writeFile(helper, "invalid helper", { mode: 0o600 });
+  await assert.rejects(resolvePackagedHelper(resources));
+  await fs.rm(helper); await fs.symlink(process.execPath, helper);
+  await assert.rejects(resolvePackagedHelper(resources));
+  await fs.rm(helper); await fs.copyFile(await buildHelper(process.arch), helper); await fs.chmod(helper, 0o755);
+  const installed = createSyncRuntime({ stateDirectory, isPackaged: true, resourcesPath: resources });
+  const safe = await installed.createMigrationFilesystem(temporary);
+  await safe.checkCapabilities();
+  assert.equal(safe.helperExecutable, helper);
+  await assert.rejects(fs.access(stateDirectory));
+});
+test("packaged window ignores development URL and retains preload security", () => {
+  let options, file;
+  class Window {
+    constructor(input) { options = input; }
+    isDestroyed() { return false; }
+    on() {}
+    loadURL() { assert.fail("Packaged mode cannot load dev URL"); }
+    loadFile(input) { file = input; }
+  }
+  createMainWindowOwner({ BrowserWindow: Window, isPackaged: true, rendererUrl: "http://localhost:5173" }).create();
+  assert.ok(file.endsWith("renderer/dist/index.html"));
+  assert.ok(options.webPreferences.preload.endsWith("preload/src/preload.cjs"));
+  assert.deepEqual([options.webPreferences.contextIsolation, options.webPreferences.nodeIntegration, options.webPreferences.sandbox], [true, false, true]);
+});

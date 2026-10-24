@@ -1,5 +1,7 @@
 "use strict";
 
+const { resolvePackagedHelper } = require("./packaged-helper.cjs");
+const { notionRequestQueue } = require("./notion-request-queue.cjs");
 const { randomUUID } = require("node:crypto");
 const { ConflictResolver } = require("../../../../packages/sync-core/src/conflict-resolver.cjs");
 const { validateConflictCommand, validateConflictProjectKey } = require("../../../../packages/shared-contracts/src/desktop-conflicts.cjs");
@@ -140,6 +142,15 @@ async function safeNotionHttpError(response) {
 
   const error = new Error("The Notion request failed.");
   error.status = response.status;
+  const retryAfter = response.headers?.get?.("retry-after")
+    ?? body?.additional_data?.retry_after;
+  if (typeof retryAfter === "string" && retryAfter.trim() !== ""
+    && Number.isFinite(Number(retryAfter)) && Number(retryAfter) >= 0) {
+    error.headers = { "retry-after": retryAfter };
+  }
+  if (body?.additional_data?.rate_limit_reason === "public_api_request_blocked") {
+    error.rateLimitReason = "public_api_request_blocked";
+  }
   if (body !== null && typeof body === "object" && !Array.isArray(body)
     && typeof body.code === "string") {
     error.code = body.code;
@@ -147,29 +158,34 @@ async function safeNotionHttpError(response) {
   return error;
 }
 
-function createNotionApi(fetchImpl, token) {
-  async function request(url, signal) {
-    let response;
-    try {
-      response = await fetchImpl(url, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Notion-Version": NOTION_VERSION,
-        },
-        signal,
-      });
-    } catch (error) {
-      if (errorContainsSecret(error, token)) {
-        throw new Error("The Notion network request failed.");
+function createNotionRequest(fetchImpl, token, requestQueue = notionRequestQueue, { onCooldown } = {}) {
+  return async function request(url, signal) {
+    return requestQueue.run(async () => {
+      let response;
+      try {
+        response = await fetchImpl(url, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Notion-Version": NOTION_VERSION,
+          },
+          signal,
+        });
+      } catch (error) {
+        if (errorContainsSecret(error, token)) {
+          throw new Error("The Notion network request failed.");
+        }
+        throw error;
       }
-      throw error;
-    }
 
-    if (!response.ok) throw await safeNotionHttpError(response);
-    return response.json();
-  }
+      if (!response.ok) throw await safeNotionHttpError(response);
+      return response.json();
+    }, signal, onCooldown);
+  };
+}
 
+function createNotionApi(fetchImpl, token, requestQueue = notionRequestQueue, observer) {
+  const request = createNotionRequest(fetchImpl, token, requestQueue, observer);
   return Object.freeze({
     retrievePage({ pageId, signal }) {
       return request(`${NOTION_API_BASE_URL}/pages/${encodeURIComponent(pageId)}`, signal);
@@ -213,6 +229,7 @@ function createSyncRuntime(options = {}) {
   function ensureNativeHelper() {
     if (!nativeHelperBuildPromise) {
       nativeHelperBuildPromise = (async () => {
+        if (options.isPackaged) return resolvePackagedHelper(options.resourcesPath);
         const nativeDirectory = path.join(options.stateDirectory, "native");
         const helperExecutable = path.join(nativeDirectory, "docnest-safe-filesystem");
         const source = path.resolve(
@@ -512,4 +529,5 @@ function createSyncRuntime(options = {}) {
 module.exports = {
   createSyncRuntime,
   createNotionApi,
+  createNotionRequest,
 };

@@ -47,9 +47,21 @@ declare global {
     | { type: "copyProjectPath" }
     | { type: "openProjectFolder" };
 
+  interface DocNestDesktopValidationProgress {
+    stage: "root" | "hierarchy" | "overlap" | "destination";
+    startedAt: number;
+    pagesChecked: number;
+    blocksChecked: number;
+    currentPageTitle: string | null;
+    projectsChecked: number;
+    totalProjects: number;
+    waitingUntil: number | null;
+  }
+
   interface DocNestDesktopAddProjectSnapshot {
     phase: "default" | "validationFailure" | "validated";
     notionRootUrl: string;
+    validationProgress?: DocNestDesktopValidationProgress | null;
     connection: "connected" | "disconnected";
     destination: {
       status: "available" | "missing" | "unavailable";

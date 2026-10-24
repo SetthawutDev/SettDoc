@@ -76,7 +76,7 @@ function classifyUpstreamError(error, stage) {
   const code = typeof error?.code === "string" ? error.code : null;
   if (status === 429 || code === "rate_limited") {
     return new NotionReaderError("rate_limited", "Notion rate limited the request.", {
-      retryable: true,
+      retryable: error.retryHandled !== true,
       stage,
     });
   }
@@ -89,7 +89,7 @@ function classifyUpstreamError(error, stage) {
     || RETRYABLE_CODES.has(code)
     || RETRYABLE_CODES.has(error?.cause?.code);
   return new NotionReaderError("upstream_failure", "A Notion read request failed.", {
-    retryable,
+    retryable: retryable && error?.retryHandled !== true,
     stage,
   });
 }
