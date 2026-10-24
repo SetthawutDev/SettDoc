@@ -8,6 +8,7 @@ import type {
   FirstSyncChoice,
 } from "./add-project.types";
 import "./add-project.css";
+import { ValidationProgress } from "./ValidationProgress";
 
 const failureCopy: Record<
   AddProjectFailureKind,
@@ -172,6 +173,8 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false, 
           />
           <span id="dn-add-project-root-help">{invalidUrl ? "Enter a valid URL, then try again." : "Enter a URL to continue. Use the page that should become the root of this local project."}</span>
         </div>
+
+        {isValidating || registering ? <ValidationProgress details={snapshot.validationProgress} /> : null}
 
         {destinationPath ? (
           <div className="dn-add-project__destination">

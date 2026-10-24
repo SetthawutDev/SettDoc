@@ -10,8 +10,9 @@ export function mapDesktopAddProjectSnapshot(
   snapshot: DocNestDesktopAddProjectSnapshot,
 ): AddProjectSnapshot {
   return {
-    phase: snapshot.phase,
+    phase: snapshot.validationProgress ? "validating" : snapshot.phase,
     notionRootUrl: snapshot.notionRootUrl,
+    ...(snapshot.validationProgress ? { validationProgress: { ...snapshot.validationProgress } } : {}),
     connection: snapshot.connection,
     destination: {
       status: snapshot.destination.status,
@@ -41,6 +42,47 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
   let pending = false;
   let cachedSnapshot: AddProjectSnapshot | null = null;
   const listeners = new Set<Parameters<AddProjectService["subscribe"]>[0]>();
+  let pollingTimer: ReturnType<typeof setTimeout> | undefined;
+  let pollingVersion = 0;
+  let validationUrl: string | null = null;
+
+  function stopPolling() {
+    clearTimeout(pollingTimer);
+    pollingTimer = undefined;
+    pollingVersion++;
+  }
+
+  function schedulePoll() {
+    if (pollingTimer !== undefined || !pending || validationUrl === null || listeners.size === 0) return;
+    const version = pollingVersion;
+    pollingTimer = setTimeout(async () => {
+      pollingTimer = undefined;
+      try {
+        const desktopSnapshot = await api.getSnapshot();
+        // A poll started before completion must never overwrite the final result.
+        if (version === pollingVersion && pending && listeners.size > 0
+          && desktopSnapshot.notionRootUrl === validationUrl && desktopSnapshot.validationProgress) {
+          cachedSnapshot = mapDesktopAddProjectSnapshot(desktopSnapshot);
+          emitSnapshot(cachedSnapshot);
+        }
+      } catch { /* A missed progress update does not fail validation. */ }
+      finally { if (version === pollingVersion) schedulePoll(); }
+    }, 500);
+  }
+
+  async function performWithProgress(command: DocNestDesktopAddProjectCommand & { notionRootUrl: string }) {
+    validationUrl = command.notionRootUrl;
+    try {
+      const result = api.perform(command);
+      schedulePoll();
+      const desktopSnapshot = await result;
+      cachedSnapshot = mapDesktopAddProjectSnapshot(desktopSnapshot);
+      return cachedSnapshot;
+    } finally {
+      validationUrl = null;
+      stopPolling();
+    }
+  }
 
   function emitSnapshot(snapshot: AddProjectSnapshot) {
     const event = { type: "snapshotChanged", snapshot } as const;
@@ -75,13 +117,14 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
               notionRootUrl: intent.notionRootUrl,
               failure: undefined,
               resolved: undefined,
+              validationProgress: undefined,
             };
             emitSnapshot(cachedSnapshot);
 
-            const finalSnapshot = await storeDesktopSnapshot(api.perform({
+            const finalSnapshot = await performWithProgress({
               type: "validateRoot",
               notionRootUrl: intent.notionRootUrl,
-            }));
+            });
             emitSnapshot(finalSnapshot);
             return;
           }
@@ -93,11 +136,11 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
             return;
           }
           case "addProject": {
-            const finalSnapshot = await storeDesktopSnapshot(api.perform({
+            const finalSnapshot = await performWithProgress({
               type: "registerValidatedProject",
               notionRootUrl: intent.notionRootUrl,
               firstSync: intent.firstSync,
-            }));
+            });
             emitSnapshot(finalSnapshot);
             return;
           }
@@ -114,7 +157,11 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
 
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      schedulePoll();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) stopPolling();
+      };
     },
   };
 }

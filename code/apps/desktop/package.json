@@ -5,9 +5,16 @@
   "main": "main/src/main.cjs",
   "scripts": {
     "build": "npm --prefix renderer run build",
-    "start": "electron ."
+    "start": "electron .",
+    "stage:mac": "node packaging/build.cjs stage",
+    "pack:mac": "node packaging/build.cjs dir",
+    "dist:mac": "node packaging/build.cjs dmg",
+    "verify:package": "node packaging/verify.cjs",
+    "smoke:package": "node packaging/smoke.cjs"
   },
   "devDependencies": {
-    "electron": "^39.0.0"
+    "electron": "^39.0.0",
+    "electron-builder": "26.15.3",
+    "ws": "8.22.0"
   }
 }

@@ -9,6 +9,7 @@ export type FirstSyncChoice = "syncNow" | "syncLater";
 export interface AddProjectSnapshot {
   phase: AddProjectPhase;
   notionRootUrl: string;
+  validationProgress?: DocNestDesktopValidationProgress;
   connection: AddProjectConnection;
   destination: {
     status: AddProjectDestinationStatus;

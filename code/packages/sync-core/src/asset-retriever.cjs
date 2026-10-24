@@ -95,10 +95,10 @@ function classify(error, operation, plan) {
   if (status === 401 || status === 403 || status === 404) {
     return new AssetRetrievalError("inaccessible", operation, plan);
   }
-  const retryable = status === 429
+  const retryable = error?.retryHandled !== true && (status === 429
     || (status !== null && status >= 500)
     || RETRYABLE_CODES.has(code)
-    || error?.retryable === true;
+    || error?.retryable === true);
   return new AssetRetrievalError(
     retryable ? "temporary_failure" : "retrieval_failed",
     operation,

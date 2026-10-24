@@ -102,6 +102,57 @@ test('unsupported database hierarchy boundary fails closed', async t => {
   assert.equal(f.settings.projects.length, 1);
 });
 
+test('validation snapshots expose live scan counts without mutating earlier snapshots', async t => {
+  const f = await fixture(t);
+  f.settings.projects.push(project());
+  let release, reached;
+  const gate = new Promise(resolve => { release = resolve; });
+  const scanning = new Promise(resolve => { reached = resolve; });
+  f.reader.iterateBlockChildren = async function* (id) {
+    if (id === ids[0]) {
+      yield { id: ids[2], type: 'paragraph', has_children: false };
+      reached();
+      await gate;
+    }
+  };
+  const pending = validate(f.service);
+  await scanning;
+  const during = await f.service.getSnapshot();
+  assert.deepEqual(during.validationProgress, {
+    stage: 'hierarchy', startedAt: during.validationProgress.startedAt,
+    pagesChecked: 1, blocksChecked: 1, currentPageTitle: 'Engineering Wiki',
+    projectsChecked: 0, totalProjects: 1, waitingUntil: null,
+  });
+  assert.ok(Number.isFinite(during.validationProgress.startedAt));
+  release();
+  const final = await pending;
+  assert.equal(final.phase, 'validated');
+  assert.equal(final.validationProgress, null);
+  assert.equal(during.validationProgress.pagesChecked, 1);
+  assert.equal(during.validationProgress.stage, 'hierarchy');
+  assert.equal(f.settings.projects.length, 1);
+});
+
+test('root lookup progress clears after failure and registration rechecks report progress', async t => {
+  const f = await fixture(t);
+  await validate(f.service);
+  const retrieve = f.reader.retrievePage;
+  let release, reached;
+  const gate = new Promise(resolve => { release = resolve; });
+  const checking = new Promise(resolve => { reached = resolve; });
+  f.reader.retrievePage = async (...args) => { reached(); await gate; return retrieve(...args); };
+  const pending = register(f.service);
+  await checking;
+  assert.equal((await f.service.getSnapshot()).validationProgress.stage, 'root');
+  release();
+  assert.equal((await pending).validationProgress, null);
+  assert.equal(f.settings.projects.length, 1);
+  f.reader.retrievePage = async () => { throw Error('private response'); };
+  const failed = await validate(f.service);
+  assert.equal(failed.phase, 'validationFailure');
+  assert.equal(failed.validationProgress, null);
+});
+
 test('inaccessible root fails validation', async t => {
   const f = await fixture(t);
   f.reader.retrievePage = async () => { throw Error('inaccessible'); };

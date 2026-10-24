@@ -15,7 +15,7 @@ const { installApplicationLifecycle } = require("./app-lifecycle.cjs");
 const electron = require("electron");
 
 const lifecycle = installApplicationLifecycle({ electron, async initializeServices() {
-  const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData") });
+  const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData"), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath });
   const syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
 
   const { createStorageChangeService } = require("./storage-change.cjs");

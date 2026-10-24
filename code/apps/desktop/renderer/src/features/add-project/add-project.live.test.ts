@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createAddProjectLiveService,
   mapDesktopAddProjectSnapshot,
@@ -24,7 +24,102 @@ function createApi(snapshot = desktopSnapshot) {
   } satisfies DesktopAddProjectApi;
 }
 
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+
+const scanSnapshot: DocNestDesktopAddProjectSnapshot = {
+  ...desktopSnapshot, notionRootUrl: "https://www.notion.so/project",
+  validationProgress: { stage: "hierarchy", startedAt: 1000, pagesChecked: 5, blocksChecked: 32,
+    currentPageTitle: "Project plan", projectsChecked: 0, totalProjects: 2, waitingUntil: null },
+};
+
+const finalSnapshot: DocNestDesktopAddProjectSnapshot = {
+  ...scanSnapshot, phase: "validated", validationProgress: null,
+  resolved: { pageTitle: "Project", mirrorFolderName: "project" },
+};
+
 describe("Add Project live service", () => {
+  it.each(["validateRoot", "addProject"] as const)("polls live %s progress and stops at completion", async type => {
+    vi.useFakeTimers();
+    const api = createApi();
+    let finish!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    api.perform.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const service = createAddProjectLiveService(api);
+    await service.getSnapshot();
+    const listener = vi.fn();
+    service.subscribe(listener);
+    const intent = type === "validateRoot" ? { type, notionRootUrl: scanSnapshot.notionRootUrl } as const
+      : { type, notionRootUrl: scanSnapshot.notionRootUrl, firstSync: "syncLater" } as const;
+    const pending = service.perform(intent);
+    api.getSnapshot.mockResolvedValue(scanSnapshot);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(listener.mock.lastCall?.[0].snapshot).toMatchObject({ phase: "validating", validationProgress: scanSnapshot.validationProgress });
+    finish(finalSnapshot);
+    await pending;
+    expect(listener.mock.lastCall?.[0].snapshot).toMatchObject({ phase: "validated" });
+    expect(listener.mock.lastCall?.[0].snapshot.validationProgress).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("discards a stale progress poll that resolves after completion", async () => {
+    vi.useFakeTimers();
+    const api = createApi();
+    let finish!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    let finishPoll!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    api.perform.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const service = createAddProjectLiveService(api);
+    await service.getSnapshot();
+    const listener = vi.fn();
+    service.subscribe(listener);
+    const pending = service.perform({ type: "validateRoot", notionRootUrl: scanSnapshot.notionRootUrl });
+    api.getSnapshot.mockImplementationOnce(() => new Promise(resolve => { finishPoll = resolve; }));
+    await vi.advanceTimersByTimeAsync(500);
+    finish(finalSnapshot);
+    await pending;
+    finishPoll(scanSnapshot);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listener.mock.lastCall?.[0].snapshot.phase).toBe("validated");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops polling when the popup closes and resumes when reopened", async () => {
+    vi.useFakeTimers();
+    const api = createApi();
+    let finish!: (snapshot: DocNestDesktopAddProjectSnapshot) => void;
+    api.perform.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const service = createAddProjectLiveService(api);
+    await service.getSnapshot();
+    const unsubscribe = service.subscribe(vi.fn());
+    const pending = service.perform({ type: "validateRoot", notionRootUrl: scanSnapshot.notionRootUrl });
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    const listener = vi.fn();
+    service.subscribe(listener);
+    api.getSnapshot.mockResolvedValue(scanSnapshot);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(listener.mock.lastCall?.[0].snapshot.validationProgress.pagesChecked).toBe(5);
+    finish(finalSnapshot);
+    await pending;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("missed progress polls do not fail validation and rejection stops polling", async () => {
+    vi.useFakeTimers();
+    const api = createApi();
+    let reject!: (error: Error) => void;
+    api.perform.mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const service = createAddProjectLiveService(api);
+    await service.getSnapshot();
+    service.subscribe(vi.fn());
+    const pending = service.perform({ type: "validateRoot", notionRootUrl: scanSnapshot.notionRootUrl });
+    api.getSnapshot.mockRejectedValueOnce(new Error("progress unavailable"));
+    await vi.advanceTimersByTimeAsync(500);
+    const rejected = expect(pending).rejects.toThrow("validation unavailable");
+    reject(new Error("validation unavailable"));
+    await rejected;
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("maps a default desktop snapshot", () => {
     expect(mapDesktopAddProjectSnapshot(desktopSnapshot)).toEqual({
       phase: "default",
