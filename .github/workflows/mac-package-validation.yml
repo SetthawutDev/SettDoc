@@ -1,8 +1,6 @@
 name: Validate DocNest macOS package
 
 on:
-  push:
-    branches: [build/mac-installable-app]
   pull_request:
     paths:
       - "code/apps/desktop/**"
