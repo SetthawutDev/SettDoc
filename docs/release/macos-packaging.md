@@ -21,6 +21,7 @@ npm --prefix code/apps/desktop/renderer ci
 node --test tests/engine/*.test.cjs tests/integration/*.test.cjs
 npm --prefix code/apps/desktop/renderer run test:run
 npm --prefix code/apps/desktop run dist:mac
+npm --prefix code/apps/desktop run smoke:app
 ~~~
 
 Packaging performs a production renderer build, stages only production modules with their relative directory layout, compiles the native SafeFilesystem helper, builds the macOS application with pinned electron-builder 26.0.20, and verifies the bundle and helper. The installed app does not require the compiler, Node, npm, or a repository checkout.
