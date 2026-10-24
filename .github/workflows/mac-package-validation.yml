@@ -32,3 +32,5 @@ jobs:
         run: npm --prefix code/apps/desktop/renderer run test:run
       - name: Construct and verify local unsigned DMG
         run: npm --prefix code/apps/desktop run dist:mac
+      - name: Smoke launch packaged GUI and preload (isolated profile)
+        run: npm --prefix code/apps/desktop run smoke:app
