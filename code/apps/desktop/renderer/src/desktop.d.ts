@@ -48,13 +48,7 @@ declare global {
     | { type: "openProjectFolder" };
 
   interface DocNestDesktopValidationProgress {
-    stage: "root" | "hierarchy" | "overlap" | "destination";
-    startedAt: number;
-    pagesChecked: number;
-    blocksChecked: number;
-    currentPageTitle: string | null;
-    projectsChecked: number;
-    totalProjects: number;
+    stage: "root" | "registry" | "destination";
     waitingUntil: number | null;
   }
 
@@ -72,7 +66,7 @@ declare global {
       | { kind: "unavailableRoot" }
       | { kind: "destinationUnavailable" }
       | {
-          kind: "duplicate" | "overlap";
+          kind: "duplicate";
           existingProjectTitle: string;
           existingProjectKey: string;
         };

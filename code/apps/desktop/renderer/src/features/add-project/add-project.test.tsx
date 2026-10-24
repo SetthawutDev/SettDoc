@@ -79,7 +79,7 @@ describe("UI-04 Add Project", () => {
     });
   });
 
-  it.each(["duplicate", "overlap", "destinationUnavailable"] as const)("keeps UI-04 open after late %s and guards registration", async (kind) => {
+  it.each(["duplicate", "destinationUnavailable"] as const)("keeps UI-04 open after late %s and guards registration", async (kind) => {
     const user = userEvent.setup();
     const url = "https://www.notion.so/entered";
     let current: DocNestDesktopAddProjectSnapshot = {
@@ -131,7 +131,6 @@ describe("UI-04 Add Project", () => {
 
   it.each([
     ["unavailableRoot", "Notion Page Unavailable"],
-    ["overlap", "Project Roots Overlap"],
   ] as const)("renders actionable %s validation feedback", (kind, title) => {
     const snapshot: AddProjectSnapshot = {
       ...addProjectMockSnapshot,

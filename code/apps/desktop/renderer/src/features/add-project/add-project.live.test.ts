@@ -28,8 +28,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 const scanSnapshot: DocNestDesktopAddProjectSnapshot = {
   ...desktopSnapshot, notionRootUrl: "https://www.notion.so/project",
-  validationProgress: { stage: "hierarchy", startedAt: 1000, pagesChecked: 5, blocksChecked: 32,
-    currentPageTitle: "Project plan", projectsChecked: 0, totalProjects: 2, waitingUntil: null },
+  validationProgress: { stage: "root", waitingUntil: null },
 };
 
 const finalSnapshot: DocNestDesktopAddProjectSnapshot = {
@@ -98,7 +97,7 @@ describe("Add Project live service", () => {
     service.subscribe(listener);
     api.getSnapshot.mockResolvedValue(scanSnapshot);
     await vi.advanceTimersByTimeAsync(500);
-    expect(listener.mock.lastCall?.[0].snapshot.validationProgress.pagesChecked).toBe(5);
+    expect(listener.mock.lastCall?.[0].snapshot.validationProgress.stage).toBe("root");
     finish(finalSnapshot);
     await pending;
     expect(vi.getTimerCount()).toBe(0);
@@ -120,6 +119,40 @@ describe("Add Project live service", () => {
     await rejected;
     expect(vi.getTimerCount()).toBe(0);
   });
+  it("ignores invalid progress and sanitizes cooldown values", () => {
+    expect(mapDesktopAddProjectSnapshot({ ...desktopSnapshot,
+      validationProgress: { stage: "hierarchy" } as unknown as DocNestDesktopValidationProgress,
+    })).toMatchObject({ phase: "default" });
+    expect(mapDesktopAddProjectSnapshot({ ...desktopSnapshot,
+      validationProgress: { stage: "root", waitingUntil: Infinity },
+    }).validationProgress).toEqual({ stage: "root", waitingUntil: null });
+  });
+
+  it("clears a stale validating state after an IPC error and permits retry", async () => {
+    const api = createApi(scanSnapshot);
+    api.perform.mockRejectedValueOnce(new Error("failed"));
+    const service = createAddProjectLiveService(api);
+    const listener = vi.fn();
+    service.subscribe(listener);
+    await service.getSnapshot();
+    await expect(service.perform({ type: "validateRoot", notionRootUrl: scanSnapshot.notionRootUrl })).rejects.toThrow("failed");
+    expect(listener.mock.lastCall?.[0].snapshot).toMatchObject({ phase: "validationFailure", validationProgress: undefined });
+    api.perform.mockResolvedValueOnce(finalSnapshot);
+    await service.perform({ type: "validateRoot", notionRootUrl: scanSnapshot.notionRootUrl });
+    expect(listener.mock.lastCall?.[0].snapshot.phase).toBe("validated");
+  });
+
+  it("clears validation after a first-operation failure when recovery polling also fails", async () => {
+    const api = createApi();
+    api.getSnapshot.mockResolvedValueOnce(desktopSnapshot).mockRejectedValue(new Error("offline"));
+    api.perform.mockRejectedValue(new Error("validation failed"));
+    const service = createAddProjectLiveService(api);
+    const listener = vi.fn();
+    service.subscribe(listener);
+    await expect(service.perform({ type: "validateRoot", notionRootUrl: "entered" })).rejects.toThrow("validation failed");
+    expect(listener.mock.lastCall?.[0].snapshot).toMatchObject({ phase: "validationFailure", validationProgress: undefined });
+  });
+
   it("maps a default desktop snapshot", () => {
     expect(mapDesktopAddProjectSnapshot(desktopSnapshot)).toEqual({
       phase: "default",
@@ -262,11 +295,6 @@ describe("Add Project live service", () => {
       firstSync: "syncNow",
     });
     expect(api.perform.mock.calls[0][0]).toHaveProperty("firstSync", "syncNow");
-  });
-
-  it("maps overlap with the configured project", () => {
-    const failure = { kind: "overlap", existingProjectTitle: "Existing", existingProjectKey: "key" } as const;
-    expect(mapDesktopAddProjectSnapshot({ ...desktopSnapshot, phase: "validationFailure", notionRootUrl: "entered", failure }).failure).toEqual(failure);
   });
 
   it.each(["validateRoot", "addProject"] as const)("guards repeated %s while pending", async (type) => {

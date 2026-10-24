@@ -26,10 +26,6 @@ const failureCopy: Record<
     title: "Project Already Added",
     message: "This Notion page is already configured as a DocNest project.",
   },
-  overlap: {
-    title: "Project Roots Overlap",
-    message: "Choose a page that is not above or below an existing project root.",
-  },
 };
 
 export interface AddProjectProps {

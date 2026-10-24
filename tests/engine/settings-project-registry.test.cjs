@@ -496,3 +496,19 @@ test("settings storage has no Notion, Electron, external-folder, or database sid
   );
   assert.doesNotMatch(repositorySource + adapterSource, /require\(["'](?:electron|@notionhq\/client|sqlite3|better-sqlite3)["']\)/);
 });
+
+test("addProject atomically rejects normalized root variants and case-folded mirror folders across instances", async t => {
+  const state = await temporaryState(t);
+  const first = new SettingsRepository({ stateDirectory: state.stateDirectory });
+  const second = new SettingsRepository({ stateDirectory: state.stateDirectory });
+  const id = 'a'.repeat(32);
+  const results = await Promise.allSettled([
+    first.addProject(project(id)),
+    second.addProject(project('AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', { relativeMirrorFolder: 'other' })),
+  ]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.code, 'DUPLICATE_PROJECT');
+  const existing = (await first.listProjects())[0];
+  await assert.rejects(second.addProject(project('different', { relativeMirrorFolder: existing.relativeMirrorFolder.toUpperCase() })), { code: 'DUPLICATE_MIRROR_FOLDER' });
+  assert.equal((await first.listProjects()).length, 1);
+});
