@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { stateChanged } = require("./state-observer.cjs");
 
 const SETTINGS_FILE = "settings.json";
 const SETTINGS_SCHEMA_VERSION = 1;
@@ -435,6 +436,7 @@ class SettingsRepository {
       const next = validateSettings(proposed, { operation });
       if (sameSettings(current, next)) return snapshot(current);
       await this.writeSettings(next, operation);
+      stateChanged();
       return snapshot(next);
     });
   }

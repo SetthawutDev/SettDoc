@@ -1,4 +1,5 @@
 "use strict";
+const { stateChanged } = require("../../../../packages/storage/src/state-observer.cjs");
 
 const { randomUUID } = require("node:crypto");
 const { ConflictResolver } = require("../../../../packages/sync-core/src/conflict-resolver.cjs");
@@ -417,6 +418,7 @@ function createSyncRuntime(options = {}) {
       return { status: "unavailable" };
     } finally {
       pendingDecisions.delete(command.projectKey);
+      stateChanged();
     }
   }
 

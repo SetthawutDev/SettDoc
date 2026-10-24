@@ -16,6 +16,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   let pendingQuit = false;
   let readyForUI = false;
   let shutdown;
+  let pendingWidgetURL;
   const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, platform, canClose: () => confirmedQuit });
   function publish(next) {
     snapshot = next;
@@ -41,6 +42,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
       publish({ phase: "stopping" });
       shutdown = (async () => {
         await services.coordinator.shutdown();
+        await services.widget?.close().catch(() => {});
         menuBar?.destroy();
         confirmedQuit = true;
         app.quit();
@@ -71,6 +73,10 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   ipcMain.handle(LIFECYCLE_IPC_CHANNELS.get, (event) => { authorize(event); return snapshot; });
   ipcMain.handle(LIFECYCLE_IPC_CHANNELS.perform, (event, input) => { authorize(event); return perform(input); });
   app.on("second-instance", openApp);
+  app.on("open-url", (event, url) => {
+    if (!readyForUI) { pendingWidgetURL = url; event.preventDefault(); return; }
+    if (services.widget && url === services.widget.openURL) { event.preventDefault(); openApp(); }
+  });
   app.on("activate", () => { if (readyForUI) openApp(); });
   app.on("before-quit", (event) => {
     if (confirmedQuit) return;
@@ -96,6 +102,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
         }
       } catch { /* Retain the saved preference and the visible recovery surface. */ }
       await services.coordinator.start().catch(() => {});
+      void services.widget?.start().catch(() => {});
       menuBar = createNativeMenuBar({ ...electron, coordinator: services.coordinator,
         repository: services.repository, openApp, requestQuit });
       try { menuBar.create(); await menuBar.refresh(); } catch { /* Keep the visible recovery surface. */ }
@@ -104,6 +111,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
         { role: "editMenu" }, { role: "windowMenu" },
       ]));
       readyForUI = true;
+      if (services.widget && pendingWidgetURL === services.widget.openURL) pendingOpen = true;
       if (!login.wasOpenedAtLogin || pendingOpen || !services.coordinator.isRunning() || !menuBar.available()) windows.show();
       if (pendingQuit) requestQuit();
     })();

@@ -64,7 +64,7 @@ function harness(options = {}) {
     Menu: { buildFromTemplate: (template) => template, setApplicationMenu: (menu) => { electron.applicationMenu = menu; } },
     nativeImage: { createFromPath: (file) => ({ file, setTemplateImage: (value) => calls.push(["template", value]) }) } };
   const lifecycle = installApplicationLifecycle({ electron, platform: "darwin", initializeServices: async () => {
-    initializes++; return { coordinator, repository };
+    initializes++; return { coordinator, repository, widget: options.widget };
   } });
   return { lifecycle, app, windows, trays, calls, settings, active, coordinator, handlers, electron, initializes: () => initializes };
 }
@@ -93,6 +93,32 @@ test("second instance restores/focuses existing window without new services", as
 test("early second launch survives login-item startup", async () => {
   const h = harness({ login: true }); h.app.emit("second-instance"); await h.lifecycle.start();
   assert.equal(h.windows[0].visible, true); assert.equal(h.initializes(), 1);
+});
+test("widget link opens the app for cold and warm launches without starting sync", async () => {
+  for (const cold of [false, true]) {
+    const widget = { openURL: "docnest-fixture-only://open", start: async () => {}, close: async () => {} };
+    const h = harness({ login: true, widget });
+    const event = { preventDefault() {} };
+    if (cold) h.app.emit("open-url", event, widget.openURL);
+    await h.lifecycle.start();
+    if (!cold) { assert.equal(h.windows.length, 0); h.app.emit("open-url", event, widget.openURL); }
+    assert.equal(h.windows[0].visible, true);
+    h.windows[0].hide();
+    h.app.emit("open-url", event, "docnest-fixture-only://sync");
+    assert.equal(h.windows[0].visible, false);
+    assert.equal(h.calls.some(call => call[0] === "run"), false);
+  }
+});
+test("widget startup cannot delay app UI and final publication follows sync drain", async () => {
+  let closed = false, h;
+  const widget = { openURL: "docnest-fixture-only://open", start: () => new Promise(() => {}),
+    close: async () => { assert.equal(h.coordinator.stopped, true); assert.notEqual(h.app.exited, true); closed = true; } };
+  h = harness({ widget });
+  await h.lifecycle.start();
+  assert.equal(h.windows[0].visible, true);
+  h.lifecycle.requestQuit();
+  await h.lifecycle.perform({ type: "quitAndStopSyncing" });
+  assert.equal(closed, true); assert.equal(h.app.exited, true);
 });
 test("normal close only hides; active synchronization, scheduling and menu survive without UI-10", async () => {
   const h = harness(); await h.lifecycle.start(); h.active.add("a"); h.windows[0].close();

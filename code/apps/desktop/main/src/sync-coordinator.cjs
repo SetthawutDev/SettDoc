@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const { stateChanged } = require("../../../../packages/storage/src/state-observer.cjs");
 const { SyncScheduler } = require("../../../../packages/sync-core/src/sync-scheduler.cjs");
 const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
 const { LatestRunRepository } = require("../../../../packages/storage/src/latest-run-repository.cjs");
@@ -103,12 +104,14 @@ function createDesktopSyncCoordinator(options = {}) {
       } finally {
         signal?.removeEventListener("abort", abort);
         activeRuns.delete(projectKey);
+        stateChanged();
       }
     });
     activeRuns.set(projectKey, {
       controller, promise, mode, cancelRequested: false, startedAt,
       progress: { stage: mode === "incremental" ? "Synchronizing pages…" : "Discovering pages…" },
     });
+    stateChanged();
     return promise;
   }
 
@@ -155,20 +158,22 @@ function createDesktopSyncCoordinator(options = {}) {
         }
         if (persisted.runs.some((run) => !keys.has(run.projectKey))) await latestRunRepository.retain(keys);
         if (!storageChanging) await runtime.recoverStartup?.();
+        stateChanged();
       })();
       return initialization;
     },
     start() {
       if (shuttingDown) return Promise.reject(shutdownError());
-      if (!startPromise) startPromise = coordinator.initialize().then(() => scheduler.start()).then(() => { running = !shuttingDown; });
+      if (!startPromise) startPromise = coordinator.initialize().then(() => scheduler.start()).then(() => { running = !shuttingDown; stateChanged(); });
       return startPromise;
     },
-    stop() { running = false; scheduler.stop(); startPromise = undefined; },
+    stop() { running = false; scheduler.stop(); startPromise = undefined; stateChanged(); },
     isRunning: () => running && !shuttingDown,
     isShuttingDown: () => shuttingDown,
     shutdown() {
       if (shutdownPromise) return shutdownPromise;
       shuttingDown = true;
+      stateChanged();
       running = false;
       scheduler.stop();
       for (const active of activeRuns.values()) {
@@ -249,6 +254,7 @@ function createDesktopSyncCoordinator(options = {}) {
     async withStorageChange(operation) {
       if (storageChanging || removalBarriers.size > 0) throw storageError();
       storageChanging = true;
+      stateChanged();
       let barrier;
       let schedulerBarrier;
       let recoveryRequired = false;
@@ -275,6 +281,7 @@ function createDesktopSyncCoordinator(options = {}) {
           storageChanging = false;
           schedulerBarrier?.release();
         }
+        stateChanged();
       }
     },
     isStorageChanging: () => storageChanging,
@@ -313,6 +320,7 @@ function createDesktopSyncCoordinator(options = {}) {
         } finally {
           runtimeBarrier?.release();
           removalBarriers.delete(projectKey);
+          stateChanged();
         }
       }
     },
