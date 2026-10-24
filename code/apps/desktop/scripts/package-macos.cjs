@@ -80,13 +80,7 @@ async function stageRuntime({ sourceRoot = repositoryRoot, destination = stageRo
       ],
       extraResources: [{ from: "native", to: "native", filter: ["docnest-safe-filesystem"] }],
       mac: { identity: null, notarize: false, category: "public.app-category.productivity" },
-      dmg: {
-        title: "DocNest Local Validation",
-        contents: [
-          { x: 140, y: 180, type: "file" },
-          { x: 400, y: 180, type: "link", path: "/Applications" }
-        ]
-      }
+      dmg: { title: "DocNest Local Validation" }
     }
   };
   await fs.writeFile(path.join(destination, "package.json"), JSON.stringify(packageMetadata, null, 2) + "\n", { mode: 0o600 });
