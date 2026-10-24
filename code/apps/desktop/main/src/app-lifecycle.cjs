@@ -16,7 +16,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   let pendingQuit = false;
   let readyForUI = false;
   let shutdown;
-  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, platform, canClose: () => confirmedQuit });
+  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, platform, rendererUrl: app.isPackaged ? null : process.env.DOCNEST_RENDERER_URL, canClose: () => confirmedQuit });
   function publish(next) {
     snapshot = next;
     const window = windows.get();
