@@ -5,7 +5,10 @@
   "main": "main/src/main.cjs",
   "scripts": {
     "build": "npm --prefix renderer run build",
-    "start": "electron ."
+    "start": "electron .",
+    "pack:mac": "node scripts/package-macos.cjs --format=app",
+    "dist:mac": "node scripts/package-macos.cjs --format=dmg",
+    "verify:package": "node scripts/verify-package.cjs"
   },
   "devDependencies": {
     "electron": "^39.0.0"
