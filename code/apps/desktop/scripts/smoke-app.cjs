@@ -32,10 +32,12 @@ async function evaluatePage(webSocketUrl) {
       client.addEventListener("error", reject, { once: true });
     });
     const result = await new Promise((resolve, reject) => {
+      const deadline = setTimeout(() => reject(new Error("DevTools runtime probe timed out.")), 3000);
       client.addEventListener("message", (event) => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.id !== 1) return;
+        clearTimeout(deadline);
         if (message.error) reject(new Error(JSON.stringify(message.error)));
         else resolve(message.result.result.value);
       });
