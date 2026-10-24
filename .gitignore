@@ -6,3 +6,7 @@ build/
 !.env.example
 .DS_Store
 *.log
+
+# Generated desktop macOS packaging outputs
+code/apps/desktop/.package-stage/
+code/apps/desktop/release/
