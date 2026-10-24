@@ -8,6 +8,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const { resolveNativeHelper } = require("./packaged-helper.cjs");
 const {
   MacOSSafeFilesystem,
 } = require("../../../../packages/platform-macos/src/safe-filesystem.cjs");
@@ -209,6 +210,11 @@ function createDownloadAdapter(fetchImpl) {
 }
 
 function createSyncRuntime(options = {}) {
+  const packaged = options.isPackaged === true;
+  const resourcesPath = options.resourcesPath;
+  const obtainNativeHelper = () => resolveNativeHelper({
+    packaged, resourcesPath, developHelper: ensureNativeHelper,
+  });
   let nativeHelperBuildPromise;
   function ensureNativeHelper() {
     if (!nativeHelperBuildPromise) {
@@ -272,7 +278,7 @@ function createSyncRuntime(options = {}) {
       realMainFolder,
       project.relativeMirrorFolder,
     );
-    const helperExecutable = options.safeFilesystemFactory ? null : await ensureNativeHelper();
+    const helperExecutable = options.safeFilesystemFactory ? null : await obtainNativeHelper();
     const safeFilesystemFactory = options.safeFilesystemFactory ?? (async (rootPath) =>
       new MacOSSafeFilesystem({
         rootPath,
@@ -502,7 +508,7 @@ function createSyncRuntime(options = {}) {
     };
   }
   async function createMigrationFilesystem(rootPath) {
-    const helperExecutable = await ensureNativeHelper();
+    const helperExecutable = await obtainNativeHelper();
     return new MacOSSafeFilesystem({ rootPath, helperExecutable, executor: createSafeFilesystemCommandExecutor(helperExecutable) });
   }
   return { recoverStartup, beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
