@@ -38,16 +38,6 @@ function validationResult(
     };
   }
 
-  if (normalizedUrl.includes("overlap")) {
-    return {
-      ...snapshot,
-      phase: "validationFailure",
-      notionRootUrl,
-      resolved: undefined,
-      failure: { kind: "overlap" },
-    };
-  }
-
   if (normalizedUrl.includes("unavailable")) {
     return {
       ...snapshot,

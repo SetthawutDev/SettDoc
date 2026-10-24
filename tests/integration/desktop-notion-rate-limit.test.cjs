@@ -180,7 +180,7 @@ test("cooldown observer errors never interrupt successful recovery", async () =>
   assert.equal(attempts, 2);
 });
 
-test("a validation scan recovers from 429 without registering a project", async t => {
+test("metadata validation recovers from 429 without listing blocks or registering a project", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-rate-limit-"));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const ids = ["a".repeat(32), "b".repeat(32)];
@@ -191,6 +191,7 @@ test("a validation scan recovers from 429 without registering a project", async 
   const api = createNotionApi(async url => {
     if (++attempts === 1) return response(429, { code: "rate_limited" }, "8");
     const pathname = new URL(url).pathname;
+    assert.ok(pathname.includes("/pages/"), "validation only retrieves root metadata");
     return response(200, pathname.includes("/pages/")
       ? { object: "page", id: pathname.split("/").pop(), properties: { title: { type: "title", title: [{ plain_text: "Test Project" }] } } }
       : { results: [], has_more: false });
@@ -207,4 +208,5 @@ test("a validation scan recovers from 429 without registering a project", async 
   assert.equal(result.resolved.pageTitle, "Test Project");
   assert.equal(settings.projects.length, 1);
   assert.ok(clock.waits.includes(8000));
+  assert.equal(attempts, 2, "one root request plus one transport retry, no duplicate reader retry");
 });

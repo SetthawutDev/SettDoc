@@ -9,10 +9,14 @@ export type DesktopAddProjectApi = NonNullable<Window["docnest"]>["addProject"];
 export function mapDesktopAddProjectSnapshot(
   snapshot: DocNestDesktopAddProjectSnapshot,
 ): AddProjectSnapshot {
+  const progress = snapshot.validationProgress;
+  const validationProgress = progress && ["root", "registry", "destination"].includes(progress.stage)
+    ? { stage: progress.stage, waitingUntil: typeof progress.waitingUntil === "number" && Number.isFinite(progress.waitingUntil) ? progress.waitingUntil : null }
+    : undefined;
   return {
-    phase: snapshot.validationProgress ? "validating" : snapshot.phase,
+    phase: validationProgress ? "validating" : snapshot.phase,
     notionRootUrl: snapshot.notionRootUrl,
-    ...(snapshot.validationProgress ? { validationProgress: { ...snapshot.validationProgress } } : {}),
+    ...(validationProgress ? { validationProgress } : {}),
     connection: snapshot.connection,
     destination: {
       status: snapshot.destination.status,
@@ -149,7 +153,12 @@ export function createAddProjectLiveService(api: DesktopAddProjectApi): AddProje
             return;
         }
       } catch (error) {
-        cachedSnapshot = await api.getSnapshot().then(mapDesktopAddProjectSnapshot).catch(() => previous);
+        const fallback = previous ?? cachedSnapshot;
+        cachedSnapshot = await api.getSnapshot().then(mapDesktopAddProjectSnapshot).catch(() => fallback);
+        if (cachedSnapshot?.phase === "validating") {
+          cachedSnapshot = { ...cachedSnapshot, phase: "validationFailure", validationProgress: undefined,
+            resolved: undefined, failure: { kind: "unavailableRoot" } };
+        }
         if (cachedSnapshot) emitSnapshot(cachedSnapshot);
         throw error;
       } finally { pending = false; }

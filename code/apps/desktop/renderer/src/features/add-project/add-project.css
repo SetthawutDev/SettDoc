@@ -113,40 +113,9 @@
   display: none;
 }
 
-.dn-add-project__progress-status,
-.dn-add-project__current-page,
-.dn-add-project__progress-note {
-  margin: 0;
-}
-
 .dn-add-project__progress-status {
-  font-weight: 600;
-}
-
-.dn-add-project__current-page {
-  display: grid;
-  gap: var(--dn-space-xs);
-  overflow-wrap: anywhere;
-}
-
-.dn-add-project__current-page span,
-.dn-add-project__progress-counts dt,
-.dn-add-project__progress-note {
-  color: var(--dn-color-text-secondary);
-  font-size: var(--dn-type-body-small-size);
-  line-height: var(--dn-type-body-small-line);
-}
-
-.dn-add-project__progress-counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: var(--dn-space-md);
   margin: 0;
-}
-
-.dn-add-project__progress-counts dd {
-  margin: var(--dn-space-xs) 0 0;
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .dn-add-project__progress progress:indeterminate {

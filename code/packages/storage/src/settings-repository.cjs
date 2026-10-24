@@ -1,3 +1,4 @@
+const { rootIdentity, folderIdentity, createMirrorFolderName, inspectDestination } = require("./project-registration.cjs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
@@ -354,15 +355,34 @@ class SettingsRepository {
     });
   }
 
-  async addProject(project) {
+  async addProject(project, options = {}) {
     const normalized = validateProject(project, "add_project");
-    return this.mutate("add_project", (settings) => {
-      if (settings.projects.some((candidate) => candidate.rootPageId === normalized.rootPageId)) {
+    return this.mutate("add_project", async (settings) => {
+      if (settings.projects.some((candidate) => rootIdentity(candidate.rootPageId) === rootIdentity(normalized.rootPageId))) {
         invalid("DUPLICATE_PROJECT", "The project is already registered.", {
           operation: "add_project",
           field: "rootPageId",
           projectId: normalized.rootPageId,
         });
+      }
+      if (options.registration) {
+        const expected = options.registration;
+        if (JSON.stringify(settings.connection) !== JSON.stringify(expected.connection)) {
+          invalid("REGISTRATION_CONNECTION_CHANGED", "Connection changed. Validate the project again.", { operation: "add_project" });
+        }
+        if (settings.mainFolder !== expected.mainFolder) {
+          invalid("REGISTRATION_CONTEXT_CHANGED", "Storage or connection changed. Validate the project again.", { operation: "add_project" });
+        }
+        const destination = await inspectDestination(settings.mainFolder, this.fs);
+        if (expected.destination && (destination.canonical !== expected.destination.canonical
+          || destination.device !== expected.destination.device || destination.inode !== expected.destination.inode)) {
+          invalid("REGISTRATION_CONTEXT_CHANGED", "Storage identity changed. Validate the project again.", { operation: "add_project" });
+        }
+        normalized.relativeMirrorFolder = createMirrorFolderName(normalized.displayTitle,
+          normalized.rootPageId, settings.projects, destination.entries);
+      }
+      if (settings.projects.some(candidate => folderIdentity(candidate.relativeMirrorFolder) === folderIdentity(normalized.relativeMirrorFolder))) {
+        invalid("DUPLICATE_MIRROR_FOLDER", "The mirror folder is already reserved.", { operation: "add_project" });
       }
       settings.projects.push(normalized);
       return settings;
@@ -431,7 +451,7 @@ class SettingsRepository {
   mutate(operation, update) {
     return serializeMutation(this.settingsPath, async () => {
       const current = await this.readCurrent();
-      const proposed = update(deepCopy(current));
+      const proposed = await update(deepCopy(current));
       const next = validateSettings(proposed, { operation });
       if (sameSettings(current, next)) return snapshot(current);
       await this.writeSettings(next, operation);

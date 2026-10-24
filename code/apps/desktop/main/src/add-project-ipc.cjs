@@ -1,10 +1,7 @@
 "use strict";
 
-const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
-const path = require("node:path");
 const { NotionReader } = require("../../../../packages/sync-core/src/notion-reader.cjs");
-const { NotionHierarchyDiscovery } = require("../../../../packages/sync-core/src/notion-hierarchy-discovery.cjs");
 const { createNotionApi } = require("./sync-runtime.cjs");
 const {
   ADD_PROJECT_IPC_CHANNELS,
@@ -20,12 +17,16 @@ const {
   createSecurityCommandExecutor,
 } = require("../../../../packages/platform-macos/src/security-command-executor.cjs");
 
+const {
+  createMirrorFolderName, inspectDestination, rootIdentity: identity,
+} = require("../../../../packages/storage/src/project-registration.cjs");
+
 let registered = false;
 
 function parseNotionPageId(notionRootUrl) {
   try {
     const parsed = new URL(notionRootUrl);
-    if (parsed.protocol !== "https:"
+    if (parsed.username || parsed.password || parsed.port || /[\\\u0000-\u0020]/.test(notionRootUrl) || parsed.protocol !== "https:"
       || (parsed.hostname !== "notion.so"
         && parsed.hostname !== "www.notion.so"
         && parsed.hostname !== "app.notion.com")) {
@@ -34,8 +35,8 @@ function parseNotionPageId(notionRootUrl) {
 
     const finalSegment = parsed.pathname.split("/").pop();
     if (!finalSegment) return null;
-    const match = finalSegment.match(/([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-    return match === null ? null : match[1];
+    const match = finalSegment.match(/(?:^|-)([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    return match === null ? null : identity(match[1]);
   } catch {
     return null;
   }
@@ -59,47 +60,15 @@ function extractPageTitle(page) {
   return title.length > 0 ? title : "Untitled";
 }
 
-function createMirrorFolderName(pageTitle, rootPageId, projects, entries = []) {
-  const normalizedTitle = pageTitle.normalize("NFC")
-    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f]/g, "-")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.\s-]+|[.\s-]+$/g, "")
-    .toLowerCase();
-  const fallbackId = rootPageId.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
-  const base = normalizedTitle || `project-${fallbackId}`;
-  const existingFolders = new Set(
-    [...projects.map((project) => project.relativeMirrorFolder), ...entries].map((name) => name.normalize("NFC").toLowerCase()),
-  );
-
-  let candidate = `${base}_notion-mirror`;
-  let suffix = 2;
-  while (existingFolders.has(candidate.toLowerCase())) {
-    candidate = `${base}-${suffix}_notion-mirror`;
-    suffix += 1;
-  }
-  return candidate;
-}
 
 async function getDestination(mainFolder) {
-  if (mainFolder === null) {
-    return { status: "missing", path: null };
-  }
-
-  let available = false;
+  if (mainFolder === null) return { status: "missing", path: null };
   try {
-    const stats = await fs.stat(mainFolder);
-    if (stats.isDirectory()) {
-      await fs.access(mainFolder, fsConstants.W_OK);
-      available = true;
-    }
+    await inspectDestination(mainFolder);
+    return { status: "available", path: mainFolder };
   } catch {
-    available = false;
+    return { status: "unavailable", path: mainFolder };
   }
-  return {
-    status: available ? "available" : "unavailable",
-    path: mainFolder,
-  };
 }
 
 function createAddProjectService({ repository, credentialStore, syncCoordinator, createReader = (token, observer) => new NotionReader({ api: createNotionApi(globalThis.fetch, token, undefined, observer) }) }) {
@@ -110,7 +79,6 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
   let resolved = null;
   let validated = null;
   let validationProgress = null;
-  const checkedPages = new Set();
 
   function updateProgress(update) {
     if (validationProgress) validationProgress = { ...validationProgress, ...update };
@@ -124,11 +92,11 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
     validationProgress = null;
   }
 
-  function setDuplicate(existing, kind = "duplicate") {
+  function setDuplicate(existing) {
     validationProgress = null;
     phase = "validationFailure";
     failure = {
-      kind,
+      kind: "duplicate",
       existingProjectTitle: existing.displayTitle,
       existingProjectKey: existing.rootPageId,
     };
@@ -150,12 +118,9 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
     };
   }
 
-  async function validateRoot(url, retry = true) {
-    if (retry) checkedPages.clear();
+  async function validateRoot(url) {
     validationProgress = {
-      stage: "root", startedAt: validationProgress?.startedAt ?? Date.now(),
-      pagesChecked: checkedPages.size, blocksChecked: validationProgress?.blocksChecked ?? 0,
-      currentPageTitle: null, projectsChecked: 0, totalProjects: 0, waitingUntil: null,
+      stage: "root", waitingUntil: null,
     };
     notionRootUrl = url;
     phase = "default";
@@ -169,36 +134,23 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
     }
 
     let token;
+    let context;
     try {
+      context = await repository.load();
       token = await credentialStore.readToken();
+      if (!token || context.connection.status !== "connected") throw new Error("Not connected");
     } catch {
       setUnavailableRoot();
       return getSnapshot();
     }
 
     let page;
-    let reader;
     try {
       const source = createReader(token, { onCooldown: milliseconds => updateProgress({
         waitingUntil: milliseconds > 0 ? Date.now() + Math.ceil(milliseconds) : null,
       }) });
-      reader = {
-        async retrievePage(...args) {
-          const result = await source.retrievePage(...args);
-          if (typeof result?.id === "string") checkedPages.add(identity(result.id));
-          updateProgress({ pagesChecked: checkedPages.size,
-            currentPageTitle: result ? extractPageTitle(result) : null });
-          return result;
-        },
-        async *iterateBlockChildren(...args) {
-          for await (const block of source.iterateBlockChildren(...args)) {
-            updateProgress({ blocksChecked: validationProgress.blocksChecked + 1 });
-            yield block;
-          }
-        },
-      };
-      page = await reader.retrievePage(pageId);
-      if (page.object !== "page" || identity(page.id) !== identity(pageId)) throw new Error("Unexpected page identity");
+      page = await source.retrievePage(pageId);
+      if (page.object !== "page" || page.archived || page.in_trash || typeof page.id !== "string" || identity(page.id) !== identity(pageId)) throw new Error("Unexpected page identity");
     } catch {
       setUnavailableRoot();
       return getSnapshot();
@@ -209,72 +161,32 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
       return getSnapshot();
     }
 
+    updateProgress({ stage: "registry" });
     const projects = await repository.listProjects();
-    updateProgress({ totalProjects: projects.length });
     const existing = projects.find((project) => identity(project.rootPageId) === identity(page.id));
     if (existing) {
       setDuplicate(existing);
       return getSnapshot();
     }
-    try {
-      const discovery = new NotionHierarchyDiscovery({ reader: {
-        retrievePage: (...args) => reader.retrievePage(...args),
-        async *iterateBlockChildren(...args) {
-          for await (const block of reader.iterateBlockChildren(...args)) {
-            // Discovery does not traverse databases. Their contents cannot establish independence.
-            if (block.type === "child_database") throw new Error("Unsupported hierarchy boundary");
-            yield block;
-          }
-        },
-      } });
-      // Discover complete trees in memory only; incomplete reads cannot prove independence.
-      if (projects.length > 0) {
-        updateProgress({ stage: "hierarchy" });
-        const candidate = await discovery.discover(page.id);
-        for (const project of projects) {
-          updateProgress({ stage: "overlap", currentPageTitle: project.displayTitle });
-          if (candidate.nodes.some((node) => identity(node.pageId) === identity(project.rootPageId))) {
-            setDuplicate(project, "overlap");
-            return getSnapshot();
-          }
-          const configured = await discovery.discover(project.rootPageId);
-          if (configured.nodes.some((node) => identity(node.pageId) === identity(page.id))) {
-            setDuplicate(project, "overlap");
-            return getSnapshot();
-          }
-          if (!candidate.complete || !configured.complete) throw new Error("Incomplete hierarchy");
-          updateProgress({ projectsChecked: validationProgress.projectsChecked + 1 });
-        }
-      }
-    } catch {
-      setUnavailableRoot();
-      return getSnapshot();
-    }
-    updateProgress({ stage: "destination", currentPageTitle: pageTitle });
+    updateProgress({ stage: "destination" });
     const settings = await repository.load();
-    if ((await getDestination(settings.mainFolder)).status !== "available") {
-      setUnavailableRoot("destinationUnavailable");
-      return getSnapshot();
-    }
     let mirrorFolderName;
+    let destination;
     try {
-      mirrorFolderName = createMirrorFolderName(pageTitle, page.id, projects, await fs.readdir(settings.mainFolder));
+      destination = await inspectDestination(settings.mainFolder);
+      mirrorFolderName = createMirrorFolderName(pageTitle, page.id, projects, destination.entries);
     } catch {
       setUnavailableRoot("destinationUnavailable");
       return getSnapshot();
     }
-    const latest = await repository.load();
-    const configuredRoots = (items) => items.map((project) => identity(project.rootPageId)).sort().join(",");
-    if (latest.mainFolder !== settings.mainFolder || configuredRoots(latest.projects) !== configuredRoots(projects)) {
-      if (retry) return validateRoot(url, false);
+    if (settings.mainFolder !== context.mainFolder
+      || JSON.stringify(settings.connection) !== JSON.stringify(context.connection)) {
       setUnavailableRoot();
       return getSnapshot();
     }
     validated = {
-      rootPageId: page.id,
-      notionRootUrl: url,
-      pageTitle,
-      mirrorFolderName,
+      rootPageId: page.id, notionRootUrl: url, pageTitle, mirrorFolderName,
+      mainFolder: settings.mainFolder, connection: { ...settings.connection }, token, destination,
     };
     phase = "validated";
     failure = null;
@@ -289,16 +201,14 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
       setUnavailableRoot();
       return getSnapshot();
     }
-    const expectedRoot = validated.rootPageId;
-    const refreshed = await validateRoot(url);
-    if (refreshed.destination.status !== "available") {
-      setUnavailableRoot("destinationUnavailable");
+    // Reuse root metadata. Only local context and credentials are rechecked here.
+    try {
+      if (await credentialStore.readToken() !== validated.token) throw new Error("Connection changed");
+    } catch {
+      setUnavailableRoot();
       return getSnapshot();
     }
-    if (phase !== "validated" || identity(validated.rootPageId) !== identity(expectedRoot)) {
-      if (phase === "validated") setUnavailableRoot();
-      return getSnapshot();
-    }
+    validationProgress = { stage: "destination", waitingUntil: null };
     const projectKey = validated.rootPageId;
     try {
       if (syncCoordinator.isStorageChanging?.()) throw new Error("Storage is busy");
@@ -308,13 +218,13 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
         displayTitle: validated.pageTitle,
         relativeMirrorFolder: validated.mirrorFolderName,
         paused: false,
-      });
+      }, { registration: { mainFolder: validated.mainFolder, connection: validated.connection, destination: validated.destination } });
       if (syncCoordinator.withProjectRegistration) await syncCoordinator.withProjectRegistration(register, projectKey);
       else await register();
-    } catch {
+    } catch (error) {
       const existing = (await repository.listProjects()).find((project) => identity(project.rootPageId) === identity(projectKey));
       if (existing) setDuplicate(existing);
-      else setUnavailableRoot("destinationUnavailable");
+      else setUnavailableRoot(error.code === "REGISTRATION_CONNECTION_CHANGED" ? "unavailableRoot" : "destinationUnavailable");
       return getSnapshot();
     }
     if (firstSync === "syncNow") {
@@ -344,8 +254,6 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
     },
   };
 }
-
-function identity(id) { return id.replace(/-/g, "").toLowerCase(); }
 
 function registerAddProjectIpc({ syncCoordinator }) {
   if (registered) return;
