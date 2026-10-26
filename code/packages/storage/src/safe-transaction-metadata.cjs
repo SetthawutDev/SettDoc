@@ -497,6 +497,7 @@ class SafeTransactionMetadataStore {
         constants.O_RDONLY | constants.O_NOFOLLOW,
       );
       const status = await handle.stat({ bigint: true });
+      if (status.nlink !== 1n) throw new Error("multiply linked metadata object");
       const handleIdentity = identityFromStat(status);
       const inspectedIdentity = identityFromInspection(before);
       if (!sameIdentity(handleIdentity, inspectedIdentity)) throw new Error("identity changed");
@@ -561,6 +562,73 @@ class SafeTransactionMetadataStore {
       );
     }
     return durableObservation;
+  }
+
+  async publishImmutable(root, relativePath, bytes, safeFilesystem) {
+    const existing = await this.observeFile(root, relativePath, safeFilesystem);
+    if (existing) {
+      if (!existing.bytes.equals(bytes)) throw new SafeTransactionMetadataError("METADATA_COLLISION", "Immutable metadata differs.");
+      return existing;
+    }
+    const directory = path.posix.dirname(relativePath);
+    await this.ensureDirectory(root, directory, safeFilesystem);
+    const stage = `${directory}/.stage-${this.randomId()}`;
+    await this.writeExclusiveSynced(root, stage, bytes, safeFilesystem);
+    const result = await safeFilesystem.publishExclusive(stage, relativePath);
+    if (result.mutationState !== "applied" || result.durability === "failed") {
+      throw new SafeTransactionMetadataError("DURABILITY_FAILED", "Immutable metadata publication is uncertain.");
+    }
+    await this.syncDirectory(root, directory, safeFilesystem);
+    const verified = await this.observeFile(root, relativePath, safeFilesystem);
+    if (!verified?.bytes.equals(bytes)) throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "Immutable metadata changed.");
+    return verified;
+  }
+
+  async syncObservedFile(root, relativePath, expected, safeFilesystem) {
+    const before = await this.observeFile(root, relativePath, safeFilesystem);
+    if (!sameEvidence(recordEvidence(before), expected)) throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "File evidence changed before synchronization.");
+    const handle = await this.fs.open(this.absolutePath(root, relativePath), constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const status = await handle.stat({ bigint: true });
+      if (status.nlink !== 1n || !sameIdentity(identityFromStat(status), expected.identity)) {
+        throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "File identity changed before synchronization.");
+      }
+      await handle.sync();
+    } finally { await handle.close(); }
+    const after = await this.observeFile(root, relativePath, safeFilesystem);
+    if (!sameEvidence(recordEvidence(after), expected)) throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "File evidence changed during synchronization.");
+  }
+
+  async syncMutationDirectories(root, relativePaths, safeFilesystem) {
+    for (const directory of new Set(relativePaths.map((relative) => path.posix.dirname(relative)))) {
+      await this.syncDirectory(root, directory === "." ? "" : directory, safeFilesystem);
+    }
+  }
+
+  // Only committed authoritative-bundle transaction captures may use this.
+  // There is no namespace deletion: open the known inode without following,
+  // verify its private/single-link identity, then discard transient displaced
+  // bytes through that descriptor. Restart safely repeats a completed discard.
+  async discardCommittedCapture(root, relativePath, expected, safeFilesystem) {
+    if (!relativePath.startsWith(`${QUARANTINE_DIRECTORY}/`)) {
+      throw new SafeTransactionMetadataError("INVALID_PATH", "Only transaction captures may be discarded.");
+    }
+    const observed = await this.observeFile(root, relativePath, safeFilesystem);
+    if (!observed || observed.identity.device !== expected.identity.device
+      || observed.identity.inode !== expected.identity.inode
+      || (observed.identity.size !== "0" && !sameEvidence(recordEvidence(observed), expected))) {
+      throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "Transaction capture identity changed.");
+    }
+    const handle = await this.fs.open(this.absolutePath(root, relativePath), constants.O_WRONLY | constants.O_NOFOLLOW);
+    try {
+      const status = await handle.stat({ bigint: true });
+      if (status.nlink !== 1n || String(status.dev) !== expected.identity.device
+        || String(status.ino) !== expected.identity.inode) {
+        throw new SafeTransactionMetadataError("EVIDENCE_UNSTABLE", "Transaction capture identity changed.");
+      }
+      await handle.truncate(0);
+      await handle.sync();
+    } finally { await handle.close(); }
   }
 
   transactionDirectory(transactionId) {

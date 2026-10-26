@@ -691,7 +691,7 @@ class SafePageCommitter {
     });
   }
 
-  async commitBundle({ storageRoot, candidate, assetPlan, assetCandidates }) {
+  async commitBundle({ storageRoot, candidate, assetPlan, assetCandidates, ownershipEvidence = null }) {
     if (!this.safeSinglePageCommitter && !this.allowLegacyUnsafeMutationForTests) {
       throw new SafePageCommitError(
         "SAFE_FILESYSTEM_REQUIRED",
@@ -716,7 +716,7 @@ class SafePageCommitter {
       const recovery = await this.recoverLocked(root);
       if (recovery.status === "conflict") return recovery;
       if (this.safeSinglePageCommitter) {
-        return this.safeSinglePageCommitter.commitBundle({ storageRoot: root, bundle: proposed });
+        return this.safeSinglePageCommitter.commitBundle({ storageRoot: root, bundle: proposed, ownershipEvidence });
       }
       return this.commitBundleLocked(root, proposed);
     });
@@ -817,7 +817,7 @@ class SafePageCommitter {
     }));
   }
 
-  async relocatePage({ storageRoot, projectId, pageId, targetRelativePath }) {
+  async relocatePage({ storageRoot, projectId, pageId, targetRelativePath, ownershipEvidence = null }) {
     if (!this.safeManagedMutationCommitter && !this.allowLegacyUnsafeMutationForTests) {
       throw new SafePageCommitError(
         "SAFE_FILESYSTEM_REQUIRED",
@@ -833,11 +833,11 @@ class SafePageCommitter {
     return this.withProjectLock(root, async () => {
       const recovery = await this.recoverLocked(root);
       if (recovery.status === "conflict") return recovery;
-      return this.relocatePageLocked(root, { projectId, pageId, targetRelativePath: target });
+      return this.relocatePageLocked(root, { projectId, pageId, targetRelativePath: target, ownershipEvidence });
     });
   }
 
-  async removeManagedPage({ storageRoot, candidate }) {
+  async removeManagedPage({ storageRoot, candidate, ownershipEvidence = null }) {
     if (!this.safeManagedMutationCommitter && !this.allowLegacyUnsafeMutationForTests) {
       throw new SafePageCommitError(
         "SAFE_FILESYSTEM_REQUIRED",
@@ -854,7 +854,7 @@ class SafePageCommitter {
         && recovery.status === "recovered") {
         return recovery;
       }
-      return this.removeManagedPageLocked(root, proposed);
+      return this.removeManagedPageLocked(root, proposed, ownershipEvidence);
     }));
   }
 
@@ -1795,7 +1795,7 @@ class SafePageCommitter {
     return { status: "conflict", reason: "ambiguous_recovery_state" };
   }
 
-  async removeManagedPageLocked(root, candidate) {
+  async removeManagedPageLocked(root, candidate, ownershipEvidence = null) {
     const manifest = await this.loadManifest(root);
     if (!this.removalAuthorityMatches(manifest, candidate)) {
       return { status: "stale_evidence", projectId: candidate.projectId, pageId: candidate.pageId };
@@ -1803,6 +1803,9 @@ class SafePageCommitter {
     const previous = findEntry(manifest, candidate.projectId, candidate.pageId);
     if (!this.removalEntryMatches(previous, candidate)) {
       return { status: "stale_evidence", projectId: candidate.projectId, pageId: candidate.pageId };
+    }
+    if (ownershipEvidence && JSON.stringify(previous) !== JSON.stringify(ownershipEvidence.entry)) {
+      return { status: "stale_evidence" };
     }
     if (previous.conflict) {
       return {
@@ -1828,6 +1831,16 @@ class SafePageCommitter {
     ];
     for (const file of files) {
       await this.assertSafeExistingPath(root, file.sourceRelativePath);
+      if (ownershipEvidence) {
+        const metadata = this.safeManagedMutationCommitter.metadata;
+        const safe = await metadata.safeFilesystem(root);
+        const actual = await metadata.observeFile(root, file.sourceRelativePath, safe);
+        const known = ownershipEvidence.files[file.sourceRelativePath];
+        if (!actual || !known || actual.identity.device !== known.device || actual.identity.inode !== known.inode) {
+          return { status: "conflict", reason: "ownership_changed" };
+        }
+        file.contentHash = actual.sha256;
+      }
       const currentHash = await this.hashManagedFile(this.resolveTarget(root, file.sourceRelativePath));
       if (currentHash !== file.contentHash) {
         return {
@@ -1846,7 +1859,7 @@ class SafePageCommitter {
     if (this.safeManagedMutationCommitter) {
       return this.safeManagedMutationCommitter.commit({
         storageRoot: root,
-        operation: "managed_removal",
+        operation: ownershipEvidence ? "authoritative_removal" : "managed_removal",
         projectId: candidate.projectId,
         pageId: candidate.pageId,
         expectedManifest: manifest,
@@ -1973,7 +1986,10 @@ class SafePageCommitter {
     if (previous.targetRelativePath === request.targetRelativePath) {
       return { status: "unchanged", generatedHash: previous.generatedHash };
     }
-    if (!await this.entryIsActive(root, previous)) {
+    if (request.ownershipEvidence && JSON.stringify(previous) !== JSON.stringify(request.ownershipEvidence.entry)) {
+      return { status: "conflict", reason: "stale_evidence" };
+    }
+    if (!request.ownershipEvidence && !await this.entryIsActive(root, previous)) {
       return { status: "conflict", reason: "unexpected_local_edit" };
     }
 
@@ -2029,6 +2045,19 @@ class SafePageCommitter {
         contentHash: asset.contentHash,
       })),
     ].filter((file) => assetPathKey(file.sourceRelativePath) !== assetPathKey(file.targetRelativePath));
+
+    if (request.ownershipEvidence) {
+      const metadata = this.safeManagedMutationCommitter.metadata;
+      const safe = await metadata.safeFilesystem(root);
+      for (const file of files) {
+        const actual = await metadata.observeFile(root, file.sourceRelativePath, safe);
+        const known = request.ownershipEvidence.files[file.sourceRelativePath];
+        if (!actual || !known || actual.identity.device !== known.device || actual.identity.inode !== known.inode) {
+          return { status: "conflict", reason: "ownership_changed" };
+        }
+        file.contentHash = actual.sha256;
+      }
+    }
 
     for (const file of files) {
       const targetKey = assetPathKey(file.targetRelativePath);

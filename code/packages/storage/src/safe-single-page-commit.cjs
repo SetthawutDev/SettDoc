@@ -439,7 +439,7 @@ function createBundleTransactionRecord(input) {
     || input.schemaVersion !== 2
     || !Number.isInteger(input.recordSequence)
     || input.recordSequence < 1
-    || input.operation !== "page_asset_bundle"
+    || !["page_asset_bundle", "authoritative_bundle"].includes(input.operation)
     || !Array.isArray(input.participants)
     || !Array.isArray(input.proofs)
     || !Array.isArray(input.completedRelativePaths)
@@ -1164,6 +1164,10 @@ class SafeSinglePageCommitter {
   }
 
   async finalizeBundleManifest(record, root, safeFilesystem) {
+    if (record.operation === "authoritative_bundle") {
+      await this.metadata.syncMutationDirectories(root, record.participants.flatMap((p) =>
+        [p.targetRelativePath, p.candidateRelativePath]), safeFilesystem);
+    }
     if (!await this.bundleStateIsProven(record, root, safeFilesystem)) {
       return this.bundleManifestUnresolved(
         record,
@@ -1244,6 +1248,9 @@ class SafeSinglePageCommitter {
           "manifest_not_advanced",
         );
       }
+      if (record.operation === "authoritative_bundle" && publication.durability === "failed") {
+        return this.bundleManifestUnresolved(record, root, safeFilesystem, "durability_failed");
+      }
       manifestTransaction = await this.manifestTransaction(record, root);
       if (!manifestTransaction
         || manifestTransaction.latestRecord.phase !== "manifest_advanced") {
@@ -1269,6 +1276,10 @@ class SafeSinglePageCommitter {
       durability: record.durability,
     });
     await this.publishRecord(root, advanced, safeFilesystem);
+    if (record.operation === "authoritative_bundle" && record.durability === "failed") {
+      return Object.freeze({ status: "conflict", reason: "durability_failed", transactionId: record.transactionId });
+    }
+    await this.discardAuthoritativeCaptures(advanced, root, safeFilesystem);
     return Object.freeze({
       status: "committed",
       generatedHash: record.nextEntry.generatedHash,
@@ -1379,10 +1390,12 @@ class SafeSinglePageCommitter {
           ? await safeFilesystem.publishExclusive(
             participant.candidateRelativePath,
             participant.targetRelativePath,
+            { source: participant.candidateEvidence.identity, destination: null },
           )
           : await safeFilesystem.exchangeEntries(
             participant.candidateRelativePath,
             participant.targetRelativePath,
+            { source: participant.candidateEvidence.identity, destination: participant.expectedPriorEvidence.identity },
           );
         reported = {
           mutationState: result.mutationState,
@@ -1415,6 +1428,9 @@ class SafeSinglePageCommitter {
           reported,
         );
       }
+      if (record.operation === "authoritative_bundle") {
+        await this.metadata.syncMutationDirectories(root, [participant.targetRelativePath, participant.candidateRelativePath], safeFilesystem);
+      }
       current = nextBundleRecord(started, {
         completedRelativePaths: [
           ...started.completedRelativePaths,
@@ -1428,6 +1444,9 @@ class SafeSinglePageCommitter {
           : SAFE_FILESYSTEM_DURABILITY_STATES.UNKNOWN,
       });
       await this.publishRecord(root, current, safeFilesystem);
+      if (record.operation === "authoritative_bundle" && current.durability === "failed") {
+        return Object.freeze({ status: "conflict", reason: "durability_failed", transactionId: record.transactionId });
+      }
       await this.checkpoint("after_bundle_participant", Object.freeze({
         transactionId: current.transactionId,
         participantIndex: index,
@@ -1447,10 +1466,17 @@ class SafeSinglePageCommitter {
   }
 
   async recoverBundleRecord(record, root, safeFilesystem) {
+    if (record.operation === "authoritative_bundle" && record.durability === "failed") {
+      return Object.freeze({ status: "unresolved", transactionId: record.transactionId });
+    }
     if (record.phase === PAGE_TRANSACTION_PHASES.MANIFEST_ADVANCED) {
+      await this.discardAuthoritativeCaptures(record, root, safeFilesystem);
       return Object.freeze({ status: "complete", transactionId: record.transactionId });
     }
     if (record.phase === PAGE_TRANSACTION_PHASES.MUTATION_NOT_APPLIED) {
+      if (record.operation === "authoritative_bundle" && record.completedRelativePaths.length === 0) {
+        return Object.freeze({ status: "complete", transactionId: record.transactionId });
+      }
       return Object.freeze({ status: "not_applied", transactionId: record.transactionId });
     }
     if (record.phase === PAGE_TRANSACTION_PHASES.MUTATION_UNKNOWN
@@ -1767,7 +1793,17 @@ class SafeSinglePageCommitter {
     });
   }
 
-  async commitBundle({ storageRoot, bundle, conflictDecision = null }) {
+  async discardAuthoritativeCaptures(record, root, safeFilesystem) {
+    if (record.operation !== "authoritative_bundle") return;
+    for (const participant of record.participants) {
+      if (participant.expectedPriorEvidence) {
+        await this.metadata.discardCommittedCapture(root, participant.candidateRelativePath,
+          participant.expectedPriorEvidence, safeFilesystem);
+      }
+    }
+  }
+
+  async commitBundle({ storageRoot, bundle, conflictDecision = null, ownershipEvidence = null }) {
     const root = await this.metadata.requireStorageRoot(storageRoot);
     const page = bundle.page;
     const plan = bundle.plan;
@@ -1795,6 +1831,10 @@ class SafeSinglePageCommitter {
     const manifestObservation = await this.metadata.observeManifest(root, safeFilesystem);
     const manifest = manifestObservation?.manifest || { version: 1, pages: [], projects: [] };
     const previous = findEntry(manifest, page.projectId, page.pageId);
+    if (ownershipEvidence && (!previous?.ownershipId || previous.conflict
+      || JSON.stringify(previous) !== JSON.stringify(ownershipEvidence.entry))) {
+      return Object.freeze({ status: "conflict", reason: "stale_evidence" });
+    }
     if (previous && previous.targetRelativePath !== pageRelativePath) {
       throw new SafeSinglePageCommitError(
         "PATH_CHANGE_UNSUPPORTED",
@@ -1836,7 +1876,15 @@ class SafeSinglePageCommitter {
     }
 
     const pageObservation = await this.metadata.observeFile(root, pageRelativePath, safeFilesystem);
-    const expectedPageHash = conflictDecision
+    const sameOwnedObject = (relative, observation) => {
+      const known = ownershipEvidence?.files?.[relative];
+      return known && observation && known.device === observation.identity.device
+        && known.inode === observation.identity.inode;
+    };
+    if (ownershipEvidence && !sameOwnedObject(pageRelativePath, pageObservation)) {
+      return Object.freeze({ status: "conflict", reason: "ownership_changed" });
+    }
+    const expectedPageHash = ownershipEvidence ? pageObservation.sha256 : conflictDecision
       ? previous.conflict.observedLocalHash
       : previous?.generatedHash || null;
     if ((pageObservation?.sha256 || null) !== expectedPageHash) {
@@ -1865,7 +1913,10 @@ class SafeSinglePageCommitter {
       const prior = previousAssets.find((asset) =>
         canonicalPathKey(asset.targetRelativePath) === key) || null;
       const observed = await this.metadata.observeFile(root, targetRelativePath, safeFilesystem);
-      const expectedHash = conflictDecision && prior
+      if (ownershipEvidence && prior && !sameOwnedObject(targetRelativePath, observed)) {
+        return Object.freeze({ status: "conflict", reason: "ownership_changed" });
+      }
+      const expectedHash = ownershipEvidence && prior ? observed.sha256 : conflictDecision && prior
         ? conflictAssetsByPath.get(key)
         : prior?.contentHash || null;
       if ((observed?.sha256 || null) !== expectedHash) {
@@ -1917,7 +1968,10 @@ class SafeSinglePageCommitter {
         requireCanonicalPagePath(asset.targetRelativePath),
         safeFilesystem,
       );
-      const expectedHash = conflictDecision
+      if (ownershipEvidence && !sameOwnedObject(asset.targetRelativePath, observed)) {
+        return Object.freeze({ status: "conflict", reason: "ownership_changed" });
+      }
+      const expectedHash = ownershipEvidence ? observed.sha256 : conflictDecision
         ? conflictAssetsByPath.get(key)
         : asset.contentHash;
       if (observed?.sha256 !== expectedHash) {
@@ -2030,7 +2084,7 @@ class SafeSinglePageCommitter {
       schemaVersion: 2,
       transactionId,
       recordSequence: 1,
-      operation: "page_asset_bundle",
+      operation: ownershipEvidence ? "authoritative_bundle" : "page_asset_bundle",
       projectId: page.projectId,
       pageId: page.pageId,
       ownershipGeneration,

@@ -81,7 +81,20 @@ function createDesktopSyncCoordinator(options = {}) {
           });
           let outcome = controller.signal.aborted ? "canceled" : result.outcome;
           let removalFailures = 0;
-          if ((result.mode ?? mode) === "full" && outcome === "success") {
+          if (typeof runtime.finishCleanup === "function" && !controller.signal.aborted) {
+            try {
+              const cleanup = outcome === "success"
+                ? await runtime.finishCleanup(projectKey, controller.signal)
+                : await runtime.getCleanupStatus(projectKey);
+              if (cleanup.pendingCount > 0) {
+                if (outcome === "success") outcome = "partial_success";
+                removalFailures += cleanup.pendingCount;
+              }
+            } catch {
+              if (outcome === "success") outcome = "partial_success";
+              removalFailures += 1;
+            }
+          } else if ((result.mode ?? mode) === "full" && outcome === "success") {
             for (const candidate of result.removalCandidates ?? []) {
               if (controller.signal.aborted) { outcome = "canceled"; break; }
               try {
@@ -178,6 +191,22 @@ function createDesktopSyncCoordinator(options = {}) {
         }
         if (persisted.runs.some((run) => !keys.has(run.projectKey))) await latestRunRepository.retain(keys);
         if (!storageChanging) await runtime.recoverStartup?.();
+        if (!storageChanging && typeof runtime.getCleanupStatus === "function") {
+          for (const project of settings.projects) {
+            let pendingCount;
+            try { pendingCount = (await runtime.getCleanupStatus(project.rootPageId)).pendingCount; }
+            catch { pendingCount = 1; }
+            if (pendingCount > 0) {
+              const prior = latestRuns.get(project.rootPageId);
+              const now = new Date().toISOString();
+              const attention = { ...prior, mode: prior?.mode ?? "full", outcome: "partial_success",
+                startedAt: prior?.startedAt ?? now, completedAt: prior?.completedAt ?? now,
+                summary: { ...prior?.summary, failed: Math.max(prior?.summary?.failed ?? 0, pendingCount) }, removalCandidates: [] };
+              latestRuns.set(project.rootPageId, attention);
+              await latestRunRepository.set(project.rootPageId, attention);
+            }
+          }
+        }
       })();
       return initialization;
     },

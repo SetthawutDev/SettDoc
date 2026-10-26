@@ -39,6 +39,11 @@ function normalizeProjectState(input) {
 class SyncProjectStorage {
   constructor(options = {}) {
     this.committer = options.committer || new SafePageCommitter(options);
+    this.notionAuthoritative = options.notionAuthoritative === true;
+    if (this.notionAuthoritative) {
+      const { RuntimeStorageState } = require("./runtime-storage-state.cjs");
+      this.runtimeState = new RuntimeStorageState(this.committer, { checkpoint: options.policyCheckpoint });
+    }
   }
 
   cleanupProject(input) {
@@ -57,11 +62,25 @@ class SyncProjectStorage {
         return { status: "conflict", reason: recovery.reason, pages: [], project: null };
       }
       const manifest = await this.committer.loadManifest(root);
+      if (this.notionAuthoritative && (manifest.pages.some((p) => p.projectId !== projectId)
+        || (manifest.projects || []).some((p) => p.projectId !== projectId))) {
+        return { status: "conflict", reason: "project_crossing", pages: [], project: null };
+      }
+      if (this.notionAuthoritative && manifest.pages.some((p) => p.conflict)) {
+        return { status: "conflict", reason: "migration_required", pages: [], project: null };
+      }
+      const safe = this.runtimeState ? await this.runtimeState.metadata.safeFilesystem(root) : null;
+      const records = this.runtimeState ? await this.runtimeState.histories(root, safe) : null;
       const pages = [];
       for (const entry of manifest.pages
         .filter((page) => page.projectId === projectId)
         .sort(comparePageIds)) {
-        pages.push({ entry: copy(entry), valid: await this.committer.entryIsActive(root, entry) });
+        const item = { entry: copy(entry), valid: await this.committer.entryIsActive(root, entry) };
+        if (this.runtimeState) {
+          try { item.ownershipEvidence = await this.runtimeState.ownership(root, entry, records, safe); }
+          catch { item.ownershipError = true; item.valid = false; }
+        }
+        pages.push(item);
       }
       const stored = (manifest.projects || []).find((project) => project.projectId === projectId);
       const project = stored
@@ -70,7 +89,11 @@ class SyncProjectStorage {
       if (project.rootPageId !== rootPageId) {
         return { status: "conflict", reason: "project_root_mismatch", pages, project };
       }
-      return { status: "ready", pages, project };
+      const pendingCleanup = this.runtimeState ? await this.runtimeState.pending(root, projectId, safe) : [];
+      return { status: "ready", pages, project,
+        ...(this.runtimeState ? { pendingCleanup, confirmedAbsentPageIds: pendingCleanup
+          .filter((candidate) => this.committer.removalAuthorityMatches(manifest, candidate))
+          .map((candidate) => candidate.pageId) } : {}) };
     });
   }
 
@@ -79,18 +102,22 @@ class SyncProjectStorage {
   }
 
   recordConflict(input) {
+    if (this.notionAuthoritative) return { status: "unavailable" };
     return this.committer.recordConflict(input);
   }
 
   deferConflict(input) {
+    if (this.notionAuthoritative) return { status: "unavailable" };
     return this.committer.deferConflict(input);
   }
 
   keepLocal(input) {
+    if (this.notionAuthoritative) return { status: "unavailable" };
     return this.committer.keepLocal(input);
   }
 
   replaceConflictBundle(input) {
+    if (this.notionAuthoritative) return { status: "unavailable" };
     return this.committer.replaceConflictBundle(input);
   }
 
@@ -98,11 +125,30 @@ class SyncProjectStorage {
     return this.committer.relocatePage(input);
   }
 
-  applyRemovalCandidate(input) {
+  async applyRemovalCandidate(input) {
+    if (this.runtimeState) {
+      const { root, safe } = await this.runtimeState.context(input.storageRoot);
+      const manifest = await this.runtimeState.metadata.observeManifest(root, safe);
+      const entry = manifest?.manifest.pages.find((p) => p.projectId === input.candidate.projectId && p.pageId === input.candidate.pageId);
+      if (!entry) return { status: "stale_evidence" };
+      const records = await this.runtimeState.histories(root, safe);
+      const ownershipEvidence = await this.runtimeState.ownership(root, entry, records, safe);
+      return this.committer.removeManagedPage({ ...input, ownershipEvidence });
+    }
     return this.committer.removeManagedPage(input);
   }
 
-  async saveProjectState({ storageRoot, project }) {
+  async cleanupState({ storageRoot, projectId }) {
+    if (!this.runtimeState) return { candidates: [], pendingCount: 0 };
+    const { root, safe } = await this.runtimeState.context(storageRoot);
+    if (!(await safe.inspectEntry(".docnest")).exists) return { candidates: [], pendingCount: 0 };
+    return this.committer.withProjectLock(root, async () => {
+      const candidates = await this.runtimeState.pending(root, projectId, safe);
+      return { candidates, pendingCount: candidates.length };
+    });
+  }
+
+  async saveProjectState({ storageRoot, project, removalCandidates }) {
     const normalized = normalizeProjectState(project);
     const root = await this.committer.requireStorageRoot(storageRoot);
     return this.committer.withProjectLock(root, async () => {
@@ -116,7 +162,20 @@ class SyncProjectStorage {
           normalized,
         ].sort((left, right) => left.projectId.localeCompare(right.projectId)),
       };
-      await this.committer.saveManifest(root, next);
+      if (this.runtimeState) {
+        const safe = await this.runtimeState.metadata.safeFilesystem(root);
+        if (removalCandidates !== undefined) {
+          for (const candidate of removalCandidates) {
+            const entry = next.pages.find((p) => p.projectId === candidate.projectId && p.pageId === candidate.pageId);
+            if (!this.committer.removalAuthorityMatches(next, candidate) || !this.committer.removalEntryMatches(entry, candidate)) {
+              return { status: "conflict", reason: "stale_evidence" };
+            }
+          }
+          await this.runtimeState.persistCleanup(root, normalized, removalCandidates, safe);
+        }
+        const result = await this.runtimeState.metadata.publishManifest({ storageRoot: root, projectId: project.projectId, manifest: next });
+        if (result.status !== "applied" || result.durability === "failed") return { status: "conflict", reason: "recovery_required" };
+      } else await this.committer.saveManifest(root, next);
       return { status: "committed" };
     });
   }

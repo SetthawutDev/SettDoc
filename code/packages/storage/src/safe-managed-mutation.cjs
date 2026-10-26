@@ -191,7 +191,7 @@ function validateParticipant(input, operation, transactionId, index) {
     throw new SafeManagedMutationError("INVALID_TRANSACTION", "A managed mutation cannot move onto itself.");
   }
   if (operation !== "relocation") {
-    const expectedPrefix = `${QUARANTINE_DIRECTORY}/${transactionId}-${String(index)
+    const expectedPrefix = `${operation === "authoritative_removal" ? ".docnest/archive" : QUARANTINE_DIRECTORY}/${transactionId}-${String(index)
       .padStart(4, "0")}-`;
     if (!destinationRelativePath.startsWith(expectedPrefix)) {
       throw new SafeManagedMutationError("INVALID_TRANSACTION", "A removal capture path is unauthorized.");
@@ -232,7 +232,7 @@ function validateRecord(input) {
   if (!exactKeys(input, RECORD_KEYS)
     || input.schemaVersion !== SCHEMA_VERSION
     || !Number.isInteger(input.recordSequence) || input.recordSequence < 1
-    || !["relocation", "managed_removal", "project_cleanup"].includes(input.operation)
+    || !["relocation", "managed_removal", "authoritative_removal", "project_cleanup"].includes(input.operation)
     || !Array.isArray(input.participants)
     || !HASH_PATTERN.test(input.nextManifestSha256 || "")
     || !Number.isInteger(input.completedCount) || input.completedCount < 0) {
@@ -252,6 +252,15 @@ function validateRecord(input) {
     throw new SafeManagedMutationError("INVALID_TRANSACTION", "Managed mutation progress is invalid.");
   }
   const previousEntry = validateEntry(input.previousEntry);
+  if (input.operation === "authoritative_removal") {
+    const expected = [{ kind: "page", referenceId: null, sourceRelativePath: previousEntry.targetRelativePath },
+      ...(previousEntry.assets || []).map((asset) => ({ kind: "asset", referenceId: asset.referenceId, sourceRelativePath: asset.targetRelativePath }))];
+    if (participants.length !== expected.length || expected.some((file) => !participants.some((participant) =>
+      participant.kind === file.kind && participant.referenceId === file.referenceId
+        && participant.sourceRelativePath === file.sourceRelativePath))) {
+      throw new SafeManagedMutationError("INVALID_TRANSACTION", "Archive participants do not cover owned output.");
+    }
+  }
   const nextEntry = input.operation === "relocation" ? validateEntry(input.nextEntry) : null;
   if ((input.operation !== "relocation" && input.nextEntry !== null)
     || previousEntry.projectId !== input.projectId
@@ -302,6 +311,10 @@ function immutableFields(record) {
 function transitionAllowed(previous, next) {
   if (next.recordSequence !== previous.recordSequence + 1
     || immutableFields(previous) !== immutableFields(next)) return false;
+  if (previous.phase === PHASES.MUTATION_NOT_APPLIED && previous.operation === "authoritative_removal") {
+    return next.phase === PHASES.PREPARED && next.completedCount === previous.completedCount
+      && next.activeParticipantIndex === null;
+  }
   if ([PHASES.MUTATION_NOT_APPLIED, PHASES.MANIFEST_ADVANCED].includes(previous.phase)) return false;
   if (previous.phase === PHASES.MUTATION_STARTED || previous.phase === PHASES.MUTATION_UNKNOWN) {
     if ([PHASES.MUTATION_NOT_APPLIED, PHASES.MUTATION_UNKNOWN].includes(next.phase)) {
@@ -533,6 +546,10 @@ class SafeManagedMutationCommitter {
         return this.markManifestUnresolved(record, root, safeFilesystem, "managed_state_changed");
       }
     }
+    if (record.operation === "authoritative_removal") {
+      await this.metadata.syncMutationDirectories(root, record.participants.flatMap((p) =>
+        [p.sourceRelativePath, p.destinationRelativePath]), safeFilesystem);
+    }
     let transaction = await this.manifestTransaction(record, root);
     if (!transaction) {
       const current = await this.metadata.observeManifest(root, safeFilesystem);
@@ -553,7 +570,7 @@ class SafeManagedMutationCommitter {
         ownershipGeneration: record.ownershipGeneration,
         manifest: nextManifest,
       });
-      if (publication.status !== "applied") {
+      if (publication.status !== "applied" || (record.operation === "authoritative_removal" && publication.durability === "failed")) {
         return this.markManifestUnresolved(record, root, safeFilesystem, "manifest_not_advanced");
       }
       transaction = await this.manifestTransaction(record, root);
@@ -663,6 +680,7 @@ class SafeManagedMutationCommitter {
         const result = await safeFilesystem.moveExclusive(
           participant.sourceRelativePath,
           participant.destinationRelativePath,
+          { source: participant.expectedSourceEvidence.identity, destination: null },
         );
         reported = { mutationState: result.mutationState, durability: result.durability };
       } catch (error) {
@@ -693,6 +711,9 @@ class SafeManagedMutationCommitter {
           ? reported.durability : SAFE_FILESYSTEM_DURABILITY_STATES.UNKNOWN,
       });
       await this.publishRecord(root, current, safeFilesystem);
+      if (current.operation === "authoritative_removal" && current.durability === "failed") {
+        return Object.freeze({ status: "conflict", reason: "durability_failed", transactionId: current.transactionId });
+      }
     }
     const applied = nextRecord(current, {
       phase: PHASES.MUTATION_APPLIED,
@@ -705,10 +726,32 @@ class SafeManagedMutationCommitter {
   }
 
   async recoverRecord(record, root, safeFilesystem) {
+    if (record.operation === "authoritative_removal" && record.durability === "failed") {
+      return Object.freeze({ status: "conflict", reason: "durability_failed", transactionId: record.transactionId });
+    }
     if (record.phase === PHASES.MANIFEST_ADVANCED) {
       return Object.freeze({ status: "complete", operation: record.operation, transactionId: record.transactionId });
     }
     if (record.phase === PHASES.MUTATION_NOT_APPLIED) {
+      if (record.operation === "authoritative_removal") {
+        // A terminal proven-NOT_APPLIED attempt with no moved participants has
+        // no recovery work. Its independent cleanup intent remains pending and
+        // a later attempt must acquire fresh authority/object evidence.
+        if (record.completedCount === 0) return Object.freeze({ status: "complete", transactionId: record.transactionId });
+        if (!await this.priorManifestIsCurrent(record, root, safeFilesystem)) {
+          return Object.freeze({ status: "conflict", reason: "stale_evidence", transactionId: record.transactionId });
+        }
+        for (let index = 0; index < record.participants.length; index += 1) {
+          const expected = index < record.completedCount ? "applied" : "not_applied";
+          if (await this.classifyParticipant(record.participants[index], root, safeFilesystem) !== expected) {
+            return Object.freeze({ status: "conflict", reason: "ownership_changed", transactionId: record.transactionId });
+          }
+        }
+        const resumed = nextRecord(record, { phase: PHASES.PREPARED, activeParticipantIndex: null,
+          mutationState: SAFE_FILESYSTEM_MUTATION_STATES.APPLIED, durability: SAFE_FILESYSTEM_DURABILITY_STATES.UNKNOWN });
+        await this.publishRecord(root, resumed, safeFilesystem);
+        return this.continueMutation(resumed, root, safeFilesystem);
+      }
       return Object.freeze({ status: "not_applied", operation: record.operation, transactionId: record.transactionId });
     }
     if (record.phase === PHASES.MANIFEST_UNRESOLVED) {
@@ -860,10 +903,15 @@ class SafeManagedMutationCommitter {
       if (!sourceObservation || sourceObservation.sha256 !== file.contentHash) {
         return Object.freeze({ status: "conflict", reason: "unexpected_local_edit", fileKind: file.kind });
       }
+      if (input.operation === "authoritative_removal") {
+        await this.metadata.syncObservedFile(root, source, evidence(sourceObservation), safeFilesystem);
+      }
       let destination;
       if (input.operation !== "relocation") {
         const basename = path.posix.basename(source).replace(/[^A-Za-z0-9._-]/g, "_");
-        destination = `${QUARANTINE_DIRECTORY}/${transactionId}-${String(index)
+        const directory = input.operation === "authoritative_removal" ? ".docnest/archive" : QUARANTINE_DIRECTORY;
+        await this.metadata.ensureDirectory(root, directory, safeFilesystem);
+        destination = `${directory}/${transactionId}-${String(index)
           .padStart(4, "0")}-${basename}`;
       } else {
         destination = requirePath(file.destinationRelativePath);

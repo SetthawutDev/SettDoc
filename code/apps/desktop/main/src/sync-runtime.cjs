@@ -71,7 +71,7 @@ async function requireMainFolder(mainFolder) {
   }
 }
 
-async function prepareStorageRoot(realMainFolder, relativeMirrorFolder) {
+async function prepareStorageRoot(realMainFolder, relativeMirrorFolder, createIfMissing = true) {
   const storageRoot = path.resolve(realMainFolder, relativeMirrorFolder);
   if (!pathIsInside(realMainFolder, storageRoot)) {
     throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
@@ -84,6 +84,7 @@ async function prepareStorageRoot(realMainFolder, relativeMirrorFolder) {
     if (error?.code !== "ENOENT") {
       throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
     }
+    if (!createIfMissing) throw runtimeError("STORAGE_UNAVAILABLE", "The configured project folder is unavailable.");
 
     let realParent;
     try {
@@ -270,7 +271,7 @@ function createSyncRuntime(options = {}) {
     throw new TypeError("A fetch implementation is required.");
   }
 
-  async function prepareProjectStorage(projectKey, requireConnection = false) {
+  async function prepareProjectStorage(projectKey, requireConnection = false, createIfMissing = true) {
     const project = await repository.getProject(projectKey);
     if (project === null) {
       throw runtimeError("PROJECT_NOT_FOUND", "The project is not configured.");
@@ -288,6 +289,7 @@ function createSyncRuntime(options = {}) {
     const storageRoot = await prepareStorageRoot(
       realMainFolder,
       project.relativeMirrorFolder,
+      createIfMissing,
     );
     const helperExecutable = options.safeFilesystemFactory ? null : await ensureNativeHelper();
     const safeFilesystemFactory = options.safeFilesystemFactory ?? (async (rootPath) =>
@@ -296,7 +298,9 @@ function createSyncRuntime(options = {}) {
         helperExecutable,
         executor: createSafeFilesystemCommandExecutor(helperExecutable),
       }));
-    const storage = new SyncProjectStorage({ safeFilesystemFactory });
+    const storage = new SyncProjectStorage({ safeFilesystemFactory,
+      notionAuthoritative: options.notionAuthoritative !== false,
+      policyCheckpoint: options.policyCheckpoint });
     return { project, settings, storageRoot, storage };
   }
 
@@ -364,8 +368,28 @@ function createSyncRuntime(options = {}) {
   }
 
   async function applyRemovalCandidate(projectKey, candidate) {
+    if (candidate?.projectId !== projectKey) throw runtimeError("INVALID_REMOVAL_CANDIDATE", "Cleanup belongs to a different project.");
     const { storageRoot, storage } = await prepareProjectStorage(projectKey);
     return storage.applyRemovalCandidate({ storageRoot, candidate });
+  }
+
+  async function getCleanupStatusWork(projectKey) {
+    const { storageRoot, storage } = await prepareProjectStorage(projectKey, false, false);
+    return storage.cleanupState({ storageRoot, projectId: projectKey });
+  }
+
+  async function finishCleanupWork(projectKey, signal) {
+    const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
+    const snapshot = await storage.load({ storageRoot, projectId: projectKey, rootPageId: project.rootPageId });
+    if (snapshot.status !== "ready") return { pendingCount: 1 };
+    let state = await storage.cleanupState({ storageRoot, projectId: projectKey });
+    for (const candidate of state.candidates) {
+      if (signal?.aborted) break;
+      try { await storage.applyRemovalCandidate({ storageRoot, candidate }); }
+      catch { /* Durable intent remains; native/manifest evidence decides completion. */ }
+    }
+    state = await storage.cleanupState({ storageRoot, projectId: projectKey });
+    return { pendingCount: state.pendingCount };
   }
 
   // Evidence never leaves the main process. Each project retains only its current descriptor.
@@ -374,6 +398,7 @@ function createSyncRuntime(options = {}) {
 
   async function getConflictSnapshotWork(projectKey) {
     validateConflictProjectKey(projectKey);
+    if (options.notionAuthoritative !== false) return null;
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
     const snapshot = await storage.load({ storageRoot, projectId: project.rootPageId, rootPageId: project.rootPageId });
     if (snapshot.status !== "ready") throw runtimeError("STORAGE_UNAVAILABLE", "The conflict is unavailable.");
@@ -401,6 +426,7 @@ function createSyncRuntime(options = {}) {
 
   async function resolveConflictWork(input) {
     const command = validateConflictCommand(input);
+    if (options.notionAuthoritative !== false) return { status: "unavailable" };
     if (pendingDecisions.has(command.projectKey)) return { status: "unavailable" };
     pendingDecisions.add(command.projectKey);
     try {
@@ -523,6 +549,10 @@ function createSyncRuntime(options = {}) {
     return new MacOSSafeFilesystem({ rootPath, helperExecutable, executor: createSafeFilesystemCommandExecutor(helperExecutable) });
   }
   return { recoverStartup, beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
+    ...(options.notionAuthoritative !== false ? {
+      getCleanupStatus: (projectKey) => trackProjectOperation(projectKey, () => getCleanupStatusWork(projectKey)),
+      finishCleanup: (projectKey, signal) => trackProjectOperation(projectKey, () => finishCleanupWork(projectKey, signal)),
+    } : {}),
     resolveConflict, hasUnresolvedConflict, beginProjectRemoval, cleanupProject };
 }
 

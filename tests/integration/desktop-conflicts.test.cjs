@@ -46,7 +46,8 @@ async function fixture(t, withAssets = false) {
   const project = { rootPageId: "root", displayTitle: "Real Project", relativeMirrorFolder: "Project" };
   let failed = false, held;
   const calls = [];
-  const runtime = createSyncRuntime({
+  const runtime = createSyncRuntime({ notionAuthoritative: false, // Explicit V1 compatibility fixture until R05.
+
     stateDirectory: mainFolder, safeFilesystemFactory,
     repository: { getProject: async (key) => key === "root" ? project : null, load: async () => ({ mainFolder, connection: { status: "connected" } }) },
     credentialStore: { readToken: async () => "private-test-token" },
