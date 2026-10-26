@@ -38,7 +38,7 @@ function harness(options = {}) {
     clearInterval(handle) { assert.equal(handle, 1); this.cleared = true; },
   };
   const runtime = {
-    async getCommittedState(key) { stateCalls.push(key); return options.state ?? {}; },
+    async getCommittedState(key) { stateCalls.push(key); return typeof options.state === "function" ? options.state() : options.state ?? {}; },
     async runProject(input) {
       calls.push(input);
       return options.run ? options.run(input) : { mode: input.mode, outcome: "success", removalCandidates: [] };
@@ -48,13 +48,13 @@ function harness(options = {}) {
       return options.remove ? options.remove(candidate) : { status: "removed" };
     },
   };
-  const coordinator = createDesktopSyncCoordinator({ latestRunRepository: memoryLatestRuns(),
+  const coordinator = createDesktopSyncCoordinator({ latestRunRepository: options.latestRunRepository ?? memoryLatestRuns(),
     stateDirectory: "/fake/state",
     repository,
     runtime,
     schedulerOptions: { clock, timer, ...options.schedulerOptions },
   });
-  return { coordinator, calls, stateCalls, removals, settings, clock, timer };
+  return { coordinator, calls, stateCalls, removals, settings, clock, timer, runtime, repository };
 }
 
 test("automatic identities use the registered rootPageId for both fields", async () => {
@@ -276,3 +276,182 @@ test("coordinator exposes only active progress and start metadata", async () => 
    gate.resolve({ mode: "full", outcome: "success", removalCandidates: [] });
    await pending;
  });
+
+function committedState() {
+  return {
+    authoritativeHierarchy: [{ pageId: "root-a", parentPageId: null, title: "Root" }],
+    lastSuccessfulSyncAt: "2026-10-01T00:00:00.000Z",
+    lastFullReconciliationAt: "2026-10-01T00:00:00.000Z",
+    lastHierarchyDiscovery: { complete: true, completedAt: "2026-10-01T00:00:00.000Z" },
+  };
+}
+
+for (const [name, age, mode] of [
+  ["recent committed state", 0, "incremental"],
+  ["hierarchy due", SCHEDULER_INTERVALS.hierarchyMs, "refresh_hierarchy"],
+  ["full due", SCHEDULER_INTERVALS.fullMs, "full"],
+]) {
+  test(`routine Sync selects ${mode} for ${name} while paused`, async () => {
+    const h = harness({ state: committedState(), settings: { globallyPaused: true } });
+    h.clock.value += age;
+    const result = await h.coordinator.requestSync("root-a");
+    assert.equal(result.mode, mode);
+    assert.deepEqual(h.calls.map((call) => call.mode), [mode]);
+    assert.equal(h.coordinator.getProjectState("root-a").latestResult, result);
+  });
+}
+
+test("routine first Sync deduplicates before committed-state reads and bootstraps full", async () => {
+  const gate = deferred();
+  const h = harness({ state: () => gate.promise });
+  const one = h.coordinator.requestSync("root-a");
+  const two = h.coordinator.requestSync("root-a");
+  assert.equal(one, two);
+  await Promise.resolve();
+  assert.deepEqual(h.stateCalls, ["root-a"]);
+  assert.deepEqual(h.calls, []);
+  gate.resolve({});
+  assert.equal((await one).mode, "full");
+  assert.equal(h.calls.length, 1);
+});
+
+test("scheduled Full waits for a weaker manual writer and executes reconciliation once", async () => {
+  const gate = deferred();
+  const h = harness({ run: async (input) => {
+    if (input.mode === "incremental") await gate.promise;
+    return { mode: input.mode, outcome: "success", removalCandidates: [{ projectId: "root-a", pageId: "gone" }] };
+  } });
+  const manual = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
+  await h.coordinator.evaluate();
+  await h.coordinator.evaluate();
+  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental"]);
+  gate.resolve();
+  await manual;
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental", "full"]);
+  assert.equal(h.removals.length, 1);
+  assert.equal(h.coordinator.getProjectState("root-a").latestResult.mode, "full");
+});
+
+test("routine Sync and automatic Full share one full writer and cleanup executor", async () => {
+  const gate = deferred();
+  const h = harness({ run: async (input) => {
+    await gate.promise;
+    return { mode: input.mode, outcome: "success", removalCandidates: [{ projectId: "root-a", pageId: "gone" }] };
+  } });
+  const manual = h.coordinator.requestSync("root-a");
+  await h.coordinator.evaluate();
+  gate.resolve();
+  await manual;
+  await h.coordinator.whenIdle();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.removals.length, 1);
+});
+
+test("cancellation during routine selection preserves cancellation and permits recovery", async () => {
+  const gate = deferred();
+  const h = harness({ state: () => gate.promise });
+  const manual = h.coordinator.requestSync("root-a");
+  await Promise.resolve();
+  h.coordinator.cancelProject("root-a");
+  gate.resolve({});
+  assert.equal((await manual).outcome, "canceled");
+  assert.equal(h.calls.length, 0);
+  assert.equal((await h.coordinator.requestSync("root-a")).outcome, "success");
+  assert.equal(h.calls.length, 1);
+});
+
+test("routine selection failure reports failure and releases the writer", async () => {
+  let failing = true;
+  const h = harness({ state: () => {
+    if (failing) throw Object.assign(new Error("Unavailable"), { code: "STORAGE_UNAVAILABLE" });
+    return committedState();
+  } });
+  await assert.rejects(h.coordinator.requestSync("root-a"), { code: "STORAGE_UNAVAILABLE" });
+  assert.equal(h.coordinator.getProjectState("root-a").latestResult.outcome, "failed");
+  failing = false;
+  assert.equal((await h.coordinator.requestSync("root-a")).outcome, "success");
+});
+
+for (const barrier of ["storage", "removal", "shutdown"]) {
+  test(`routine selection remains within the ${barrier} barrier`, async () => {
+    const gate = deferred();
+    const h = harness({ state: () => gate.promise });
+    h.runtime.beginStorageChange = h.runtime.beginProjectRemoval = () => ({ wait: async () => {}, release() {} });
+    const manual = h.coordinator.requestSync("root-a");
+    await Promise.resolve();
+    let reached = false;
+    const operation = async () => { reached = true; };
+    const blocking = barrier === "storage" ? h.coordinator.withStorageChange(operation)
+      : barrier === "removal" ? h.coordinator.withProjectRemoval("root-a", operation) : h.coordinator.shutdown();
+    await Promise.resolve();
+    assert.equal(reached, false);
+    const code = barrier === "storage" ? "STORAGE_BUSY" : barrier === "removal" ? "PROJECT_REMOVING" : "APP_STOPPING";
+    await assert.rejects(h.coordinator.requestSync("root-a"), { code });
+    gate.resolve({});
+    assert.equal((await manual).outcome, "canceled");
+    await blocking;
+    assert.equal(h.calls.length, 0);
+    assert.equal(reached, barrier !== "shutdown");
+  });
+}
+
+test("cancel during removal prevents later candidates and persists canceled", async () => {
+  const gate = deferred();
+  const h = harness({
+    run: (input) => ({ mode: input.mode, outcome: "success", removalCandidates: [{ pageId: "one" }, { pageId: "two" }] }),
+    remove: () => gate.promise,
+  });
+  const running = h.coordinator.requestSync("root-a");
+  // Wait for cleanup to start without wall-clock sleeps.
+  while (!h.removals.length) await new Promise(setImmediate);
+  h.coordinator.cancelProject("root-a");
+  gate.resolve({ status: "removed" });
+  assert.equal((await running).outcome, "canceled");
+  assert.equal(h.removals.length, 1);
+});
+
+for (const outcome of ["success", "partial_success", "failed", "canceled", "cleanup_failure"]) {
+  test(`routine ${outcome} survives reconstruction in the existing latest-run repository`, async (t) => {
+    const fs = require("node:fs/promises");
+    const os = require("node:os");
+    const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
+    const stateDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-r04a-outcome-"));
+    t.after(() => fs.rm(stateDirectory, { recursive: true, force: true }));
+    const latestRunRepository = new LatestRunRepository({ stateDirectory });
+    const h = harness({ latestRunRepository,
+      run: (input) => ({ mode: input.mode, outcome: outcome === "cleanup_failure" ? "success" : outcome,
+        summary: { committed: 1 }, removalCandidates: outcome === "cleanup_failure" ? [{ pageId: "gone" }] : [] }),
+      remove: () => ({ status: "retained" }),
+    });
+    const result = await h.coordinator.requestSync("root-a");
+    const restarted = createDesktopSyncCoordinator({ stateDirectory, repository: h.repository, runtime: h.runtime });
+    await restarted.initialize();
+    const latest = restarted.getProjectState("root-a").latestResult;
+    assert.equal(latest.outcome, outcome === "cleanup_failure" ? "partial_success" : outcome);
+    assert.equal(latest.summary.failed, outcome === "cleanup_failure" ? 1 : 0);
+    assert.equal(latest.mode, "full");
+    assert.equal(latest.completedAt, result.completedAt);
+  });
+}
+
+test("canceling a weaker joined writer does not start scheduled Full until retry cooldown", async () => {
+  const gate = deferred();
+  const h = harness({ run: async (input) => {
+    if (input.mode === "incremental") await gate.promise;
+    return { mode: input.mode, outcome: input.signal.aborted ? "canceled" : "success", removalCandidates: [] };
+  } });
+  const manual = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
+  await h.coordinator.evaluate();
+  h.coordinator.cancelProject("root-a");
+  gate.resolve();
+  assert.equal((await manual).outcome, "canceled");
+  await h.coordinator.whenIdle();
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental"]);
+  h.clock.value += SCHEDULER_INTERVALS.failureRetryMs;
+  await h.coordinator.evaluate();
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental", "full"]);
+});

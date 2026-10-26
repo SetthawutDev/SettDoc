@@ -947,3 +947,76 @@ test("sync-core performs no direct filesystem writes or Notion mutations", async
   assert.doesNotMatch(source, /node:fs|writeFile|rename\(|rm\(/);
   assert.doesNotMatch(source, /pages\.(create|update)|blocks\.(delete|update)|archived\s*:/);
 });
+
+test("routine coordinator reuses the engine for first, incremental, hierarchy and full runs", async (t) => {
+  const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+  const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
+  const { SCHEDULER_INTERVALS } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+  const root = await temporaryStorage(t);
+  const storage = createStorage();
+  let now = Date.parse(FIXED_TIME);
+  let nodes = hierarchy(
+    { pageId: ROOT_ID, parentPageId: null, title: "Project" },
+    { pageId: "child", parentPageId: ROOT_ID, title: "Child" },
+  );
+  const records = new Map([
+    [ROOT_ID, pageRecord(ROOT_ID, "Project", FIXED_TIME)],
+    ["child", pageRecord("child", "Child", FIXED_TIME)],
+  ]);
+  const reader = fakeReader(records);
+  let discoveries = 0;
+  let removals = 0;
+  const modes = [];
+  const engine = engineFor({ reader, storage, clock: () => new Date(now).toISOString(), discovery: {
+    async discover() { discoveries += 1; return { rootPageId: ROOT_ID, nodes, complete: true, failures: [] }; },
+  } });
+  const settings = { connection: { status: "connected" }, mainFolder: path.dirname(root), globallyPaused: false,
+    projects: [{ rootPageId: ROOT_ID, relativeMirrorFolder: path.basename(root), paused: false }] };
+  const coordinator = createDesktopSyncCoordinator({
+    stateDirectory: root,
+    latestRunRepository: memoryLatestRuns(),
+    repository: { load: async () => settings, getProject: async () => settings.projects[0] },
+    schedulerOptions: { clock: () => now },
+    runtime: {
+      async getCommittedState() { return (await storage.load({ storageRoot: root, projectId: ROOT_ID, rootPageId: ROOT_ID })).project; },
+      runProject(input) {
+        modes.push(input.mode);
+        return engine.run({ ...input, projectId: ROOT_ID, rootPageId: ROOT_ID, storageRoot: root });
+      },
+      applyRemovalCandidate(_key, candidate) { removals += 1; return storage.applyRemovalCandidate({ storageRoot: root, candidate }); },
+    },
+  });
+  assert.equal((await coordinator.requestSync(ROOT_ID)).outcome, "success");
+  assert.deepEqual(reader.calls.content, ["child", ROOT_ID]);
+  assert.equal(discoveries, 1);
+  reader.calls.content.length = 0;
+  reader.calls.metadata.length = 0;
+  assert.equal((await coordinator.requestSync(ROOT_ID)).outcome, "success");
+  assert.deepEqual(reader.calls.content, []);
+  assert.deepEqual(reader.calls.metadata, ["child", ROOT_ID]);
+  assert.equal(discoveries, 1);
+
+  records.set("child", pageRecord("child", "Child updated", UPDATED_TIME));
+  await coordinator.requestSync(ROOT_ID);
+  assert.deepEqual(reader.calls.content, ["child"]);
+  reader.calls.content.length = 0;
+  records.set("added", pageRecord("added", "Added", UPDATED_TIME));
+  nodes = [...nodes, { pageId: "added", parentPageId: ROOT_ID, title: "Added" }];
+  now += SCHEDULER_INTERVALS.hierarchyMs;
+  const refresh = await coordinator.requestSync(ROOT_ID);
+  assert.equal(refresh.outcome, "success");
+  assert.equal(refresh.mode, "refresh_hierarchy");
+  assert.deepEqual(reader.calls.content, ["added"]);
+  assert.equal(discoveries, 2);
+
+  reader.calls.content.length = 0;
+  nodes = nodes.filter((node) => node.pageId !== "child");
+  now = Date.parse(FIXED_TIME) + SCHEDULER_INTERVALS.fullMs;
+  assert.equal((await coordinator.requestSync(ROOT_ID)).outcome, "success");
+  assert.equal(removals, 1);
+  assert.deepEqual(reader.calls.content, []);
+  assert.equal(discoveries, 3);
+  await coordinator.requestSync(ROOT_ID);
+  assert.equal(removals, 1);
+  assert.deepEqual(modes, ["full", "incremental", "incremental", "refresh_hierarchy", "full", "incremental"]);
+});

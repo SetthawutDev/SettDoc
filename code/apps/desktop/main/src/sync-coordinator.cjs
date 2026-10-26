@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const { selectSyncMode } = require("../../../../packages/sync-core/src/sync-policy.cjs");
 const { SyncScheduler } = require("../../../../packages/sync-core/src/sync-scheduler.cjs");
 const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
 const { LatestRunRepository } = require("../../../../packages/storage/src/latest-run-repository.cjs");
@@ -35,7 +36,7 @@ function createDesktopSyncCoordinator(options = {}) {
   const removedProjects = new Set();
   const removingError = () => Object.assign(new Error("The project is being removed."), { code: "PROJECT_REMOVING" });
 
-  function executeProject({ projectKey, mode, signal }) {
+  function executeProject({ projectKey, mode, signal, routine = false }) {
     if (shuttingDown) return Promise.reject(shutdownError());
     if (storageChanging) return Promise.reject(storageError());
     if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
@@ -43,7 +44,7 @@ function createDesktopSyncCoordinator(options = {}) {
       return repository.getProject(projectKey).then((project) => {
         if (!project) throw Object.assign(new Error("The project is not registered."), { code: "PROJECT_NOT_FOUND" });
         removedProjects.delete(projectKey);
-        return executeProject({ projectKey, mode, signal });
+        return executeProject({ projectKey, mode, signal, routine });
       });
     }
     const active = activeRuns.get(projectKey);
@@ -58,6 +59,16 @@ function createDesktopSyncCoordinator(options = {}) {
       try {
         try {
           if (removalBarriers.has(projectKey)) throw removingError();
+          if (routine) {
+            const state = await runtime.getCommittedState(projectKey);
+            const clock = options.schedulerOptions?.clock;
+            const value = clock ? (typeof clock === "function" ? clock() : clock.now()) : Date.now();
+            const now = value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : value;
+            mode = selectSyncMode(state, now, scheduler.intervals);
+            activeRuns.get(projectKey).mode = mode;
+          }
+          // A barrier may have arrived while committed state was being read.
+          if (controller.signal.aborted) throw Object.assign(new Error("Canceled."), { code: "canceled" });
           const result = await runtime.runProject({
             projectKey, mode, signal: controller.signal,
             onProgress(progress, effectiveMode) {
@@ -69,21 +80,25 @@ function createDesktopSyncCoordinator(options = {}) {
             },
           });
           let outcome = controller.signal.aborted ? "canceled" : result.outcome;
+          let removalFailures = 0;
           if ((result.mode ?? mode) === "full" && outcome === "success") {
             for (const candidate of result.removalCandidates ?? []) {
               if (controller.signal.aborted) { outcome = "canceled"; break; }
               try {
                 const removal = await runtime.applyRemovalCandidate(projectKey, candidate);
-                if (removal?.status !== "removed") outcome = "partial_success";
+                if (removal?.status !== "removed") { outcome = "partial_success"; removalFailures += 1; }
               } catch {
                 outcome = "partial_success";
+                removalFailures += 1;
               }
             }
           }
           if (controller.signal.aborted) outcome = "canceled";
-          finalResult = { ...result, mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
+          finalResult = { ...result,
+            ...(removalFailures > 0 ? { summary: { ...result.summary, failed: (result.summary?.failed ?? 0) + removalFailures } } : {}),
+            mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         } catch (error) {
-          runError = error;
+          runError = controller.signal.aborted ? undefined : error;
           finalResult = {
             mode: activeRuns.get(projectKey)?.mode ?? mode,
             outcome: controller.signal.aborted ? "canceled" : "failed",
@@ -136,7 +151,15 @@ function createDesktopSyncCoordinator(options = {}) {
       setProjectAutomaticPaused: (projectId, paused) => repository.setProjectPause(projectId, paused),
     },
     syncRunner: {
-      run: (input) => executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal }),
+      async run(input) {
+        let result = await executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal });
+        const rank = { incremental: 0, refresh_hierarchy: 1, full: 2 };
+        // Joining a weaker manual writer must not consume scheduled reconciliation.
+        while (!input.signal.aborted && result.outcome !== "canceled" && rank[result.mode] < rank[input.mode]) {
+          result = await executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal });
+        }
+        return result;
+      },
     },
     removalExecutor: {
       applyRemovalCandidate: ({ candidate }) => runtime.applyRemovalCandidate(candidate.projectId, candidate),
@@ -199,6 +222,8 @@ function createDesktopSyncCoordinator(options = {}) {
       await scheduler.whenIdle();
       await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
     },
+    // Reserve the existing writer before any asynchronous policy reads.
+    requestSync: (projectKey) => executeProject({ projectKey, mode: "incremental", routine: true }),
     runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
     retryProject(projectKey) {
       if (shuttingDown) return Promise.reject(shutdownError());
