@@ -100,6 +100,29 @@ test("Full Sync does not archive the old Page ID when the replacement cannot be 
   await assert.rejects(fs.readdir(path.join(f.storageRoot, ".docnest/archive")), { code: "ENOENT" });
 });
 
+test("restart between old-page archive and new-page publication shows Attention until resumed", async (t) => {
+  const f = await fixture(t);
+  const initial = f.createCoordinator();
+  assert.equal((await initial.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.childId = "replacement-child";
+  f.controls.childText = "Recovered replacement";
+
+  // Emulate a crash after Full wrote its durable cleanup intent, then after
+  // the archive completed but before the second page-download pass.
+  const runtime = f.createRuntime();
+  const staged = await runtime.runProject({ projectKey: "root", mode: "full" });
+  assert.equal(staged.outcome, "success");
+  assert.deepEqual(staged.deferredPageIds, ["replacement-child"]);
+  assert.equal((await runtime.finishCleanup("root")).pendingCount, 0);
+  assert.equal((await runtime.getCleanupStatus("root")).missingPageCount, 1);
+
+  const restarted = f.createCoordinator();
+  await restarted.initialize();
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal((await restarted.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
+  assert.equal((await f.createRuntime().getCleanupStatus("root")).missingPageCount, 0);
+});
+
 test("real runtime/coordinator retains pending Attention across failed archive, restart and Incremental", async (t) => {
   const f = await fixture(t);
   const first = f.createCoordinator();
