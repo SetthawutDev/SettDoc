@@ -535,7 +535,19 @@ class SafeManagedMutationCommitter {
     };
   }
 
-  async manifestTransaction(record, root) {
+  async manifestTransaction(record, root, safeFilesystem) {
+    if (record.operation === "project_cleanup") {
+      // Cleanup already recovered the complete journal under the project/run
+      // locks. Revalidate this transaction's full chain, not all prior history.
+      const directory = this.metadata.transactionDirectory(record.manifestTransactionId);
+      const inspected = await safeFilesystem.inspectEntry(directory);
+      if (!inspected.exists) return null;
+      if (inspected.type !== "directory") {
+        throw new SafeManagedMutationError("INVALID_TRANSACTION", "A transaction container is unsafe.");
+      }
+      const records = await this.metadata.readTransactionRecords(root, record.manifestTransactionId, safeFilesystem);
+      return records.length > 0 ? { transactionId: record.manifestTransactionId, latestRecord: records.at(-1) } : null;
+    }
     const all = await this.metadata.reconstruct({ storageRoot: root });
     return all.find((item) => item.transactionId === record.manifestTransactionId) || null;
   }
@@ -550,7 +562,7 @@ class SafeManagedMutationCommitter {
       await this.metadata.syncMutationDirectories(root, record.participants.flatMap((p) =>
         [p.sourceRelativePath, p.destinationRelativePath]), safeFilesystem);
     }
-    let transaction = await this.manifestTransaction(record, root);
+    let transaction = await this.manifestTransaction(record, root, safeFilesystem);
     if (!transaction) {
       const current = await this.metadata.observeManifest(root, safeFilesystem);
       if (!sameEvidence(evidence(current), record.expectedPriorManifestEvidence)) {
@@ -573,7 +585,7 @@ class SafeManagedMutationCommitter {
       if (publication.status !== "applied" || (record.operation === "authoritative_removal" && publication.durability === "failed")) {
         return this.markManifestUnresolved(record, root, safeFilesystem, "manifest_not_advanced");
       }
-      transaction = await this.manifestTransaction(record, root);
+      transaction = await this.manifestTransaction(record, root, safeFilesystem);
     }
     const active = await this.metadata.observeManifest(root, safeFilesystem);
     if (!transaction || transaction.latestRecord.phase !== "manifest_advanced"
@@ -846,9 +858,12 @@ class SafeManagedMutationCommitter {
         projects: (current.manifest.projects || []).map((item) => item.projectId === projectId
           ? { ...item, content: item.content.filter((page) => page.pageId !== entry.pageId) } : item),
       };
-      const result = await this.commit({ storageRoot: root, operation: "project_cleanup", projectId,
+      // The caller holds both locks; the initial recovery succeeded, and each
+      // preceding page reached a terminal result. Ambiguous results abort this
+      // loop below. Keep fresh manifest, hash and identity checks in every commit.
+      const result = await this.#commitAfterRecovery({ storageRoot: root, operation: "project_cleanup", projectId,
         pageId: entry.pageId, previousEntry: entry, expectedManifest: current.manifest, nextManifest,
-        authority: { rootPageId }, files });
+        authority: { rootPageId }, files }, root);
       if (result.status === "conflict" && ["unexpected_local_edit", "stale_evidence"].includes(result.reason)) {
         preserved += 1;
         continue;
@@ -884,6 +899,10 @@ class SafeManagedMutationCommitter {
         transactionId: blocking.transactionId,
       });
     }
+    return this.#commitAfterRecovery(input, root);
+  }
+
+  async #commitAfterRecovery(input, root) {
     const safeFilesystem = await this.safeFilesystem(root);
     const manifestObservation = await this.metadata.observeManifest(root, safeFilesystem);
     if (!manifestObservation || !entriesEqual(manifestObservation.manifest, input.expectedManifest)) {

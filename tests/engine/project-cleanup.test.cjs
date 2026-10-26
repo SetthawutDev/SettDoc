@@ -141,3 +141,79 @@ test("interrupted explicit cleanup recovers from its own authority and safely re
   await assert.rejects(fs.stat(bundle.asset), { code: "ENOENT" });
   assert.equal((await reconstructed.load({ storageRoot: h.root, projectId: "root", rootPageId: "root" })).pages.length, 0);
 });
+
+test("cleanup checks later bundles freshly while holding the run/project locks", async t => {
+  let editLater = false, edited = false, second;
+  const h = await fixture(t, { checkpoint: async (name, context) => {
+    if (editLater && !edited && name === "after_managed_intent_publication" && context.operation === "project_cleanup") {
+      edited = true;
+      await fs.writeFile(second.markdown, "synthetic local edit during cleanup");
+    }
+  } });
+  const first = await h.seed("a"); second = await h.seed("b"); const third = await h.seed("c");
+  editLater = true;
+  assert.deepEqual(await h.cleanup(), { status: "cleaned", removed: 2, preserved: 1 });
+  assert.equal(await fs.readFile(second.markdown, "utf8"), "synthetic local edit during cleanup");
+  assert.equal(await fs.readFile(second.asset, "utf8"), "generated asset");
+  for (const page of [first, third]) await assert.rejects(fs.stat(page.markdown), { code: "ENOENT" });
+});
+
+test("cleanup recovers a later interrupted transaction after earlier pages committed", async t => {
+  let active = false, intents = 0;
+  const h = await fixture(t, { checkpoint: async (name, context) => {
+    if (active && name === "after_managed_intent_publication" && context.operation === "project_cleanup" && ++intents === 2) throw new Error("synthetic second-page crash");
+  } });
+  const pages = [await h.seed("a"), await h.seed("b"), await h.seed("c")];
+  active = true;
+  await assert.rejects(h.cleanup(), /second-page crash/);
+  await assert.rejects(fs.stat(pages[0].markdown), { code: "ENOENT" });
+  assert.equal((await fs.stat(pages[1].markdown)).isFile(), true);
+  const restarted = new SyncProjectStorage({ safeFilesystemFactory: h.safeFilesystemFactory });
+  assert.equal((await restarted.cleanupProject({ storageRoot: h.root, projectId: "root", rootPageId: "root" })).status, "cleaned");
+  for (const page of pages) {
+    await assert.rejects(fs.stat(page.markdown), { code: "ENOENT" });
+    await assert.rejects(fs.stat(page.asset), { code: "ENOENT" });
+  }
+});
+
+test("cleanup still rejects corrupt pre-existing transaction history before removing any bundle", async t => {
+  const h = await fixture(t), pages = [await h.seed("a"), await h.seed("b")];
+  const before = await fs.readFile(path.join(h.root, ".docnest/manifest.json"));
+  const directory = path.join(h.root, ".docnest/transactions");
+  const [transaction] = await fs.readdir(directory);
+  await fs.writeFile(path.join(directory, transaction, "unexpected.txt"), "synthetic invalid journal");
+  await assert.rejects(h.cleanup(), { code: "INVALID_TRANSACTION" });
+  assert.deepEqual(await fs.readFile(path.join(h.root, ".docnest/manifest.json")), before);
+  for (const page of pages) assert.equal((await fs.stat(page.markdown)).isFile(), true);
+});
+
+test("targeted cleanup manifest lookup validates the full current record chain", async t => {
+  const h = await fixture(t), pages = [await h.seed("a"), await h.seed("b")];
+  const metadata = h.storage.committer.safeManagedMutationCommitter.metadata;
+  const publish = metadata.publishManifest.bind(metadata);
+  metadata.publishManifest = async input => {
+    const result = await publish(input);
+    await fs.writeFile(path.join(h.root, metadata.transactionDirectory(input.transactionId), "9999-manifest_advanced.json"), "{}");
+    return result;
+  };
+  await assert.rejects(h.cleanup(), { code: "INVALID_TRANSACTION" });
+  assert.equal((await fs.stat(pages[1].markdown)).isFile(), true, "do not proceed to another page after uncertainty");
+  assert.equal((await fs.stat(pages[1].asset)).isFile(), true);
+});
+
+test("cleanup retains checked source identity when a file is replaced after preflight", async t => {
+  let active = false, replaced = false, first;
+  const h = await fixture(t, { checkpoint: async (name, context) => {
+    if (active && !replaced && name === "before_managed_mutation" && context.operation === "project_cleanup") {
+      replaced = true;
+      const bytes = await fs.readFile(first.markdown);
+      await fs.rename(first.markdown, first.markdown + ".original");
+      await fs.writeFile(first.markdown, bytes);
+    }
+  } });
+  first = await h.seed("a"); const second = await h.seed("b"); active = true;
+  await assert.rejects(h.cleanup(), { code: "RECOVERY_REQUIRED" });
+  assert.equal((await fs.stat(first.markdown)).isFile(), true);
+  assert.deepEqual(await fs.readFile(first.markdown), await fs.readFile(first.markdown + ".original"));
+  assert.equal((await fs.stat(second.markdown)).isFile(), true);
+});
