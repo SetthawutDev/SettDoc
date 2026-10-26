@@ -1,3 +1,4 @@
+import { ProjectSyncStatus, presentRunOutcome } from "../projects";
 import { SyncIssues } from "../../components/SyncIssues";
 import { interactionKey } from "../../services";
 import {
@@ -6,57 +7,12 @@ import {
   Panel,
   PathRow,
   ProgressBlock,
-  StatusBadge,
   SyncAction,
-  type StatusTone,
 } from "../../components";
 import type {
   DashboardIntent,
   DashboardProject,
-  ProjectCondition,
-  RunOutcome,
 } from "./dashboard.types";
-
-interface StatusPresentation {
-  label: string;
-  tone: StatusTone;
-}
-
-const outcomePresentation: Record<RunOutcome, StatusPresentation> = {
-  success: { label: "Synced", tone: "success" },
-  partialSuccess: { label: "Attention", tone: "attention" },
-  failed: { label: "Failed", tone: "error" },
-  canceled: { label: "Canceled", tone: "neutral" },
-};
-
-const conditionPresentation: Record<Exclude<ProjectCondition, "normal">, StatusPresentation> = {
-  pausedProject: { label: "Paused", tone: "neutral" },
-  pausedGlobally: { label: "Paused", tone: "neutral" },
-  offline: { label: "Disconnected", tone: "attention" },
-  storageUnavailable: { label: "Storage Unavailable", tone: "attention" },
-};
-
-function currentStatus(project: DashboardProject): StatusPresentation {
-  if (project.condition !== "normal") {
-    return conditionPresentation[project.condition];
-  }
-
-  if (project.activity === "queued") {
-    return { label: "Queued", tone: "active" };
-  }
-
-  if (project.activity === "syncing") {
-    return { label: "Syncing", tone: "active" };
-  }
-
-  if (project.activity === "canceling") {
-    return { label: "Canceling…", tone: "active" };
-  }
-
-  return project.latestRun
-    ? outcomePresentation[project.latestRun.outcome]
-    : { label: "Not Synced", tone: "neutral" };
-}
 
 function Attention({
   project,
@@ -105,8 +61,8 @@ function LatestRunSummary({ project }: { project: DashboardProject }) {
     return <span className="dn-dashboard-card__summary">No previous sync</span>;
   }
 
-  const { counts, outcome, when } = project.latestRun;
-  const label = outcomePresentation[outcome].label;
+  const { counts, when } = project.latestRun;
+  const label = presentRunOutcome(project.latestRun).label;
 
   return (
     <span className="dn-dashboard-card__summary">
@@ -127,7 +83,6 @@ export function ProjectCard({
   onIntent: (intent: DashboardIntent) => void;
 }) {
   const busy = (type: string) => pending.has(interactionKey({ type, projectKey: project.key }));
-  const status = currentStatus(project);
   const isActive = project.activity === "queued" || project.activity === "syncing";
   const isCanceling = project.activity === "canceling";
   const syncUnavailable =
@@ -151,7 +106,7 @@ export function ProjectCard({
           {project.title}
         </button>
       }
-      actions={<StatusBadge tone={status.tone}>{status.label}</StatusBadge>}
+      actions={<ProjectSyncStatus snapshot={project} />}
     >
       {(project.activity === "syncing" || project.activity === "canceling") &&
       project.progress ? (

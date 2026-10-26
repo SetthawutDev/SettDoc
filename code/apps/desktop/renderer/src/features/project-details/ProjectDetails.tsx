@@ -1,3 +1,4 @@
+import { ProjectSyncStatus, presentRunOutcome } from "../projects";
 import { SyncIssues } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { interactionKey } from "../../services";
@@ -11,55 +12,13 @@ import {
   ProgressBlock,
   StatusBadge,
   SyncAction,
-  type StatusTone,
 } from "../../components";
 import { ProjectTree } from "./ProjectTree";
 import type {
-  ProjectCondition,
   ProjectDetailsIntent,
   ProjectDetailsSnapshot,
-  RunOutcome,
 } from "./project-details.types";
 import "./project-details.css";
-
-interface StatusPresentation {
-  label: string;
-  tone: StatusTone;
-}
-
-const outcomePresentation: Record<RunOutcome, StatusPresentation> = {
-  success: { label: "Synced", tone: "success" },
-  partialSuccess: { label: "Attention", tone: "attention" },
-  failed: { label: "Failed", tone: "error" },
-  canceled: { label: "Canceled", tone: "neutral" },
-};
-
-const conditionPresentation: Record<Exclude<ProjectCondition, "normal">, StatusPresentation> = {
-  pausedProject: { label: "Paused", tone: "neutral" },
-  pausedGlobally: { label: "Paused", tone: "neutral" },
-  offline: { label: "Disconnected", tone: "attention" },
-  storageUnavailable: { label: "Storage Unavailable", tone: "attention" },
-};
-
-function currentStatus(snapshot: ProjectDetailsSnapshot): StatusPresentation {
-  if (snapshot.condition !== "normal") {
-    return conditionPresentation[snapshot.condition];
-  }
-
-  if (snapshot.activity === "queued") {
-    return { label: "Queued", tone: "active" };
-  }
-  if (snapshot.activity === "syncing") {
-    return { label: "Syncing", tone: "active" };
-  }
-  if (snapshot.activity === "canceling") {
-    return { label: "Canceling…", tone: "active" };
-  }
-
-  return snapshot.latestRun
-    ? outcomePresentation[snapshot.latestRun.outcome]
-    : { label: "Not Synced", tone: "neutral" };
-}
 
 function ProjectAttention({
   snapshot,
@@ -97,7 +56,7 @@ function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
     );
   }
 
-  const presentation = outcomePresentation[snapshot.latestRun.outcome];
+  const presentation = presentRunOutcome(snapshot.latestRun);
   const { counts } = snapshot.latestRun;
 
   return (
@@ -133,7 +92,6 @@ export interface ProjectDetailsProps {
 }
 
 export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent }: ProjectDetailsProps) {
-  const status = currentStatus(snapshot);
   const isActive = snapshot.activity === "queued" || snapshot.activity === "syncing";
   const isCanceling = snapshot.activity === "canceling";
   const busy = (type: string) => pending.has(interactionKey({ type }));
@@ -180,7 +138,7 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
               <p className="dn-project-details__eyebrow">Project</p>
               <h1 className="dn-type-title-large">{snapshot.title}</h1>
             </div>
-            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+            <ProjectSyncStatus snapshot={snapshot} />
           </div>
           <div className="dn-project-details__source">
             <span>Notion root URL</span>

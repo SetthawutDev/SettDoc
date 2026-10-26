@@ -25,6 +25,7 @@ export function mapDesktopDashboardSnapshot(
       title: project.title,
       localPath: project.localPath ?? "Not configured",
       activity: "idle",
+      ...(project.paused ? { projectPaused: true } : {}),
       condition: resolveLiveProjectCondition({
         storage: snapshot.storage,
         connection: snapshot.connection,

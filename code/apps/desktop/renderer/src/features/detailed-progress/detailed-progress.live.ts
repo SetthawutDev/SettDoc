@@ -28,6 +28,7 @@ export function mapDetailedProgressSnapshot(
   return {
     projectName: project.title,
     activity: sync.activity,
+    ...(project.paused ? { projectPaused: true } : {}),
     condition: resolveLiveProjectCondition(project),
     elapsedTime: snapshot.activity === "idle"
       ? elapsed(snapshot.latestRun?.startedAt, snapshot.latestRun?.completedAt ?? now)

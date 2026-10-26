@@ -211,7 +211,7 @@ describe("UI-02 Project Details", () => {
   it.each([
     ["offline", "Offline"],
     ["storageUnavailable", "Storage Unavailable"],
-    ["pausedProject", "Paused"],
+    ["pausedProject", "Project paused"],
   ] as const)("retains valid project information during %s", (condition, label) => {
     renderWithFoundation(
       <ProjectDetails

@@ -1,36 +1,15 @@
+import { ProjectSyncStatus } from "../projects";
 import { SyncIssues } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { useEffect, useRef } from "react";
 import { ActionFeedback } from "../../components";
-import { Button, Callout, ProgressBlock, StatusBadge } from "../../components";
-import type { StatusTone } from "../../components";
+import { Button, Callout, ProgressBlock } from "../../components";
 import type {
   DetailedProgressIntent,
   DetailedProgressSnapshot,
 } from "./detailed-progress.types";
 import "./detailed-progress.css";
 
-
-const outcomePresentation = {
-  success: { label: "Synced", tone: "success" },
-  partialSuccess: { label: "Attention", tone: "attention" },
-  failed: { label: "Failed", tone: "error" },
-  canceled: { label: "Canceled", tone: "neutral" },
-} as const satisfies Record<string, { label: string; tone: StatusTone }>;
-
-function getRunStatus(snapshot: DetailedProgressSnapshot): {
-  label: string;
-  tone: StatusTone;
-} {
-  if (snapshot.activity === "queued") return { label: "Queued", tone: "neutral" };
-  if (snapshot.activity === "syncing") return { label: "Syncing", tone: "active" };
-  if (snapshot.activity === "canceling") return { label: "Canceling…", tone: "attention" };
-  if (snapshot.condition === "storageUnavailable") return { label: "Storage Unavailable", tone: "attention" };
-  if (snapshot.condition === "offline") return { label: "Disconnected", tone: "attention" };
-  if (snapshot.condition === "pausedGlobally" || snapshot.condition === "pausedProject") return { label: "Paused", tone: "neutral" };
-  if (snapshot.latestRun) return outcomePresentation[snapshot.latestRun.outcome];
-  return { label: "Not Synced", tone: "neutral" };
-}
 
 function ConditionCallout({ condition }: Pick<DetailedProgressSnapshot, "condition">) {
   if (condition === "offline") {
@@ -63,7 +42,6 @@ export interface DetailedProgressProps {
 export function DetailedProgress({ pending = false, feedback, snapshot, onClose, onIntent }: DetailedProgressProps) {
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => { rootRef.current?.focus(); }, []);
-  const status = getRunStatus(snapshot);
   const isActive = snapshot.activity !== "idle";
   const canCancel = Boolean(snapshot.cancelable) &&
     (snapshot.activity === "queued" || snapshot.activity === "syncing");
@@ -90,7 +68,7 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
               <p>Detailed progress</p>
             </div>
             <div className="dn-detailed-progress__badges">
-              <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+              <ProjectSyncStatus snapshot={snapshot} />
             </div>
           </section>
 
