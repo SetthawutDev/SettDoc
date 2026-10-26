@@ -144,7 +144,15 @@ class SyncProjectStorage {
     if (!(await safe.inspectEntry(".docnest")).exists) return { candidates: [], pendingCount: 0 };
     return this.committer.withProjectLock(root, async () => {
       const candidates = await this.runtimeState.pending(root, projectId, safe);
-      return { candidates, pendingCount: candidates.length };
+      // After a crash between archive and the replacement page's publication,
+      // absence from the managed manifest must not look like a fully synced mirror.
+      const current = await this.runtimeState.metadata.observeManifest(root, safe);
+      const project = current?.manifest.projects.find((entry) => entry.projectId === projectId);
+      const materialized = new Set(current?.manifest.pages
+        .filter((entry) => entry.projectId === projectId).map((entry) => entry.pageId) || []);
+      const missingPageCount = (project?.authoritativeHierarchy || [])
+        .filter((page) => !materialized.has(page.pageId)).length;
+      return { candidates, pendingCount: candidates.length, missingPageCount };
     });
   }
 
