@@ -253,8 +253,10 @@ function createDesktopSyncCoordinator(options = {}) {
         if (!storageChanging && typeof runtime.getCleanupStatus === "function") {
           for (const project of settings.projects) {
             let pendingCount;
-            try { pendingCount = (await runtime.getCleanupStatus(project.rootPageId)).pendingCount; }
-            catch { pendingCount = 1; }
+            try {
+              const status = await runtime.getCleanupStatus(project.rootPageId);
+              pendingCount = status.pendingCount + (status.missingPageCount ?? 0);
+            } catch { pendingCount = 1; }
             if (pendingCount > 0) {
               const prior = latestRuns.get(project.rootPageId);
               const now = new Date().toISOString();
