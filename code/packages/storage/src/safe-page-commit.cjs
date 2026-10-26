@@ -2604,4 +2604,5 @@ module.exports = {
   createLegacyUnsafePageAssetBundleCommitterForTests,
   createLegacyUnsafeSinglePageCommitterForTests,
   validateManifest,
+  snapshotRemovalCandidate,
 };
