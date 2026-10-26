@@ -809,7 +809,17 @@ class SafeTransactionMetadataStore {
       true,
     );
     const manifest = validateManifestForPublication(input.manifest);
-    const serializedManifest = serializeJson(manifest);
+    // Explicit bytes support byte-exact metadata restore, including legacy
+    // whitespace. They must describe the already validated manifest; this does
+    // not grant publication authority to arbitrary snapshot bytes.
+    const serializedManifest = input.manifestBytes === undefined
+      ? serializeJson(manifest) : Buffer.from(input.manifestBytes);
+    try {
+      const parsed = validateManifestForPublication(JSON.parse(serializedManifest.toString("utf8")));
+      if (JSON.stringify(parsed) !== JSON.stringify(manifest)) throw new Error("mismatch");
+    } catch {
+      throw new SafeTransactionMetadataError("INVALID_MANIFEST", "Restore bytes do not match the manifest.");
+    }
     const root = await this.requireStorageRoot(input.storageRoot);
     const safeFilesystem = await this.safeFilesystem(root);
     await this.ensureLayout(root, safeFilesystem, transactionId);
