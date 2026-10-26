@@ -62,8 +62,7 @@ describe("UI-02 Project Details", () => {
     await screen.findByRole("heading", { name: "Core Engineering Handbook", level: 1 });
 
     await user.click(screen.getByRole("button", { name: /Back/ }));
-    await user.click(screen.getByRole("button", { name: "Choose sync mode" }));
-    await user.click(screen.getByRole("menuitem", { name: "Full" }));
+    await user.click(screen.getByRole("button", { name: "Sync" }));
     await user.click(screen.getByRole("button", { name: "Pause" }));
     await user.click(screen.getByRole("button", { name: "Copy Path" }));
     await user.click(screen.getByRole("button", { name: "Open Folder" }));
@@ -73,7 +72,7 @@ describe("UI-02 Project Details", () => {
     expect(onBack).toHaveBeenCalledOnce();
     await waitFor(() => {
       expect(service.performedIntents).toEqual([
-        { type: "syncProject", mode: "full" },
+        { type: "syncProject" },
         { type: "pauseProject" },
         { type: "copyPath" },
         { type: "openFolder" },
@@ -113,7 +112,7 @@ describe("UI-02 Project Details", () => {
       />,
     );
 
-    expect(screen.getByText("Not synced yet")).toBeVisible();
+    expect(screen.getByText("Not Synced")).toBeVisible();
     expect(screen.getByText("Local files will appear after the first sync.")).toBeVisible();
     expect(screen.getByText("No completed synchronization yet.")).toBeVisible();
 
@@ -183,8 +182,8 @@ describe("UI-02 Project Details", () => {
         onIntent={onIntent}
       />,
     );
-    expect(screen.getAllByText("Partial Success").length).toBeGreaterThan(0);
-    expect(screen.getByText("Some pages need attention")).toBeVisible();
+    expect(screen.getAllByText("Attention").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sync completed with 1 issue")).toBeVisible();
 
     rerender(
       <ProjectDetails
@@ -212,7 +211,6 @@ describe("UI-02 Project Details", () => {
   it.each([
     ["offline", "Offline"],
     ["storageUnavailable", "Storage Unavailable"],
-    ["conflict", "Conflict needs attention"],
     ["pausedProject", "Paused"],
   ] as const)("retains valid project information during %s", (condition, label) => {
     renderWithFoundation(

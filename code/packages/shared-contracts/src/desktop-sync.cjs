@@ -20,7 +20,7 @@ function validateSyncCommand(command) {
   }
   const valid = command.type === "runProject"
     ? hasExactKeys(command, ["type", "projectKey", "mode"]) && SYNC_MODES.has(command.mode)
-    : (command.type === "cancelProject" || command.type === "retryProject")
+    : (command.type === "requestSync" || command.type === "cancelProject" || command.type === "retryProject")
       && hasExactKeys(command, ["type", "projectKey"]);
   if (!valid) {
     throw new TypeError("Invalid sync command.");

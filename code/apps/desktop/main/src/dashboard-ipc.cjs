@@ -39,7 +39,6 @@ function registerDashboardIpc({ syncCoordinator, runtime } = {}) {
       && await isWritableDirectory(settings.mainFolder);
 
     const projects = await Promise.all(settings.projects.map(async (project) => ({
-      hasUnresolvedConflict: runtime ? await runtime.hasUnresolvedConflict(project.rootPageId) : false,
       projectKey: project.rootPageId,
       title: project.displayTitle,
       localPath: settings.mainFolder === null

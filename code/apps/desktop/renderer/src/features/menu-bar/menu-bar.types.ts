@@ -1,4 +1,3 @@
-import type { SyncMode } from "../../components";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 
 export type MenuBarOperatingStatus =
@@ -15,7 +14,7 @@ export interface MenuBarSnapshot {
 }
 
 export type MenuBarIntent =
-  | { type: "syncAll"; mode: Extract<SyncMode, "incremental"> }
+  | { type: "syncAll"; mode: "incremental" }
   | { type: "openApp" }
   | { type: "quit" };
 

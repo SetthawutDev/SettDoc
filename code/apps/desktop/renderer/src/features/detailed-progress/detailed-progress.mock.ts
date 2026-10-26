@@ -7,7 +7,6 @@ import type {
 
 export const detailedProgressMockSnapshot: DetailedProgressSnapshot = {
   projectName: "Core Engineering Handbook",
-  requestedMode: "incremental",
   activity: "syncing",
   condition: "normal",
   elapsedTime: "02:14",

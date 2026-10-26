@@ -123,7 +123,6 @@ function registerProjectDetailsIpc({ syncCoordinator, runtime } = {}) {
     const tree = rootPath === null ? [] : await readMirrorTree(rootPath);
 
     return {
-      hasUnresolvedConflict: runtime ? await runtime.hasUnresolvedConflict(project.rootPageId) : false,
       tree,
       projectKey: project.rootPageId,
       title: project.displayTitle,

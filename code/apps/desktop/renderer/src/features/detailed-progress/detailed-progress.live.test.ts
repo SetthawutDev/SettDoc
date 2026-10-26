@@ -24,21 +24,21 @@ afterEach(() => vi.useRealTimers());
 describe("Detailed Progress live service", () => {
   it("maps real active progress, mode, project identity and elapsed time", () => {
     expect(mapDetailedProgressSnapshot(project, active, Date.parse("2026-10-01T00:00:31Z"))).toMatchObject({
-      projectName: "Real Project", requestedMode: "full", activity: "syncing", elapsedTime: "00:31",
+      projectName: "Real Project", activity: "syncing", elapsedTime: "00:31",
       cancelable: true, progress: { kind: "determinate", completed: 17, total: 42, stage: "Synchronizing pages…" },
     });
     expect(mapDetailedProgressSnapshot(project, { ...active, activeMode: "refresh_hierarchy" }, Date.parse("2026-10-01T01:03:27Z")))
-      .toMatchObject({ requestedMode: "refreshHierarchy", elapsedTime: "01:03:27" });
+      .toMatchObject({ elapsedTime: "01:03:27" });
   });
 
   it("maps completed failure, retry metadata and frozen elapsed time", () => {
     const sync: DocNestDesktopSyncSnapshot = {
       ...active, activity: "idle", activeMode: null, progress: null, startedAt: null,
       latestRun: { mode: "refresh_hierarchy", startedAt: active.startedAt!, completedAt: "2026-10-01T00:02:14Z",
-        outcome: "failed", counts: { successful: 17, skipped: 0, failed: 1 }, hasConflict: false, retryAvailable: true },
+        outcome: "failed", counts: { successful: 17, skipped: 0, failed: 1 }, retryAvailable: true },
     };
     expect(mapDetailedProgressSnapshot(project, sync, Date.parse("2026-10-02T00:00:00Z"))).toMatchObject({
-      activity: "idle", requestedMode: "refreshHierarchy", elapsedTime: "02:14", cancelable: false,
+      activity: "idle", elapsedTime: "02:14", cancelable: false,
       progress: undefined, latestRun: { outcome: "failed", retryAvailable: true },
     });
   });
@@ -55,7 +55,7 @@ describe("Detailed Progress live service", () => {
     expect(h.syncApi.perform).toHaveBeenCalledOnce();
     expect(h.syncApi.perform).toHaveBeenCalledWith({ type: type === "cancelRun" ? "cancelProject" : "retryProject", projectKey: "root" });
     expect(listener.mock.calls[0][0].snapshot).toMatchObject({
-      activity: type === "cancelRun" ? "canceling" : "syncing", cancelable: false,
+      activity: type === "cancelRun" ? "canceling" : "syncing", cancelable: type !== "cancelRun",
     });
     h.setSync({ ...active, activity: "idle", activeMode: null, progress: null });
     resolve(active);
@@ -64,7 +64,7 @@ describe("Detailed Progress live service", () => {
     unsubscribe();
   });
 
-  it("refreshes real counts and elapsed time while active and stops on completion", async () => {
+  it("refreshes real counts and elapsed time while active and keeps watching for the next run", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-01T00:00:31Z"));
     const h = harness();
@@ -78,8 +78,9 @@ describe("Detailed Progress live service", () => {
     });
     h.setSync({ ...active, activity: "idle", activeMode: null, progress: null });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
     unsubscribe();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("unsubscription clears the active refresh timer without canceling", async () => {

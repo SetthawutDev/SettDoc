@@ -5,6 +5,7 @@ const { selectSyncMode } = require("../../../../packages/sync-core/src/sync-poli
 const { SyncScheduler } = require("../../../../packages/sync-core/src/sync-scheduler.cjs");
 const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
 const { LatestRunRepository } = require("../../../../packages/storage/src/latest-run-repository.cjs");
+const { issuesFromResult } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
 const { createSyncRuntime } = require("./sync-runtime.cjs");
 
 function createDesktopSyncCoordinator(options = {}) {
@@ -135,6 +136,7 @@ function createDesktopSyncCoordinator(options = {}) {
                   ...result,
                   pages: [...resolved.values()],
                   failures: [...result.failures, ...followup.failures],
+                  issues: [...issuesFromResult(result), ...issuesFromResult(followup)].slice(0, 5),
                   summary: {
                     ...result.summary,
                     committed: (result.summary?.committed ?? 0)
@@ -168,6 +170,7 @@ function createDesktopSyncCoordinator(options = {}) {
           const { deferredPageIds: _deferredPageIds, ...publicResult } = result;
           finalResult = { ...publicResult,
             ...(removalFailures > 0 ? { summary: { ...result.summary, failed: (result.summary?.failed ?? 0) + removalFailures } } : {}),
+            ...(removalFailures > 0 ? { issues: [{ kind: "cleanup" }, ...issuesFromResult({ ...result, outcome })].slice(0, 5) } : {}),
             mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         } catch (error) {
           runError = controller.signal.aborted ? undefined : error;
@@ -260,7 +263,7 @@ function createDesktopSyncCoordinator(options = {}) {
             if (pendingCount > 0) {
               const prior = latestRuns.get(project.rootPageId);
               const now = new Date().toISOString();
-              const attention = { ...prior, mode: prior?.mode ?? "full", outcome: "partial_success",
+              const attention = { ...prior, issues: [{ kind: "cleanup" }], mode: prior?.mode ?? "full", outcome: "partial_success",
                 startedAt: prior?.startedAt ?? now, completedAt: prior?.completedAt ?? now,
                 summary: { ...prior?.summary, failed: Math.max(prior?.summary?.failed ?? 0, pendingCount) }, removalCandidates: [] };
               latestRuns.set(project.rootPageId, attention);

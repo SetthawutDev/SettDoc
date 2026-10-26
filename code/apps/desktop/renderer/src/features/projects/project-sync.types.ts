@@ -3,7 +3,6 @@ export type ProjectActivity = "idle" | "queued" | "syncing" | "canceling";
 export interface LiveProjectSyncSnapshot {
   activity: DocNestDesktopSyncSnapshot["activity"];
   latestRun?: LatestRun;
-  hasConflict: boolean;
   progress?: ProjectProgress;
   cancelable: boolean;
   activeMode: DocNestDesktopSyncSnapshot["activeMode"];
@@ -13,11 +12,10 @@ export type ProjectCondition =
   | "normal"
   | "pausedProject"
   | "pausedGlobally"
-  | "conflict"
   | "offline"
   | "storageUnavailable";
 
-export type RunOutcome = "success" | "partialSuccess" | "failed";
+export type RunOutcome = "success" | "partialSuccess" | "failed" | "canceled";
 
 export interface PageCounts {
   successful: number;
@@ -30,6 +28,8 @@ export interface LatestRun {
   when: string;
   counts: PageCounts;
   explanation?: string;
+  issues?: DocNestSyncIssue[];
+  issueCount?: number;
   retryAvailable?: boolean;
 }
 

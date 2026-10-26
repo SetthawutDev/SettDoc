@@ -110,6 +110,12 @@ declare global {
     | { type: "chooseMainFolder" }
     | { type: "copyMainFolderPath" };
 
+  interface DocNestSyncIssue {
+    kind: "ownership" | "inaccessible" | "cleanup" | "unknown";
+    pageId?: string;
+    relativePath?: string;
+  }
+
   interface DocNestDesktopSyncSnapshot {
     projectKey: string;
     activity: "idle" | "syncing" | "canceling";
@@ -117,7 +123,7 @@ declare global {
     startedAt?: string | null;
     progress?: { stage: string; completed: number; total: number } | { stage: string } | null;
     latestRun: null | {
-      outcome: "success" | "partialSuccess" | "failed";
+      outcome: "success" | "partialSuccess" | "failed" | "canceled";
       completedAt: string;
       startedAt?: string;
       mode?: "incremental" | "refresh_hierarchy" | "full";
@@ -126,7 +132,8 @@ declare global {
         skipped: number;
         failed: number;
       };
-      hasConflict: boolean;
+      issues?: DocNestSyncIssue[];
+      issueCount?: number;
       retryAvailable: boolean;
     };
   }
@@ -135,24 +142,9 @@ declare global {
     type: "runProject";
     projectKey: string;
     mode: "incremental" | "refresh_hierarchy" | "full";
-  } | { type: "cancelProject"; projectKey: string }
+  } | { type: "requestSync"; projectKey: string }
+    | { type: "cancelProject"; projectKey: string }
     | { type: "retryProject"; projectKey: string };
-
-  interface DocNestDesktopConflict {
-    descriptor: string;
-    projectName: string;
-    fileName: string;
-    localPath: string;
-  }
-  type DocNestDesktopConflictCommand = {
-    projectKey: string;
-    descriptor: string;
-    action: "keep_local" | "replace_latest" | "later";
-  };
-  interface DocNestDesktopConflictsApi {
-    getSnapshot(projectKey: string): Promise<{ status: "ready" | "unavailable"; conflict: DocNestDesktopConflict | null }>;
-    perform(command: DocNestDesktopConflictCommand): Promise<{ status: "completed" | "stale" | "unavailable" }>;
-  }
 
   interface Window {
     docnest?: {
@@ -165,7 +157,6 @@ declare global {
         getSnapshot(): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;
         perform(command: { type: "selectCandidate" | "moveExistingMirrors" | "createFreshMirrors" | "cancel" }): Promise<import("./features/change-storage/change-storage.types").ChangeStorageSnapshot | null>;
       };
-      conflicts: DocNestDesktopConflictsApi;
       addProject: {
         getSnapshot(): Promise<DocNestDesktopAddProjectSnapshot>;
         perform(

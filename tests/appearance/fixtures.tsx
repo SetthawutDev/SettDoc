@@ -8,8 +8,6 @@ import { Settings } from "../../code/apps/desktop/renderer/src/features/settings
 import { settingsMockSnapshot } from "../../code/apps/desktop/renderer/src/features/settings/settings.mock";
 import { AddProject } from "../../code/apps/desktop/renderer/src/features/add-project/AddProject";
 import { addProjectMockSnapshot } from "../../code/apps/desktop/renderer/src/features/add-project/add-project.mock";
-import { ConflictResolution } from "../../code/apps/desktop/renderer/src/features/conflict-resolution/ConflictResolution";
-import { conflictResolutionMockSnapshot } from "../../code/apps/desktop/renderer/src/features/conflict-resolution/conflict-resolution.mock";
 import { RemoveProject } from "../../code/apps/desktop/renderer/src/features/remove-project/RemoveProject";
 import { removeProjectMockSnapshot } from "../../code/apps/desktop/renderer/src/features/remove-project/remove-project.mock";
 import { ChangeStorage } from "../../code/apps/desktop/renderer/src/features/change-storage/ChangeStorage";
@@ -31,7 +29,6 @@ const surfaces = {
     validationProgress: { stage: "destination", waitingUntil: null } }} onCancel={noop} onIntent={noop} />,
   "add-project-cooldown": <AddProject snapshot={{ ...addProjectMockSnapshot, phase: "validating",
     validationProgress: { stage: "root", waitingUntil: Date.now() + 30_000 } }} onCancel={noop} onIntent={noop} />,
-  "conflict-resolution": <ConflictResolution snapshot={conflictResolutionMockSnapshot} onIntent={noop} />,
   "remove-project": <RemoveProject snapshot={{...removeProjectMockSnapshot, phase: "chooseFiles"}} onCancel={noop} onIntent={noop} />,
   "change-storage": <ChangeStorage snapshot={changeStorageMockSnapshot} onCancel={noop} onIntent={noop} />,
   "quit-confirmation": <QuitConfirmation snapshot={quitConfirmationMockSnapshot} onCancel={noop} onIntent={noop} />,

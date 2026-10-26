@@ -255,44 +255,6 @@ textarea {
   gap: 1px;
 }
 
-.dn-sync-action > .dn-button:first-child {
-  border-radius: var(--dn-radius-compact) 0 0 var(--dn-radius-compact);
-}
-
-.dn-sync-action > .dn-icon-button {
-  width: 24px;
-  min-width: 24px;
-  border-radius: 0 var(--dn-radius-compact) var(--dn-radius-compact) 0;
-}
-
-.dn-sync-action__menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + var(--dn-space-xs));
-  right: 0;
-  display: grid;
-  width: 184px;
-  gap: 2px;
-  padding: var(--dn-space-xs);
-  border: 1px solid var(--dn-color-border-active);
-  border-radius: var(--dn-radius-standard);
-  background: var(--dn-color-surface-hover);
-}
-
-.dn-sync-action__menu .dn-button {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  border-color: transparent;
-  text-align: left;
-}
-
-.dn-sync-action__default {
-  color: var(--dn-color-primary);
-  font-family: var(--dn-font-data);
-  font-size: var(--dn-type-data-compact-size);
-}
-
 .dn-status-badge {
   display: inline-flex;
   align-items: center;

@@ -16,10 +16,6 @@ contextBridge.exposeInMainWorld("docnest", {
     getSnapshot: () => ipcRenderer.invoke("docnest:storage-change:get"),
     perform: (command) => ipcRenderer.invoke("docnest:storage-change:perform", command),
   },
-  conflicts: {
-    getSnapshot: (projectKey) => ipcRenderer.invoke("docnest:conflicts:get", projectKey),
-    perform: (command) => ipcRenderer.invoke("docnest:conflicts:perform", command),
-  },
   sync: {
     getSnapshot: (projectKey) => ipcRenderer.invoke("docnest:sync:get", projectKey),
     perform: (command) => ipcRenderer.invoke("docnest:sync:perform", command),

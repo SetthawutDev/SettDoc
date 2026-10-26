@@ -331,7 +331,7 @@ test("staged malformed write leaves previous valid durable latest untouched", as
   await assert.rejects(repository.set("a", terminal("incremental", "failed")));
   assert.deepEqual(await fs.readFile(f.latest.filePath), previous);
 });
-test("restored latest uses existing renderer outcome/count mapping for every completed outcome", async (t) => {
+test("restored latest uses safe renderer outcome/count mapping for every completed outcome", async (t) => {
   const f = await fixture(t);
   const syncFs = require("node:fs"), vm = require("node:vm"), { createRequire } = require("node:module");
   const source = path.resolve("code/apps/desktop/main/src/sync-ipc.cjs"), localRequire = createRequire(source);
@@ -343,12 +343,13 @@ test("restored latest uses existing renderer outcome/count mapping for every com
       require: (name) => name === "electron" ? { ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } } : localRequire(name) });
     module.exports.registerSyncIpc({ syncCoordinator: restarted });
     const snapshot = handlers.get("docnest:sync:get")(null, "a");
-    // Dashboard, Details and Detailed Progress all consume this existing sync contract.
-    assert.equal(snapshot.latestRun.outcome, outcome === "partial_success" ? "partialSuccess" : outcome === "canceled" ? "failed" : outcome);
+    // This fixture always has four failed pages, including its stored success case.
+    // All screens must show Attention and allow Retry for that inconsistent history.
+    assert.equal(snapshot.latestRun.outcome, outcome === "partial_success" || outcome === "success" ? "partialSuccess" : outcome);
     assert.equal(snapshot.latestRun.mode, "refresh_hierarchy");
     assert.deepEqual(JSON.parse(JSON.stringify(snapshot.latestRun.counts)), { successful: 5, skipped: 5, failed: 4 });
     assert.equal(snapshot.progress, null);
-    assert.equal(snapshot.latestRun.retryAvailable, outcome !== "success");
+    assert.equal(snapshot.latestRun.retryAvailable, true);
   }
 });
 test("returning available storage re-establishes safe state before lifting the per-project recovery block", async (t) => {

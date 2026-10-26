@@ -18,10 +18,10 @@ export function DetailedProgressController({
   return (
     <DetailedProgress
       snapshot={snapshot}
-      pending={actions.pending.size > 0}
+      pending={actions.pending.has("cancelRun") || (snapshot.activity === "idle" && actions.pending.has("retryRun"))}
       feedback={actions.feedback}
       onClose={onClose}
-      onIntent={(intent) => void actions.run("command", "Progress", () => service.perform(intent))}
+      onIntent={(intent) => void actions.run(intent.type, "Progress", () => service.perform(intent))}
     />
   );
 }

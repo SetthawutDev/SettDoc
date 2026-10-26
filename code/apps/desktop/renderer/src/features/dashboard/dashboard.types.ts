@@ -1,5 +1,4 @@
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
-import type { SyncMode } from "../../components";
 import type {
   LatestRun,
   ProjectActivity,
@@ -7,7 +6,6 @@ import type {
   ProjectProgress,
 } from "../projects";
 
-export type { SyncMode } from "../../components";
 export type {
   LatestRun,
   PageCounts,
@@ -41,17 +39,16 @@ export interface DashboardSnapshot {
 export type DashboardIntent =
   | { type: "addProject" }
   | { type: "openSettings" }
-  | { type: "syncAll"; mode: SyncMode }
+  | { type: "syncAll" }
   | { type: "openProject"; projectKey: string }
   | { type: "openFolder"; projectKey: string }
   | { type: "copyPath"; projectKey: string }
-  | { type: "syncProject"; projectKey: string; mode: SyncMode }
+  | { type: "syncProject"; projectKey: string }
   | { type: "pauseProject"; projectKey: string }
   | { type: "resumeProject"; projectKey: string }
   | { type: "viewProgress"; projectKey: string }
   | { type: "cancelRun"; projectKey: string }
-  | { type: "retryProject"; projectKey: string }
-  | { type: "reviewConflict"; projectKey: string };
+  | { type: "retryProject"; projectKey: string };
 
 export type DashboardEvent = SnapshotChangedEvent<DashboardSnapshot>;
 

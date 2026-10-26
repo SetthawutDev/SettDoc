@@ -9,8 +9,6 @@ import { SettingsController } from "../features/settings/SettingsController";
 import { createSettingsLiveService } from "../features/settings/settings.live";
 import { AddProjectController } from "../features/add-project/AddProjectController";
 import { createAddProjectLiveService } from "../features/add-project/add-project.live";
-import { ConflictResolutionController } from "../features/conflict-resolution/ConflictResolutionController";
-import { createConflictResolutionLiveService } from "../features/conflict-resolution/conflict-resolution.live";
 import { ChangeStorageController } from "../features/change-storage/ChangeStorageController";
 import { createChangeStorageLiveService } from "../features/change-storage/change-storage.live";
 import { ProjectDetailsController } from "../features/project-details/ProjectDetailsController";
@@ -144,23 +142,6 @@ it("Add Project keeps a rejected validation's URL and exposes field guidance", a
   expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
 });
 
-it("Later is guarded while pending and a failed conflict decision explains recovery", async () => {
-  const gate = deferred<{ status: "completed" | "stale" | "unavailable" }>();
-  const perform = vi.fn(() => gate.promise); const close = vi.fn(); const user = userEvent.setup();
-  const service = createConflictResolutionLiveService("root", { getSnapshot: async () => ({ status: "ready", conflict: { descriptor: "opaque", projectName: "Test Project", fileName: "Page.md", localPath: "/mirror/Page.md" } }), perform }, close);
-  renderWithFoundation(<ConflictResolutionController service={service} />);
-  await user.click(await screen.findByRole("button", { name: "Later" }));
-  await user.keyboard("{Escape}");
-  expect(screen.getByRole("button", { name: "Later" })).toBeDisabled();
-  expect(perform).toHaveBeenCalledOnce();
-  await act(async () => gate.reject(new Error("internal descriptor")));
-  expect(await screen.findByText("Conflict Decision Was Not Completed")).toBeVisible();
-  expect(close).not.toHaveBeenCalled();
-  expect(screen.getByRole("radio", { name: "Keep Local" })).toBeChecked();
-  perform.mockResolvedValue({ status: "completed" });
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(close).toHaveBeenCalledOnce());
-});
 
 it("failed storage cancellation remains on a useful surface and can be retried", async () => {
   const user = userEvent.setup(); const cancel = vi.fn().mockRejectedValueOnce(new Error("native helper")).mockResolvedValue(undefined);
@@ -213,17 +194,14 @@ it("dialogs receive and contain keyboard focus, restore focus and honor safe Esc
   expect(origin).toHaveFocus();
 });
 
-it("sync mode chooser supports keyboard focus, arrow navigation and safe Escape", async () => {
+it("Sync supports the keyboard with one accessible button", async () => {
   const user = userEvent.setup(); const sync = vi.fn();
   renderWithFoundation(<SyncAction label="Sync" onSync={sync} />);
-  const toggle = screen.getByRole("button", { name: "Choose sync mode" });
-  toggle.focus(); await user.keyboard("{ArrowDown}");
-  expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Incremental/ })).toHaveFocus();
-  await user.keyboard("{ArrowDown}{Enter}");
-  expect(sync).toHaveBeenCalledExactlyOnceWith("refreshHierarchy");
-  await user.click(toggle); await user.keyboard("{Escape}");
+  const button = screen.getByRole("button", { name: "Sync" });
+  button.focus(); await user.keyboard("{Enter}");
+  expect(sync).toHaveBeenCalledExactlyOnceWith();
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  expect(toggle).toHaveFocus();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
 });
 
 it("invalid URL input stays near its error and never reaches validation", async () => {
@@ -237,17 +215,6 @@ it("invalid URL input stays near its error and never reaches validation", async 
   expect(perform).not.toHaveBeenCalled();
 });
 
-it("an unavailable initial conflict offers retry without silently dismissing", async () => {
-  const user = userEvent.setup(); const close = vi.fn();
-  const getSnapshot = vi.fn<DocNestDesktopConflictsApi["getSnapshot"]>()
-    .mockResolvedValueOnce({ status: "unavailable", conflict: null })
-    .mockResolvedValue({ status: "ready", conflict: { descriptor: "opaque", projectName: "Project", fileName: "Page.md", localPath: "/mirror/Page.md" } });
-  renderWithFoundation(<ConflictResolutionController service={createConflictResolutionLiveService("root", { getSnapshot, perform: vi.fn() }, close)} />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Conflict resolution could not be loaded. Try again.");
-  expect(close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Try Again" }));
-  expect(await screen.findByRole("button", { name: "Keep Local" })).toBeEnabled();
-});
 
 it("uncertain storage work stays protected and permits an authoritative state check", async () => {
   const user = userEvent.setup(); const cancel = vi.fn();

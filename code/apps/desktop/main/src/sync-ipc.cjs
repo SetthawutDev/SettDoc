@@ -6,6 +6,8 @@ const {
   validateSyncCommand,
 } = require("../../../../packages/shared-contracts/src/desktop-sync.cjs");
 
+const { issuesFromResult } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
+
 let registered = false;
 
 function validateProjectKey(projectKey) {
@@ -17,7 +19,7 @@ function validateProjectKey(projectKey) {
 
 function summaryCount(summary, field) {
   const value = summary?.[field];
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
 function mapOutcome(outcome) {
@@ -27,22 +29,29 @@ function mapOutcome(outcome) {
     case "partial_success":
       return "partialSuccess";
     case "failed":
+      return "failed";
     case "canceled":
+      return "canceled";
     default:
       return "failed";
   }
 }
 
 function mapLatestRun(result) {
-  const outcome = mapOutcome(result?.outcome);
+  let outcome = mapOutcome(result?.outcome);
   const committed = summaryCount(result?.summary, "committed");
   const relocated = summaryCount(result?.summary, "relocated");
   const unchanged = summaryCount(result?.summary, "unchanged");
   const failed = summaryCount(result?.summary, "failed");
   const inaccessible = summaryCount(result?.summary, "inaccessible");
   const conflicted = summaryCount(result?.summary, "conflicted");
+  if (outcome === "success" && failed + inaccessible + conflicted > 0) outcome = "partialSuccess";
+  const issues = issuesFromResult(result);
+  const issueCount = outcome === "success" || outcome === "canceled" ? 0 : Math.max(1, failed + inaccessible + conflicted, issues.length);
   return {
     outcome,
+    issues: issueCount > 0 && issues.length === 0 ? [{ kind: "unknown" }] : issues,
+    issueCount,
     completedAt: result.completedAt,
     startedAt: result.startedAt,
     mode: result.mode,
@@ -51,7 +60,6 @@ function mapLatestRun(result) {
       skipped: unchanged,
       failed: failed + inaccessible + conflicted,
     },
-    hasConflict: conflicted > 0,
     retryAvailable: outcome !== "success",
   };
 }
@@ -75,7 +83,9 @@ function registerSyncIpc({ syncCoordinator }) {
 
   async function runProject(command) {
     try {
-      await syncCoordinator.runProject({ projectKey: command.projectKey, mode: command.mode });
+      await (command.type === "requestSync"
+        ? syncCoordinator.requestSync(command.projectKey)
+        : syncCoordinator.runProject({ projectKey: command.projectKey, mode: command.mode }));
     } catch {
       // The coordinator retains the failed result for the existing snapshot contract.
     }

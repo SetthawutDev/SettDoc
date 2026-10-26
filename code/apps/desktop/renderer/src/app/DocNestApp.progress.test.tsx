@@ -32,7 +32,7 @@ it.each([["dashboard", "button"], ["project", "button"], ["dashboard", "escape"]
   if (origin === "project") await user.click(screen.getByRole("button", { name: "View Details" }));
   await user.click(await screen.findByRole("button", { name: "View Progress" }));
   expect(await screen.findByText("Detailed progress")).toBeVisible();
-  expect(screen.getByText("Full")).toBeVisible();
+  expect(screen.queryByText("Full")).not.toBeInTheDocument();
   expect(screen.getByText("17 / 42")).toBeVisible();
   const progressTimer = timers.mock.results.at(-1)!.value;
   if (closeMethod === "escape") await user.keyboard("{Escape}");

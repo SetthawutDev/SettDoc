@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const renderer = path.resolve(__dirname, "../../code/apps/desktop/renderer");
 const { build } = require(path.join(renderer, "node_modules/esbuild"));
-const surfaces = process.argv.length > 2 ? process.argv.slice(2) : ["foundation", "dashboard", "project-details", "settings", "add-project", "add-project-validating", "add-project-cooldown", "conflict-resolution", "remove-project", "change-storage", "quit-confirmation", "detailed-progress"];
+const surfaces = process.argv.length > 2 ? process.argv.slice(2) : ["foundation", "dashboard", "project-details", "settings", "add-project", "add-project-validating", "add-project-cooldown", "remove-project", "change-storage", "quit-confirmation", "detailed-progress"];
 let temporary, window;
 const timeout = setTimeout(() => { console.error("Appearance validation timed out"); app.exit(1); }, 60000);
 (async () => {

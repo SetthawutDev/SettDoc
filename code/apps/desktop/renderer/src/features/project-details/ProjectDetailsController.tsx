@@ -8,13 +8,11 @@ export function ProjectDetailsController({
   service,
   onRemoveProject,
   onViewProgress,
-  onReviewConflict,
 }: {
   onBack: () => void;
   service: ProjectDetailsService;
   onRemoveProject?: (projectKey: string) => void;
   onViewProgress?: (projectKey: string) => void;
-  onReviewConflict?: (projectKey: string) => void;
 }) {
   const { snapshot, error, retry } = useFrontendState(service);
   const actions = useInteraction();
@@ -28,10 +26,6 @@ export function ProjectDetailsController({
       feedback={actions.feedback}
       onBack={onBack}
       onIntent={(intent) => {
-        if (intent.type === "reviewConflict") {
-          onReviewConflict?.(snapshot.projectKey);
-          return;
-        }
         if (intent.type === "viewProgress") {
           onViewProgress?.(snapshot.projectKey);
           return;

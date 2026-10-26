@@ -1,12 +1,14 @@
 "use strict";
 const { AtomicAppState, exact, identity } = require("./atomic-app-state.cjs");
+const { safeIssues, issuesFromResult } = require("../../shared-contracts/src/sync-issues.cjs");
 const COUNTS = ["committed", "relocated", "unchanged", "failed", "inaccessible", "conflicted"];
 function validateLatestRuns(value) {
   exact(value, ["schemaVersion", "runs"]);
   if (value.schemaVersion !== 1 || !Array.isArray(value.runs)) throw new Error("Invalid latest runs.");
   const seen = new Set();
   for (const run of value.runs) {
-    exact(run, ["projectKey", "mode", "outcome", "startedAt", "completedAt", "summary"]);
+    exact(run, ["projectKey", "mode", "outcome", "startedAt", "completedAt", "summary", ...(Object.hasOwn(run, "issues") ? ["issues"] : [])]);
+    if (Object.hasOwn(run, "issues") && JSON.stringify(run.issues) !== JSON.stringify(safeIssues(run.issues))) throw new Error("Invalid issues.");
     identity(run.projectKey);
     if (seen.has(run.projectKey)) throw new Error("Duplicate latest run.");
     seen.add(run.projectKey);
@@ -25,6 +27,7 @@ function validateLatestRuns(value) {
 function safeLatestRun(projectKey, result) {
   const run = { projectKey, mode: result.mode, outcome: result.outcome,
     startedAt: result.startedAt, completedAt: result.completedAt,
+    issues: issuesFromResult(result),
     summary: Object.fromEntries(COUNTS.map((field) => [field, result.summary?.[field] ?? 0])) };
   validateLatestRuns({ schemaVersion: 1, runs: [run] });
   return run;

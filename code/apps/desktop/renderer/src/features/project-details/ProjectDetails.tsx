@@ -1,3 +1,4 @@
+import { SyncIssues } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { interactionKey } from "../../services";
 import {
@@ -27,16 +28,16 @@ interface StatusPresentation {
 }
 
 const outcomePresentation: Record<RunOutcome, StatusPresentation> = {
-  success: { label: "Success", tone: "success" },
-  partialSuccess: { label: "Partial Success", tone: "attention" },
+  success: { label: "Synced", tone: "success" },
+  partialSuccess: { label: "Attention", tone: "attention" },
   failed: { label: "Failed", tone: "error" },
+  canceled: { label: "Canceled", tone: "neutral" },
 };
 
 const conditionPresentation: Record<Exclude<ProjectCondition, "normal">, StatusPresentation> = {
   pausedProject: { label: "Paused", tone: "neutral" },
   pausedGlobally: { label: "Paused", tone: "neutral" },
-  conflict: { label: "Conflict needs attention", tone: "attention" },
-  offline: { label: "Offline", tone: "attention" },
+  offline: { label: "Disconnected", tone: "attention" },
   storageUnavailable: { label: "Storage Unavailable", tone: "attention" },
 };
 
@@ -57,17 +58,13 @@ function currentStatus(snapshot: ProjectDetailsSnapshot): StatusPresentation {
 
   return snapshot.latestRun
     ? outcomePresentation[snapshot.latestRun.outcome]
-    : { label: "Not synced yet", tone: "neutral" };
+    : { label: "Not Synced", tone: "neutral" };
 }
 
 function ProjectAttention({
-  onIntent,
   snapshot,
-  pending = new Set(),
 }: {
-  pending?: ReadonlySet<string>;
   snapshot: ProjectDetailsSnapshot;
-  onIntent: (intent: ProjectDetailsIntent) => void;
 }) {
   if (snapshot.condition === "storageUnavailable") {
     return (
@@ -87,45 +84,8 @@ function ProjectAttention({
     );
   }
 
-  if (snapshot.condition === "conflict") {
-    return (
-      <Callout
-        title="Conflict needs attention"
-        action={
-          <Button size="compact" onClick={() => onIntent({ type: "reviewConflict" })}>
-            Review Conflict
-          </Button>
-        }
-      >
-        The current local file is preserved until you choose how to continue.
-      </Callout>
-    );
-  }
 
-  if (snapshot.latestRun?.outcome === "partialSuccess" && snapshot.latestRun.explanation) {
-    return <Callout title="Some pages need attention">{snapshot.latestRun.explanation}</Callout>;
-  }
-
-  if (snapshot.latestRun?.outcome === "failed" && snapshot.latestRun.explanation) {
-    return (
-      <Callout
-        title="Synchronization failed"
-        tone="error"
-        action={
-          snapshot.latestRun.retryAvailable ? (
-            <Button disabled={pending.has(interactionKey({ type: "retryProject" })) || snapshot.activity !== "idle" || snapshot.condition === "pausedGlobally"} size="compact" onClick={() => onIntent({ type: "retryProject" })}>
-              Retry
-            </Button>
-          ) : undefined
-        }
-      >
-        {snapshot.latestRun.explanation}
-        {snapshot.condition === "pausedGlobally" ? <p>Resume automatic work in Settings before retrying.</p> : snapshot.activity !== "idle" ? <p>A sync is already active. Wait for it to finish before retrying.</p> : null}
-      </Callout>
-    );
-  }
-
-  return null;
+  return <SyncIssues run={snapshot.latestRun} />;
 }
 
 function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
@@ -178,11 +138,11 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
   const isCanceling = snapshot.activity === "canceling";
   const busy = (type: string) => pending.has(interactionKey({ type }));
   const syncUnavailable =
-    busy("syncProject") ||
+    busy("syncProject") || busy("retryProject") ||
     isActive ||
     isCanceling ||
+    snapshot.condition === "pausedProject" ||
     snapshot.condition === "pausedGlobally" ||
-    snapshot.condition === "conflict" ||
     snapshot.condition === "offline" ||
     snapshot.condition === "storageUnavailable";
 
@@ -206,8 +166,8 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
             label="Sync"
             disabled={syncUnavailable}
             pending={busy("syncProject")}
-            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : snapshot.condition === "pausedGlobally" ? "automatic work is paused in Settings" : snapshot.condition === "conflict" ? "resolve the local conflict first" : snapshot.condition === "offline" ? "the connection is offline" : snapshot.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
-            onSync={(mode) => onIntent({ type: "syncProject", mode })}
+            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : snapshot.condition === "pausedProject" ? "the project is paused" : snapshot.condition === "pausedGlobally" ? "automatic work is paused in Settings" : snapshot.condition === "offline" ? "the connection is offline" : snapshot.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
+            onSync={() => onIntent({ type: "syncProject" })}
           />
         </>
       }
@@ -236,7 +196,11 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
           />
         </Panel>
 
-        <ProjectAttention pending={pending} snapshot={snapshot} onIntent={onIntent} />
+        <ProjectAttention snapshot={snapshot} />
+        {snapshot.activity === "idle" && snapshot.latestRun?.retryAvailable ? (
+          <Button disabled={syncUnavailable || busy("retryProject")} onClick={() => onIntent({ type: "retryProject" })}>Retry</Button>
+        ) : null}
+
 
         <div className="dn-project-details-layout">
           <Panel className="dn-project-details-tree-panel" title="Local mirror">

@@ -1,4 +1,3 @@
-import type { SyncMode } from "../../components";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type {
   LatestRun,
@@ -40,13 +39,12 @@ export type ProjectDetailsIntent =
   | { type: "copyPath" }
   | { type: "openFolder" }
   | { type: "revealFile"; nodeKey: string }
-  | { type: "syncProject"; mode: SyncMode }
+  | { type: "syncProject" }
   | { type: "pauseProject" }
   | { type: "resumeProject" }
   | { type: "viewProgress" }
   | { type: "cancelRun" }
   | { type: "retryProject" }
-  | { type: "reviewConflict" }
   | { type: "removeProject" };
 
 export type ProjectDetailsEvent = SnapshotChangedEvent<ProjectDetailsSnapshot>;

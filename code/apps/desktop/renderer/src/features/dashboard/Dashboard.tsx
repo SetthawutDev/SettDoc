@@ -49,10 +49,10 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
           <Button onClick={() => onIntent({ type: "addProject" })}>Add Project</Button>
           <SyncAction
             label="Sync All"
-            disabled={projects.length === 0 || snapshot.background === "unableToStart" || snapshot.storage === "unavailable" || snapshot.connection === "disconnected" || syncPending}
-            unavailableReason={projects.length === 0 ? "Add a project to sync." : snapshot.storage === "unavailable" ? "Sync unavailable because storage is unavailable." : snapshot.connection === "disconnected" ? "Connect to Notion in Settings to sync." : snapshot.background === "unableToStart" ? "Open Settings to restore background work." : syncPending ? "A sync request is already pending." : undefined}
+            disabled={projects.length === 0 || snapshot.background !== "running" || snapshot.storage === "unavailable" || snapshot.connection === "disconnected" || syncPending}
+            unavailableReason={projects.length === 0 ? "Add a project to sync." : snapshot.storage === "unavailable" ? "Sync unavailable because storage is unavailable." : snapshot.connection === "disconnected" ? "Connect to Notion in Settings to sync." : snapshot.background === "unableToStart" ? "Open Settings to restore background work." : snapshot.background === "paused" ? "Resume automatic work in Settings to sync." : syncPending ? "A sync request is already pending." : undefined}
             pending={pending.has(":syncAll")}
-            onSync={(mode) => onIntent({ type: "syncAll", mode })}
+            onSync={() => onIntent({ type: "syncAll" })}
           />
           <IconButton label="Settings" onClick={() => onIntent({ type: "openSettings" })}>
             <span aria-hidden="true">⚙</span>
