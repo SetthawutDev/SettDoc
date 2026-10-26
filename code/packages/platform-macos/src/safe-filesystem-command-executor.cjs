@@ -32,7 +32,9 @@ function createSafeFilesystemCommandExecutor(helperExecutable) {
         || request.executable !== executable
         || !Array.isArray(request.args)
         || request.args.length < 2
-        || request.args.length > 4
+        || (request.args.length > 4 && !(request.args.length === 10
+          && ["exchange", "publish-exclusive", "move-exclusive"].includes(request.args[0])
+          && request.args.slice(4).every((value) => /^(?:\d+|absent)$/.test(value))))
         || request.args.some((argument) => typeof argument !== "string")
         || request.shell !== false
         || request.maxOutputBytes !== MAX_SAFE_FILESYSTEM_OUTPUT_BYTES) {

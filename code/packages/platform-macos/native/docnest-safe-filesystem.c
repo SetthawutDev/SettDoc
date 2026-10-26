@@ -585,13 +585,26 @@ static int operation_inspect(const char *root_path, const char *relative_path) {
     return DOCNEST_EXIT_OK;
 }
 
+static bool expected_identity_matches(const struct stat *status, char *const expected[]) {
+    char device[64];
+    char inode[64];
+    char size[64];
+    if (!S_ISREG(status->st_mode) || status->st_nlink != 1) return false;
+    (void)snprintf(device, sizeof(device), "%ju", (uintmax_t)status->st_dev);
+    (void)snprintf(inode, sizeof(inode), "%ju", (uintmax_t)status->st_ino);
+    (void)snprintf(size, sizeof(size), "%jd", (intmax_t)status->st_size);
+    return strcmp(device, expected[0]) == 0 && strcmp(inode, expected[1]) == 0
+        && strcmp(size, expected[2]) == 0;
+}
+
 static int operation_mutate(
     const char *operation,
     const char *root_path,
     const char *source_path,
     const char *destination_path,
     unsigned int rename_flags,
-    bool require_swap
+    bool require_swap,
+    char *const expected[]
 ) {
     struct stat source_before;
     struct stat source_after;
@@ -657,6 +670,15 @@ static int operation_mutate(
             MUTATION_NOT_APPLIED,
             DURABILITY_NOT_ATTEMPTED
         );
+    }
+
+    if (expected != NULL && (!expected_identity_matches(&source_before, expected)
+        || (require_swap && !expected_identity_matches(&destination_before, &expected[3]))
+        || (!require_swap && (strcmp(expected[3], "absent") != 0
+            || strcmp(expected[4], "absent") != 0 || strcmp(expected[5], "absent") != 0)))) {
+        (void)close(root_fd);
+        emit_error(operation, "IDENTITY_CHANGED", ESTALE, MUTATION_NOT_APPLIED, DURABILITY_NOT_ATTEMPTED);
+        return DOCNEST_EXIT_OPERATION_FAILED;
     }
 
     if (test_pause_after_inspection() != 0) {
@@ -841,7 +863,7 @@ int main(int argc, char *argv[]) {
         return operation_inspect(argv[2], argv[3]);
     }
     if (strcmp(argv[1], "publish-exclusive") == 0) {
-        if (argc != 5) {
+        if (argc != 5 && argc != 11) {
             return invalid_request("publish_exclusive");
         }
         return operation_mutate(
@@ -850,11 +872,12 @@ int main(int argc, char *argv[]) {
             argv[3],
             argv[4],
             RENAME_EXCL,
-            false
+            false,
+            argc == 11 ? &argv[5] : NULL
         );
     }
     if (strcmp(argv[1], "exchange") == 0) {
-        if (argc != 5) {
+        if (argc != 5 && argc != 11) {
             return invalid_request("exchange_entries");
         }
         return operation_mutate(
@@ -863,11 +886,12 @@ int main(int argc, char *argv[]) {
             argv[3],
             argv[4],
             RENAME_SWAP,
-            true
+            true,
+            argc == 11 ? &argv[5] : NULL
         );
     }
     if (strcmp(argv[1], "move-exclusive") == 0) {
-        if (argc != 5) {
+        if (argc != 5 && argc != 11) {
             return invalid_request("move_exclusive");
         }
         return operation_mutate(
@@ -876,7 +900,8 @@ int main(int argc, char *argv[]) {
             argv[3],
             argv[4],
             RENAME_EXCL,
-            false
+            false,
+            argc == 11 ? &argv[5] : NULL
         );
     }
     return invalid_request("request");
