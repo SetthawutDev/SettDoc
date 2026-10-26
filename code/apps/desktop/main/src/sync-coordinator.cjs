@@ -69,7 +69,7 @@ function createDesktopSyncCoordinator(options = {}) {
           }
           // A barrier may have arrived while committed state was being read.
           if (controller.signal.aborted) throw Object.assign(new Error("Canceled."), { code: "canceled" });
-          const result = await runtime.runProject({
+          let result = await runtime.runProject({
             projectKey, mode, signal: controller.signal,
             onProgress(progress, effectiveMode) {
               const active = activeRuns.get(projectKey);
@@ -81,16 +81,19 @@ function createDesktopSyncCoordinator(options = {}) {
           });
           let outcome = controller.signal.aborted ? "canceled" : result.outcome;
           let removalFailures = 0;
+          let cleanupComplete = true;
           if (typeof runtime.finishCleanup === "function" && !controller.signal.aborted) {
             try {
               const cleanup = outcome === "success"
                 ? await runtime.finishCleanup(projectKey, controller.signal)
                 : await runtime.getCleanupStatus(projectKey);
               if (cleanup.pendingCount > 0) {
+                cleanupComplete = false;
                 if (outcome === "success") outcome = "partial_success";
                 removalFailures += cleanup.pendingCount;
               }
             } catch {
+              cleanupComplete = false;
               if (outcome === "success") outcome = "partial_success";
               removalFailures += 1;
             }
@@ -106,8 +109,64 @@ function createDesktopSyncCoordinator(options = {}) {
               }
             }
           }
+          // Complete a new page only after Full cleanup has archived the
+          // confirmed-absent page that previously owned its destination.
+          // Full must have validated every new candidate before removal began.
+          const deferred = result.deferredPageIds ?? [];
+          if (deferred.length > 0) {
+            const resolved = new Map(result.pages.map((page) => [page.pageId, page]));
+            let additionalFailures = 0;
+            if (outcome === "success" && cleanupComplete && !controller.signal.aborted
+              && typeof runtime.finishCleanup === "function") {
+              try {
+                const followup = await runtime.runProject({
+                  projectKey, mode: "incremental", signal: controller.signal,
+                  onProgress(progress) {
+                    const active = activeRuns.get(projectKey);
+                    if (active?.controller === controller) active.progress = { ...progress };
+                  },
+                });
+                for (const pageId of deferred) {
+                  const page = followup.pages.find((item) => item.pageId === pageId);
+                  resolved.set(pageId, page || { pageId, status: "failed", classification: "failed" });
+                  if (!page) additionalFailures += 1;
+                }
+                result = {
+                  ...result,
+                  pages: [...resolved.values()],
+                  failures: [...result.failures, ...followup.failures],
+                  summary: {
+                    ...result.summary,
+                    committed: (result.summary?.committed ?? 0)
+                      + deferred.filter((id) => resolved.get(id)?.status === "committed").length,
+                    unchanged: (result.summary?.unchanged ?? 0)
+                      + deferred.filter((id) => resolved.get(id)?.status === "unchanged").length,
+                    failed: (result.summary?.failed ?? 0) + (followup.summary?.failed ?? 0),
+                    inaccessible: (result.summary?.inaccessible ?? 0) + (followup.summary?.inaccessible ?? 0),
+                  },
+                };
+                if (followup.outcome !== "success") {
+                  outcome = followup.outcome === "canceled" ? "canceled" : "partial_success";
+                }
+              } catch {
+                additionalFailures += deferred.length;
+                outcome = controller.signal.aborted ? "canceled" : "partial_success";
+              }
+            } else {
+              additionalFailures += deferred.length;
+              if (outcome === "success") outcome = "partial_success";
+            }
+            for (const pageId of deferred) {
+              if (!resolved.has(pageId)) {
+                resolved.set(pageId, { pageId, status: "failed", classification: "failed" });
+              }
+            }
+            result = { ...result, pages: [...resolved.values()] };
+            removalFailures += additionalFailures;
+          }
           if (controller.signal.aborted) outcome = "canceled";
-          finalResult = { ...result,
+          const { deferredPageIds: _deferredPageIds, ...publicResult } = result;
+          finalResult = { ...publicResult,
             ...(removalFailures > 0 ? { summary: { ...result.summary, failed: (result.summary?.failed ?? 0) + removalFailures } } : {}),
             mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         } catch (error) {
