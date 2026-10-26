@@ -3,7 +3,7 @@ const { createMainWindowOwner } = require("./main-window.cjs");
 const { createNativeMenuBar } = require("./menu-bar.cjs");
 const { LIFECYCLE_IPC_CHANNELS, validateLifecycleCommand } = require("../../../../packages/shared-contracts/src/desktop-lifecycle.cjs");
 
-function installApplicationLifecycle({ electron, initializeServices, platform = process.platform }) {
+function installApplicationLifecycle({ electron, initializeServices, platform = process.platform, qaMode = false }) {
   const { app, BrowserWindow, ipcMain, Menu } = electron;
   // Acquire before initializing any application service or registering privileged IPC.
   if (!app.requestSingleInstanceLock()) { app.quit(); return null; }
@@ -16,7 +16,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   let pendingQuit = false;
   let readyForUI = false;
   let shutdown;
-  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, isPackaged: app.isPackaged, platform, canClose: () => confirmedQuit });
+  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, isPackaged: app.isPackaged, platform, ...(qaMode ? { title: "DocNest QA — isolated profile", rendererUrl: null } : {}), canClose: () => confirmedQuit });
   function publish(next) {
     snapshot = next;
     const window = windows.get();
@@ -86,12 +86,12 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
       await app.whenReady();
       // Read launch origin before reconciling the saved login-item preference.
       let login = {};
-      try { if (platform === "darwin") login = app.getLoginItemSettings(); }
+      try { if (platform === "darwin" && !qaMode) login = app.getLoginItemSettings(); }
       catch { /* A login-item query failure must not prevent a manual launch. */ }
       services = await initializeServices();
       try {
         const settings = await services.repository.load();
-        if (platform === "darwin" && login.openAtLogin !== settings.startAtLogin) {
+        if (platform === "darwin" && !qaMode && login.openAtLogin !== settings.startAtLogin) {
           app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
         }
       } catch { /* Retain the saved preference and the visible recovery surface. */ }

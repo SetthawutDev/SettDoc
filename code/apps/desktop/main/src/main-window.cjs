@@ -1,7 +1,7 @@
 "use strict";
 const path = require("node:path");
 
-function createMainWindowOwner({ BrowserWindow, nativeTheme, platform = process.platform, isPackaged = false, canClose = () => false, rendererUrl = process.env.DOCNEST_RENDERER_URL }) {
+function createMainWindowOwner({ BrowserWindow, nativeTheme, platform = process.platform, isPackaged = false, canClose = () => false, title, rendererUrl = process.env.DOCNEST_RENDERER_URL }) {
   let window;
   const available = () => Boolean(window && !window.isDestroyed());
   // Chromium's system color scheme also drives renderer CSS and native chrome.
@@ -15,6 +15,7 @@ function createMainWindowOwner({ BrowserWindow, nativeTheme, platform = process.
     if (available()) return window;
     window = new BrowserWindow({
       width: 1200, height: 800, show: false,
+      ...(title ? { title } : {}),
       minWidth: 760, minHeight: 600,
       backgroundColor: background(),
       webPreferences: {
@@ -23,6 +24,7 @@ function createMainWindowOwner({ BrowserWindow, nativeTheme, platform = process.
       },
     });
     const current = window;
+    if (title) current.on("page-title-updated", (event) => event.preventDefault());
     current.on("close", (event) => {
       if (platform === "darwin" && !canClose()) { event.preventDefault(); current.hide(); }
     });

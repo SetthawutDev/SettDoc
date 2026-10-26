@@ -55,14 +55,14 @@ async function validateNotionConnection(token) {
   }
 }
 
-function registerSettingsIpc({ syncCoordinator, storageChange } = {}) {
+function registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode = false } = {}) {
   if (registered) return;
   registered = true;
 
   const repository = new SettingsRepository({
     stateDirectory: app.getPath("userData"),
   });
-  const credentialStore = new MacOSKeychainCredentialStore({
+  const tokenStore = credentialStore ?? new MacOSKeychainCredentialStore({
     executor: createSecurityCommandExecutor(),
   });
   let workspaceName = null;
@@ -95,7 +95,7 @@ function registerSettingsIpc({ syncCoordinator, storageChange } = {}) {
           connectionValidation = "invalidReplacement";
           break;
         }
-        await credentialStore.storeToken(command.token);
+        await tokenStore.storeToken(command.token);
         await repository.setConnectionMetadata({
           status: "connected",
           workspaceId: validation.workspaceId,
@@ -105,6 +105,7 @@ function registerSettingsIpc({ syncCoordinator, storageChange } = {}) {
         break;
       }
       case "setStartAtLogin":
+        if (qaMode) throw new Error("Start at Login is unavailable in QA mode.");
         app.setLoginItemSettings({ openAtLogin: command.enabled });
         await repository.setStartAtLogin(command.enabled);
         break;

@@ -255,12 +255,12 @@ function createAddProjectService({ repository, credentialStore, syncCoordinator,
   };
 }
 
-function registerAddProjectIpc({ syncCoordinator }) {
+function registerAddProjectIpc({ syncCoordinator, credentialStore }) {
   if (registered) return;
   const { app, dialog, ipcMain } = require("electron");
   const repository = new SettingsRepository({ stateDirectory: app.getPath("userData") });
   const service = createAddProjectService({ repository, syncCoordinator,
-    credentialStore: new MacOSKeychainCredentialStore({ executor: createSecurityCommandExecutor() }) });
+    credentialStore: credentialStore ?? new MacOSKeychainCredentialStore({ executor: createSecurityCommandExecutor() }) });
   registered = true;
   ipcMain.handle(ADD_PROJECT_IPC_CHANNELS.get, service.getSnapshot);
   ipcMain.handle(ADD_PROJECT_IPC_CHANNELS.perform, async (_event, input) => {

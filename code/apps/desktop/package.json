@@ -6,6 +6,7 @@
   "scripts": {
     "build": "npm --prefix renderer run build",
     "start": "electron .",
+    "start:qa": "electron . --qa",
     "stage:mac": "node packaging/build.cjs stage",
     "pack:mac": "node packaging/build.cjs dir",
     "dist:mac": "node packaging/build.cjs dmg",

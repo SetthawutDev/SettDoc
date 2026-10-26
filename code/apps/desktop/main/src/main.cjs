@@ -1,6 +1,10 @@
 "use strict";
 
-const { app } = require("electron");
+const electron = require("electron");
+const { app } = electron;
+const { configureLaunchProfile } = require("./launch-profile.cjs");
+const profile = configureLaunchProfile({ app });
+if (profile.qa) console.info("[DocNest QA] Verified launch profile:", JSON.stringify(profile));
 const { registerAddProjectIpc } = require("./add-project-ipc.cjs");
 const { registerDashboardIpc } = require("./dashboard-ipc.cjs");
 const { registerProjectDetailsIpc } = require("./project-details-ipc.cjs");
@@ -11,18 +15,27 @@ const { createDesktopSyncCoordinator } = require("./sync-coordinator.cjs");
 
 const { createSyncRuntime } = require("./sync-runtime.cjs");
 const { installApplicationLifecycle } = require("./app-lifecycle.cjs");
-const electron = require("electron");
-
-const lifecycle = installApplicationLifecycle({ electron, async initializeServices() {
-  const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData"), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath });
+const lifecycle = installApplicationLifecycle({ electron, qaMode: profile.qa, async initializeServices() {
+  const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
+  const repository = new SettingsRepository({ stateDirectory: app.getPath("userData") });
+  let credentialStore;
+  if (profile.qa) {
+    // Seed only this fresh profile with an empty mirror root. Automatic work
+    // stays paused until the operator explicitly resumes it in Settings.
+    await repository.setMainFolder(profile.mirrorRoot);
+    await repository.setGlobalPause(true);
+    const { MacOSKeychainCredentialStore } = require("../../../../packages/platform-macos/src/macos-keychain-credential-store.cjs");
+    const { createSecurityCommandExecutor } = require("../../../../packages/platform-macos/src/security-command-executor.cjs");
+    credentialStore = new MacOSKeychainCredentialStore({ executor: createSecurityCommandExecutor(), service: profile.keychainService });
+  }
+  const runtime = createSyncRuntime({ stateDirectory: app.getPath("userData"), credentialStore, isPackaged: app.isPackaged, resourcesPath: process.resourcesPath });
   const syncCoordinator = createDesktopSyncCoordinator({ stateDirectory: app.getPath("userData"), runtime });
 
   const { createStorageChangeService } = require("./storage-change.cjs");
-  const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
   const { dialog } = require("electron");
   const { registerStorageChangeIpc } = require("./storage-change-ipc.cjs");
   const storageChange = createStorageChangeService({
-    repository: new SettingsRepository({ stateDirectory: app.getPath("userData") }), syncCoordinator,
+    repository, syncCoordinator,
     createFilesystem: runtime.createMigrationFilesystem,
     pickFolder: async () => {
       const result = await dialog.showOpenDialog({ properties: ["openDirectory"] });
@@ -32,11 +45,11 @@ const lifecycle = installApplicationLifecycle({ electron, async initializeServic
   await storageChange.recoverStartup();
   await syncCoordinator.initialize();
   registerStorageChangeIpc({ service: storageChange });
-  registerSettingsIpc({ syncCoordinator, storageChange });
-  registerAddProjectIpc({ syncCoordinator });
+  registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode: profile.qa });
+  registerAddProjectIpc({ syncCoordinator, credentialStore });
   registerDashboardIpc({ syncCoordinator, runtime });
   registerProjectDetailsIpc({ syncCoordinator, runtime });
   registerSyncIpc({ syncCoordinator });
-  return { coordinator: syncCoordinator, repository: new SettingsRepository({ stateDirectory: app.getPath("userData") }) };
+  return { coordinator: syncCoordinator, repository };
 } });
 if (lifecycle) void lifecycle.start();

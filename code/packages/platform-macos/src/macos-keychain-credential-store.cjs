@@ -69,6 +69,11 @@ class MacOSKeychainCredentialStore {
     if (typeof options.executor?.execute !== "function") {
       throw new TypeError("An injected macOS security command executor is required.");
     }
+    const service = options.service ?? KEYCHAIN_IDENTITY.service;
+    if (typeof service !== "string" || !service.trim() || service.length > 128 || /[\u0000-\u001f\u007f]/.test(service)) {
+      throw new TypeError("A valid Keychain service identity is required.");
+    }
+    this.service = service;
     this.executor = options.executor;
   }
 
@@ -78,7 +83,7 @@ class MacOSKeychainCredentialStore {
       "add-generic-password",
       "-U",
       "-s",
-      KEYCHAIN_IDENTITY.service,
+      this.service,
       "-a",
       KEYCHAIN_IDENTITY.account,
       "-w",
@@ -92,7 +97,7 @@ class MacOSKeychainCredentialStore {
     const response = await this.execute([
       "find-generic-password",
       "-s",
-      KEYCHAIN_IDENTITY.service,
+      this.service,
       "-a",
       KEYCHAIN_IDENTITY.account,
       "-w",
@@ -111,7 +116,7 @@ class MacOSKeychainCredentialStore {
     const response = await this.execute([
       "delete-generic-password",
       "-s",
-      KEYCHAIN_IDENTITY.service,
+      this.service,
       "-a",
       KEYCHAIN_IDENTITY.account,
     ], "delete_token");

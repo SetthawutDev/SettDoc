@@ -63,7 +63,7 @@ function harness(options = {}) {
   const electron = { nativeTheme, app, BrowserWindow: Window, Tray, ipcMain: { handle: (key, handler) => handlers.set(key, handler) },
     Menu: { buildFromTemplate: (template) => template, setApplicationMenu: (menu) => { electron.applicationMenu = menu; } },
     nativeImage: { createFromPath: (file) => ({ file, setTemplateImage: (value) => calls.push(["template", value]) }) } };
-  const lifecycle = installApplicationLifecycle({ electron, platform: "darwin", initializeServices: async () => {
+  const lifecycle = installApplicationLifecycle({ electron, platform: "darwin", qaMode: options.qaMode === true, initializeServices: async () => {
     initializes++; return { coordinator, repository };
   } });
   return { lifecycle, app, windows, trays, calls, settings, active, coordinator, handlers, electron, initializes: () => initializes };
@@ -237,4 +237,16 @@ test("login launch without a window uses latest appearance when first opened", a
   h.electron.nativeTheme.shouldUseDarkColors = true; h.electron.nativeTheme.emit("updated");
   assert.equal(h.windows.length, 0); h.app.emit("activate");
   assert.equal(h.windows[0].config.backgroundColor, "#121316"); assert.equal(h.initializes(), 1);
+});
+
+
+test("QA lifecycle leaves native login-item preferences alone and uses the built renderer", async () => {
+  const h = harness({ qaMode: true, login: true });
+  h.app.getLoginItemSettings = () => assert.fail("QA must not read production login-item preferences");
+  h.app.setLoginItemSettings = () => assert.fail("QA must not modify production login-item preferences");
+  await h.lifecycle.start();
+  assert.equal(h.windows[0].visible, true);
+  assert.equal(h.windows[0].config.title, "DocNest QA — isolated profile");
+  assert.ok(h.calls.some((call) => call[0] === "loadFile"));
+  assert.equal(h.calls.some((call) => call[0] === "loadURL"), false);
 });
