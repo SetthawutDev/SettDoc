@@ -6,12 +6,6 @@ import {
   type ChangeStorageSnapshot,
 } from "../features/change-storage";
 import {
-  ConflictResolutionController,
-  conflictResolutionMockSnapshot,
-  createConflictResolutionMockService,
-  type ConflictResolutionSnapshot,
-} from "../features/conflict-resolution";
-import {
   createDetailedProgressMockService,
   detailedProgressMockSnapshot,
   DetailedProgressController,
@@ -43,12 +37,11 @@ import {
 import type { FrontendService } from "../services";
 import "./frontend-review.css";
 
-const surfaces = ["UI-05", "UI-06", "UI-07", "UI-08", "UI-09", "UI-10", "UI-11"] as const;
+const surfaces = ["UI-05", "UI-07", "UI-08", "UI-09", "UI-10", "UI-11"] as const;
 type ReviewSurfaceId = (typeof surfaces)[number];
 
 const surfaceNames: Record<ReviewSurfaceId, string> = {
   "UI-05": "Detailed Progress",
-  "UI-06": "Conflict Resolution",
   "UI-07": "Remove Project",
   "UI-08": "Change Storage",
   "UI-09": "Update Approval",
@@ -58,7 +51,6 @@ const surfaceNames: Record<ReviewSurfaceId, string> = {
 
 const stateOptions: Record<ReviewSurfaceId, readonly string[]> = {
   "UI-05": ["active", "queued", "discovery", "canceling", "success", "partial", "failed", "offline", "storageUnavailable"],
-  "UI-06": ["unresolved", "keepingLocal", "replacing", "deferred", "replacementUnavailable"],
   "UI-07": ["confirm", "chooseFiles", "deleting", "keptFiles", "deletedManagedFiles", "failure"],
   "UI-08": ["choice", "moving", "creatingFresh", "moved", "createdFresh", "invalidDestination", "originalUnavailable", "failure"],
   "UI-09": ["awaitingDecision", "verifying", "waitingForSafePoint", "handedOff", "failure", "deferred"],
@@ -123,9 +115,6 @@ function detailedProgressSnapshot(state: string): DetailedProgressSnapshot {
   return detailedProgressMockSnapshot;
 }
 
-function conflictSnapshot(state: string): ConflictResolutionSnapshot {
-  return { ...conflictResolutionMockSnapshot, phase: state as ConflictResolutionSnapshot["phase"] };
-}
 
 function removeSnapshot(state: string): RemoveProjectSnapshot {
   return { ...removeProjectMockSnapshot, phase: state as RemoveProjectSnapshot["phase"] };
@@ -167,13 +156,6 @@ export function FrontendReviewApp({ initialSurface }: { initialSurface: string }
         recordIntent,
       );
       return <DetailedProgressController service={service} onClose={() => recordLocalAction("close")} />;
-    }
-    if (surface === "UI-06") {
-      const service = observeService(
-        createConflictResolutionMockService(conflictSnapshot(state)),
-        recordIntent,
-      );
-      return <ConflictResolutionController service={service} />;
     }
     if (surface === "UI-07") {
       const service = observeService(createRemoveProjectMockService(removeSnapshot(state)), recordIntent);

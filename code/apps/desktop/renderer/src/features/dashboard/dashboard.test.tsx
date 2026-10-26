@@ -26,7 +26,7 @@ describe("UI-01 Dashboard", () => {
       "Marketing Knowledge Base",
     ]);
     expect(screen.getByText("Syncing")).toHaveAttribute("data-tone", "active");
-    expect(screen.getByText("Success")).toBeVisible();
+    expect(screen.getByText("Synced")).toBeVisible();
     expect(screen.getByText("Failed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Add Project" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Sync All" })).toBeVisible();
@@ -49,8 +49,7 @@ describe("UI-01 Dashboard", () => {
     await screen.findByText("Core Engineering Handbook");
     await user.click(screen.getByRole("button", { name: "Add Project" }));
     await user.click(screen.getByRole("button", { name: "Settings" }));
-    await user.click(screen.getByRole("button", { name: "Choose sync all mode" }));
-    await user.click(screen.getByRole("menuitem", { name: "Full" }));
+    await user.click(screen.getByRole("button", { name: "Sync All" }));
 
     const designCard = screen
       .getByRole("heading", { name: "Design Operations" })
@@ -65,7 +64,7 @@ describe("UI-01 Dashboard", () => {
         expect.arrayContaining([
           { type: "addProject" },
           { type: "openSettings" },
-          { type: "syncAll", mode: "full" },
+          { type: "syncAll" },
           { type: "copyPath", projectKey: "design-operations" },
           { type: "openFolder", projectKey: "design-operations" },
           { type: "openProject", projectKey: "design-operations" },
@@ -97,7 +96,7 @@ describe("UI-01 Dashboard", () => {
           title: "Conflicted Project",
           localPath: "~/Documents/DocNest/conflicted-project",
           activity: "idle",
-          condition: "conflict",
+          condition: "normal",
           latestRun: {
             outcome: "success",
             when: "Yesterday at 1:20 PM",
@@ -155,13 +154,13 @@ describe("UI-01 Dashboard", () => {
 
     renderWithFoundation(<Dashboard snapshot={stateSnapshot} onIntent={vi.fn()} />);
 
-    expect(screen.getAllByText("Conflict needs attention")).toHaveLength(2);
-    expect(screen.getByText(/Yesterday at 1:20 PM · Success/)).toBeVisible();
-    expect(screen.getByText("Not synced yet")).toBeVisible();
-    expect(screen.getByText("Partial Success")).toBeVisible();
+    expect(screen.queryByText("Conflict needs attention")).not.toBeInTheDocument();
+    expect(screen.getByText(/Yesterday at 1:20 PM · Synced/)).toBeVisible();
+    expect(screen.getByText("Not Synced")).toBeVisible();
+    expect(screen.getByText("Attention")).toBeVisible();
     expect(screen.getByText("Paused")).toBeVisible();
     expect(screen.getAllByText("Storage Unavailable").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Review Conflict" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review Conflict" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   });
 });

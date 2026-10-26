@@ -131,10 +131,12 @@ test("real runtime/coordinator retains pending Attention across failed archive, 
   const failed = await first.runProject({ projectKey: "root", mode: "full" });
   assert.equal(failed.outcome, "partial_success", JSON.stringify(failed));
   assert.ok(failed.summary.failed > 0);
+  assert.equal(failed.issues[0].kind, "cleanup");
   const restartedRuntime = f.createRuntime();
   const restarted = f.createCoordinator(restartedRuntime);
   await restarted.initialize();
   assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal(restarted.getProjectState("root").latestResult.issues[0].kind, "cleanup");
   const incremental = await restarted.runProject({ projectKey: "root", mode: "incremental" });
   assert.equal(incremental.mode, "incremental");
   assert.equal(incremental.outcome, "partial_success");
@@ -249,4 +251,23 @@ test("cleanup status and startup do not recreate a missing registered mirror", a
   await coordinator.initialize();
   await assert.rejects(fs.stat(f.storageRoot), { code: "ENOENT" });
   assert.equal(coordinator.getProjectState("root").latestResult.outcome, "partial_success");
+});
+
+
+test("R05 ownership uncertainty exposes the expected managed path, preserves bytes and survives restart", async (t) => {
+  const f = await fixture(t);
+  const coordinator = f.createCoordinator();
+  await coordinator.runProject({ projectKey: "root", mode: "full" });
+  const manifest = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  const entry = manifest.pages.find((page) => page.pageId === "child");
+  const file = path.join(f.storageRoot, entry.targetRelativePath);
+  // Rename keeps the original inode alive; replacing the path creates uncertainty.
+  await fs.rename(file, file + ".original");
+  await fs.writeFile(file, "synthetic unmanaged replacement");
+  const result = await coordinator.runProject({ projectKey: "root", mode: "incremental" });
+  assert.notEqual(result.outcome, "success");
+  assert.ok(result.issues.some((issue) => issue.kind === "ownership" && issue.relativePath === entry.targetRelativePath));
+  assert.equal(await fs.readFile(file, "utf8"), "synthetic unmanaged replacement");
+  const restarted = f.createCoordinator(); await restarted.initialize();
+  assert.ok(restarted.getProjectState("root").latestResult.issues.some((issue) => issue.kind === "ownership" && issue.relativePath === entry.targetRelativePath));
 });

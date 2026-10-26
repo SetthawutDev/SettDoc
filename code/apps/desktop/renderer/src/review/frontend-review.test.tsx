@@ -14,11 +14,10 @@ describe("development frontend review harness", () => {
       await screen.findByRole("heading", { name: "Core Engineering Handbook" }),
     ).toBeVisible();
     expect(Array.from((surfaceSelect as HTMLSelectElement).options, (option) => option.value)).toEqual([
-      "UI-05", "UI-06", "UI-07", "UI-08", "UI-09", "UI-10", "UI-11",
+      "UI-05", "UI-07", "UI-08", "UI-09", "UI-10", "UI-11",
     ]);
 
-    await user.selectOptions(surfaceSelect, "UI-06");
-    expect(await screen.findByRole("dialog", { name: "Resolve Local Edit" })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /UI-06/ })).not.toBeInTheDocument();
     await user.selectOptions(surfaceSelect, "UI-11");
     expect(await screen.findByRole("menu", { name: "DocNest menu" })).toBeVisible();
   });

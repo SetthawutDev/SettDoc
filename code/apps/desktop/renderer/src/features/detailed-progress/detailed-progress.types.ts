@@ -1,4 +1,3 @@
-import type { SyncMode } from "../../components";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type {
   LatestRun,
@@ -9,7 +8,6 @@ import type {
 
 export interface DetailedProgressSnapshot {
   projectName: string;
-  requestedMode: SyncMode;
   activity: ProjectActivity;
   condition: ProjectCondition;
   elapsedTime: string;

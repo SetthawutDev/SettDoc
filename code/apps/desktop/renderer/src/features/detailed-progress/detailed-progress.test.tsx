@@ -23,7 +23,7 @@ describe("UI-05 Detailed Progress", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
-    expect(screen.getByText("Incremental")).toBeVisible();
+    expect(screen.queryByText("Incremental")).not.toBeInTheDocument();
     expect(screen.getByText("Syncing")).toHaveAttribute("data-tone", "active");
     expect(screen.getByText("02:14")).toBeVisible();
     expect(screen.getByText("142 / 210")).toBeVisible();
@@ -32,17 +32,9 @@ describe("UI-05 Detailed Progress", () => {
     expect(container).not.toHaveTextContent(forbiddenTerms);
   });
 
-  it("uses the canonical Refresh Hierarchy mode label", () => {
-    renderWithFoundation(
-      <DetailedProgress
-        snapshot={{ ...detailedProgressMockSnapshot, requestedMode: "refreshHierarchy" }}
-        onClose={vi.fn()}
-        onIntent={vi.fn()}
-      />,
-    );
-
-    expect(screen.getAllByText("Refresh Hierarchy")).not.toHaveLength(0);
-    expect(screen.queryByText("Refresh hierarchy")).not.toBeInTheDocument();
+  it("keeps technical modes out of progress", () => {
+    renderWithFoundation(<DetailedProgress snapshot={detailedProgressMockSnapshot} onClose={vi.fn()} onIntent={vi.fn()} />);
+    expect(screen.queryByText(/Incremental|Refresh Hierarchy|^Full$/)).not.toBeInTheDocument();
   });
 
   it("routes cancel once and disables duplicate cancellation", async () => {
@@ -107,14 +99,14 @@ describe("UI-05 Detailed Progress", () => {
       />,
     );
 
-    expect(screen.getByText("Failed", { selector: ".dn-status-badge" })).toBeVisible();
+    expect(screen.getByText("Disconnected", { selector: ".dn-status-badge" })).toBeVisible();
     expect(screen.getByText("Offline", { selector: "strong" })).toBeVisible();
     expect(screen.getByText("20")).toBeVisible();
     expect(screen.getByText("1")).toBeVisible();
     expect(screen.getByText("2")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(onIntent).toHaveBeenCalledWith({ type: "retryRun" });
+    expect(onIntent).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -138,7 +130,7 @@ describe("UI-05 Detailed Progress", () => {
       />,
     );
 
-    expect(screen.getByText("Partial Success")).toBeVisible();
+    expect(screen.getByText("Storage Unavailable", { selector: ".dn-status-badge" })).toBeVisible();
     expect(screen.getByText("Storage Unavailable", { selector: "strong" })).toBeVisible();
   });
 });

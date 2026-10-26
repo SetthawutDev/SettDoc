@@ -147,7 +147,7 @@ describe("dashboard live service", () => {
         outcome: "partialSuccess",
         completedAt: "2026-10-02T12:00:00.000Z",
         counts: { successful: 2, skipped: 1, failed: 1 },
-        hasConflict: true,
+
         retryAvailable: true,
       },
     });
@@ -155,7 +155,7 @@ describe("dashboard live service", () => {
 
     expect((await service.getSnapshot()).projects[0]).toMatchObject({
       activity: "syncing",
-      condition: "conflict",
+      condition: "normal",
       latestRun: {
         outcome: "partialSuccess",
         when: "2026-10-02T12:00:00.000Z",
@@ -174,7 +174,7 @@ describe("dashboard live service", () => {
         outcome: "success",
         completedAt: "2026-10-02T12:00:00.000Z",
         counts: { successful: 1, skipped: 0, failed: 0 },
-        hasConflict: false,
+
         retryAvailable: false,
       },
     };
@@ -195,13 +195,13 @@ describe("dashboard live service", () => {
     const pending = service.perform({
       type: "syncProject",
       projectKey: "project-1",
-      mode: "refreshHierarchy",
+
     });
 
     expect(syncApi.perform).toHaveBeenCalledWith({
-      type: "runProject",
+      type: "requestSync",
       projectKey: "project-1",
-      mode: "refresh_hierarchy",
+
     });
     expect(listener.mock.calls[0][0].snapshot.projects[0]).toMatchObject({
       activity: "syncing",
@@ -250,13 +250,13 @@ describe("dashboard live service", () => {
     } satisfies DesktopSyncApi;
     const service = createDashboardLiveService(createApi(twoProjectSnapshot), syncApi);
 
-    await service.perform({ type: "syncAll", mode: "full" });
+    await service.perform({ type: "syncAll" });
 
     expect(order).toEqual(["project-1", "project-2"]);
     expect(maximumActive).toBe(1);
     expect(syncApi.perform.mock.calls.map(([command]) => command)).toEqual([
-      { type: "runProject", projectKey: "project-1", mode: "full" },
-      { type: "runProject", projectKey: "project-2", mode: "full" },
+      { type: "requestSync", projectKey: "project-1" },
+      { type: "requestSync", projectKey: "project-2" },
     ]);
   });
 
@@ -265,7 +265,6 @@ describe("dashboard live service", () => {
     { type: "openSettings" },
     { type: "openProject", projectKey: "project-1" },
     { type: "viewProgress", projectKey: "project-1" },
-    { type: "reviewConflict", projectKey: "project-1" },
   ] satisfies DashboardIntent[])("does not invoke the desktop API for $type", async (intent) => {
     const api = createApi();
     const syncApi = createSyncApi();

@@ -5,9 +5,9 @@ import type {
 } from "./dashboard.types";
 import {
   createProjectSyncRefresh,
+  createSnapshotReader,
   mapDesktopProjectSyncSnapshot,
   resolveLiveProjectCondition,
-  toDesktopSyncMode,
   type DesktopSyncApi,
 } from "../projects";
 
@@ -30,7 +30,7 @@ export function mapDesktopDashboardSnapshot(
         connection: snapshot.connection,
         background: snapshot.background,
         paused: project.paused,
-        hasConflict: project.hasUnresolvedConflict === true,
+
       }),
     })),
   };
@@ -62,7 +62,6 @@ function mapIntent(intent: DashboardIntent): DocNestDesktopDashboardCommand | nu
     case "viewProgress":
     case "cancelRun":
     case "retryProject":
-    case "reviewConflict":
       return null;
   }
 }
@@ -76,13 +75,15 @@ export function createDashboardLiveService(
   const listeners = new Set<Parameters<DashboardService["subscribe"]>[0]>();
 
   const refresh = createProjectSyncRefresh(async () => {
-    emitSnapshot(await loadSnapshot());
+    await loadSnapshot(); emitSnapshot();
   });
   function updateRefresh() {
-    refresh.setActive(listeners.size > 0 && cachedSnapshot !== null && cachedSnapshot.projects.some((project) => project.activity !== "idle"));
+    refresh.setActive(listeners.size > 0);
   }
 
-  function emitSnapshot(snapshot: DashboardSnapshot) {
+  function emitSnapshot() {
+    if (!cachedSnapshot) return;
+    const snapshot = cachedSnapshot;
     updateRefresh();
     const event = { type: "snapshotChanged", snapshot } as const;
     for (const listener of listeners) listener(event);
@@ -97,7 +98,7 @@ export function createDashboardLiveService(
       ...base,
       projects: base.projects.map((project, index) => {
         const desktopProject = snapshot.projects[index];
-        const sync = mapDesktopProjectSyncSnapshot(syncSnapshots[index], desktopProject.hasUnresolvedConflict === true);
+        const sync = mapDesktopProjectSyncSnapshot(syncSnapshots[index]);
         return {
           ...project,
           activity: sync.activity,
@@ -107,7 +108,6 @@ export function createDashboardLiveService(
             connection: snapshot.connection,
             background: snapshot.background,
             paused: desktopProject.paused,
-            hasConflict: desktopProject.hasUnresolvedConflict === true,
           }),
           ...(sync.latestRun !== undefined ? { latestRun: sync.latestRun } : {}),
           ...(sync.progress !== undefined ? { progress: sync.progress } : {}),
@@ -116,14 +116,16 @@ export function createDashboardLiveService(
     };
   }
 
-  async function loadSnapshot() {
-    cachedSnapshot = await mergeSyncState(await api.getSnapshot());
-    updateRefresh();
-    return cachedSnapshot;
-  }
+  const reader = createSnapshotReader(
+    async () => mergeSyncState(await api.getSnapshot()),
+    () => cachedSnapshot,
+    (snapshot) => { cachedSnapshot = snapshot; updateRefresh(); },
+  );
+  const loadSnapshot = () => reader.read();
 
   function emitProjectSyncing(projectKey: string) {
     if (cachedSnapshot === null) return;
+    reader.invalidate();
     cachedSnapshot = {
       ...cachedSnapshot,
       projects: cachedSnapshot.projects.map((project) => (
@@ -137,14 +139,14 @@ export function createDashboardLiveService(
           : project
       )),
     };
-    emitSnapshot(cachedSnapshot);
+    if (cachedSnapshot) emitSnapshot();
   }
 
   async function performIntent(intent: DashboardIntent) {
     if (intent.type === "cancelRun") {
       await syncApi.perform({ type: "cancelProject", projectKey: intent.projectKey });
-      cachedSnapshot = await loadSnapshot();
-      emitSnapshot(cachedSnapshot);
+      await loadSnapshot();
+      if (cachedSnapshot) emitSnapshot();
       return;
     }
 
@@ -154,41 +156,45 @@ export function createDashboardLiveService(
       await syncApi.perform(intent.type === "retryProject"
         ? { type: "retryProject", projectKey: intent.projectKey }
         : {
-            type: "runProject",
+            type: "requestSync",
             projectKey: intent.projectKey,
-            mode: toDesktopSyncMode(intent.mode),
           });
-      cachedSnapshot = await loadSnapshot();
-      emitSnapshot(cachedSnapshot);
+      await loadSnapshot();
+      if (cachedSnapshot) emitSnapshot();
       return;
     }
 
     if (intent.type === "syncAll") {
       if (cachedSnapshot === null) {
-        cachedSnapshot = await loadSnapshot();
+        await loadSnapshot();
       }
-      const currentSnapshot = cachedSnapshot;
-      const projectKeys = currentSnapshot.projects.map((project) => project.key);
+      const currentSnapshot = cachedSnapshot!;
+      const projectKeys = currentSnapshot.projects
+        .filter((project) => project.activity === "idle" && project.condition === "normal")
+        .map((project) => project.key);
       for (const projectKey of projectKeys) {
+        const project = cachedSnapshot?.projects.find((item) => item.key === projectKey);
+        if (!project || project.activity !== "idle" || project.condition !== "normal" || pendingControls.has(`${projectKey}:run`)) continue;
         emitProjectSyncing(projectKey);
         await syncApi.perform({
-          type: "runProject",
+          type: "requestSync",
           projectKey,
-          mode: toDesktopSyncMode(intent.mode),
         });
-        cachedSnapshot = await loadSnapshot();
-        emitSnapshot(cachedSnapshot);
+        await loadSnapshot();
+        if (cachedSnapshot) emitSnapshot();
       }
-      cachedSnapshot = await loadSnapshot();
-      emitSnapshot(cachedSnapshot);
+      await loadSnapshot();
+      if (cachedSnapshot) emitSnapshot();
       return;
     }
 
     const command = mapIntent(intent);
     if (command === null) return;
 
-    cachedSnapshot = await mergeSyncState(await api.perform(command));
-    emitSnapshot(cachedSnapshot);
+    reader.invalidate();
+    await api.perform(command);
+    await loadSnapshot();
+    if (cachedSnapshot) emitSnapshot();
   }
 
   return {
@@ -197,12 +203,12 @@ export function createDashboardLiveService(
     },
 
     async perform(intent) {
-      const controlKey = intent.type === "cancelRun" || intent.type === "retryProject" ? intent.projectKey : null;
-      if (controlKey !== null && pendingControls.has(controlKey)) return;
+      const controlKey = intent.type === "cancelRun" || intent.type === "retryProject" || intent.type === "syncProject" || intent.type === "syncAll" ? ("projectKey" in intent ? `${intent.projectKey}:${intent.type === "cancelRun" ? "cancel" : "run"}` : "syncAll") : null;
+      if (controlKey !== null && (pendingControls.has(controlKey) || (intent.type === "syncProject" && pendingControls.has("syncAll")))) return;
       if (controlKey !== null) pendingControls.add(controlKey);
       try { await performIntent(intent); }
       catch (error) {
-        try { emitSnapshot(await loadSnapshot()); } catch { /* Retain known state until refresh succeeds. */ }
+        try { await loadSnapshot(); emitSnapshot(); } catch { /* Retain known state until refresh succeeds. */ }
         throw error;
       }
       finally { if (controlKey !== null) pendingControls.delete(controlKey); }

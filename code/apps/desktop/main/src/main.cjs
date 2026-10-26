@@ -10,7 +10,6 @@ const { registerSyncIpc } = require("./sync-ipc.cjs");
 const { createDesktopSyncCoordinator } = require("./sync-coordinator.cjs");
 
 const { createSyncRuntime } = require("./sync-runtime.cjs");
-const { registerConflictsIpc } = require("./conflicts-ipc.cjs");
 const { installApplicationLifecycle } = require("./app-lifecycle.cjs");
 const electron = require("electron");
 
@@ -32,7 +31,6 @@ const lifecycle = installApplicationLifecycle({ electron, async initializeServic
   });
   await storageChange.recoverStartup();
   await syncCoordinator.initialize();
-  registerConflictsIpc({ runtime });
   registerStorageChangeIpc({ service: storageChange });
   registerSettingsIpc({ syncCoordinator, storageChange });
   registerAddProjectIpc({ syncCoordinator });

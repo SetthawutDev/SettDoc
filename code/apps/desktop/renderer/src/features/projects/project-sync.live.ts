@@ -25,17 +25,9 @@ export function createProjectSyncRefresh(refresh: () => Promise<void>) {
     },
   };
 }
-type SyncMode = "incremental" | "refreshHierarchy" | "full";
-
-export function toDesktopSyncMode(mode: SyncMode) {
-  return mode === "refreshHierarchy"
-    ? "refresh_hierarchy"
-    : mode;
-}
 
 export function mapDesktopProjectSyncSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
-  hasUnresolvedConflict = false,
 ): LiveProjectSyncSnapshot {
   return {
     activity: snapshot.activity,
@@ -51,9 +43,10 @@ export function mapDesktopProjectSyncSnapshot(
             skipped: snapshot.latestRun.counts.skipped,
             failed: snapshot.latestRun.counts.failed,
           },
+          issues: snapshot.latestRun.issues,
+          issueCount: snapshot.latestRun.issueCount,
           retryAvailable: snapshot.latestRun.retryAvailable,
         },
-    hasConflict: hasUnresolvedConflict,
     progress: snapshot.activity === "idle"
       ? undefined
       : snapshot.progress && "total" in snapshot.progress
@@ -68,12 +61,30 @@ export function resolveLiveProjectCondition(input: {
   connection: "connected" | "disconnected";
   background: "running" | "paused";
   paused: boolean;
-  hasConflict: boolean;
 }): ProjectCondition {
   if (input.storage === "unavailable") return "storageUnavailable";
   if (input.connection === "disconnected") return "offline";
-  if (input.hasConflict) return "conflict";
   if (input.background === "paused") return "pausedGlobally";
   if (input.paused) return "pausedProject";
   return "normal";
+}
+
+// A slower request may finish after a command or a newer refresh. Only the
+// newest read may replace the cache; older callers receive the current state.
+export function createSnapshotReader<T>(fetch: () => Promise<T>, current: () => T | null, apply: (snapshot: T) => void) {
+  let revision = 0;
+  let latest: Promise<T> | undefined;
+  return {
+    invalidate() { revision += 1; latest = undefined; },
+    read(): Promise<T> {
+      const version = ++revision;
+      const pending: Promise<T> = fetch().then((snapshot) => {
+        if (version !== revision) return latest ?? current() ?? snapshot;
+        apply(snapshot);
+        return snapshot;
+      });
+      latest = pending;
+      return pending;
+    },
+  };
 }

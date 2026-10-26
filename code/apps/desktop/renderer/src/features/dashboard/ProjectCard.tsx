@@ -1,3 +1,4 @@
+import { SyncIssues } from "../../components/SyncIssues";
 import { interactionKey } from "../../services";
 import {
   Button,
@@ -22,16 +23,16 @@ interface StatusPresentation {
 }
 
 const outcomePresentation: Record<RunOutcome, StatusPresentation> = {
-  success: { label: "Success", tone: "success" },
-  partialSuccess: { label: "Partial Success", tone: "attention" },
+  success: { label: "Synced", tone: "success" },
+  partialSuccess: { label: "Attention", tone: "attention" },
   failed: { label: "Failed", tone: "error" },
+  canceled: { label: "Canceled", tone: "neutral" },
 };
 
 const conditionPresentation: Record<Exclude<ProjectCondition, "normal">, StatusPresentation> = {
   pausedProject: { label: "Paused", tone: "neutral" },
   pausedGlobally: { label: "Paused", tone: "neutral" },
-  conflict: { label: "Conflict needs attention", tone: "attention" },
-  offline: { label: "Offline", tone: "attention" },
+  offline: { label: "Disconnected", tone: "attention" },
   storageUnavailable: { label: "Storage Unavailable", tone: "attention" },
 };
 
@@ -54,7 +55,7 @@ function currentStatus(project: DashboardProject): StatusPresentation {
 
   return project.latestRun
     ? outcomePresentation[project.latestRun.outcome]
-    : { label: "Not synced yet", tone: "neutral" };
+    : { label: "Not Synced", tone: "neutral" };
 }
 
 function Attention({
@@ -96,37 +97,7 @@ function Attention({
     );
   }
 
-  if (project.condition === "conflict") {
-    return (
-      <Callout
-        title="Conflict needs attention"
-        action={
-          <Button
-            size="compact"
-            onClick={() => onIntent({ type: "reviewConflict", projectKey: project.key })}
-          >
-            Review Conflict
-          </Button>
-        }
-      >
-        The current local file is preserved until you choose how to continue.
-      </Callout>
-    );
-  }
-
-  if (project.latestRun?.outcome === "partialSuccess" && project.latestRun.explanation) {
-    return <Callout title="Some pages need attention">{project.latestRun.explanation}</Callout>;
-  }
-
-  if (project.latestRun?.outcome === "failed" && project.latestRun.explanation) {
-    return (
-      <Callout title="Synchronization failed" tone="error">
-        {project.latestRun.explanation}
-      </Callout>
-    );
-  }
-
-  return null;
+  return <SyncIssues run={project.latestRun} compact />;
 }
 
 function LatestRunSummary({ project }: { project: DashboardProject }) {
@@ -160,12 +131,12 @@ export function ProjectCard({
   const isActive = project.activity === "queued" || project.activity === "syncing";
   const isCanceling = project.activity === "canceling";
   const syncUnavailable =
-    busy("syncProject") || pending.has(":syncAll") ||
+    busy("syncProject") || busy("retryProject") || pending.has(":syncAll") ||
     isActive ||
     isCanceling ||
     project.condition === "storageUnavailable" ||
     project.condition === "offline" ||
-    project.condition === "conflict" ||
+    project.condition === "pausedProject" ||
     project.condition === "pausedGlobally";
 
   return (
@@ -273,17 +244,16 @@ export function ProjectCard({
             >
               Retry
             </Button>
-          ) : (
-            <SyncAction
-              disabled={syncUnavailable}
-              pending={busy("syncProject")}
-              unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : project.condition === "pausedGlobally" ? "automatic work is paused in Settings" : project.condition === "conflict" ? "resolve the local conflict first" : project.condition === "offline" ? "the connection is offline" : project.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
-              label="Sync"
-              onSync={(mode) =>
-                onIntent({ type: "syncProject", projectKey: project.key, mode })
-              }
-            />
-          )}
+          ) : null}
+          <SyncAction
+            disabled={syncUnavailable}
+            pending={busy("syncProject")}
+            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : project.condition === "pausedProject" ? "the project is paused" : project.condition === "pausedGlobally" ? "automatic work is paused in Settings" : project.condition === "offline" ? "the connection is offline" : project.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
+            label="Sync"
+            onSync={() =>
+              onIntent({ type: "syncProject", projectKey: project.key })
+            }
+          />
         </div>
       </div>
     </Panel>

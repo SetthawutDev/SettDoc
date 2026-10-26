@@ -154,7 +154,7 @@ describe("createProjectDetailsLiveService", () => {
         outcome: "failed",
         completedAt: "2026-10-02T12:00:00.000Z",
         counts: { successful: 1, skipped: 2, failed: 3 },
-        hasConflict: true,
+
         retryAvailable: true,
       },
     });
@@ -162,7 +162,7 @@ describe("createProjectDetailsLiveService", () => {
 
     expect(await service.getSnapshot()).toMatchObject({
       activity: "syncing",
-      condition: "conflict",
+      condition: "normal",
       latestRun: {
         outcome: "failed",
         when: "2026-10-02T12:00:00.000Z",
@@ -182,7 +182,7 @@ describe("createProjectDetailsLiveService", () => {
         outcome: "success",
         completedAt: "2026-10-02T12:00:00.000Z",
         counts: { successful: 1, skipped: 0, failed: 0 },
-        hasConflict: false,
+
         retryAvailable: false,
       },
     };
@@ -202,13 +202,13 @@ describe("createProjectDetailsLiveService", () => {
 
     const pending = service.perform({
       type: "syncProject",
-      mode: "incremental",
+
     });
 
     expect(syncApi.perform).toHaveBeenCalledWith({
-      type: "runProject",
+      type: "requestSync",
       projectKey: "project-1",
-      mode: "incremental",
+
     });
     expect(listener.mock.calls[0][0].snapshot).toMatchObject({
       activity: "syncing",
@@ -227,7 +227,6 @@ describe("createProjectDetailsLiveService", () => {
 
   it.each([
     "viewProgress",
-    "reviewConflict",
     "removeProject",
   ] as const)("does not invoke the desktop API for %s", async (type) => {
     const api = createApi();

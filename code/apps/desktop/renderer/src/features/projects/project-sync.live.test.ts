@@ -28,7 +28,7 @@ describe("project sync live mapping", () => {
       activeMode: null,
       cancelable: false,
       latestRun: undefined,
-      hasConflict: false,
+
       progress: undefined,
     });
     expect(mapDesktopProjectSyncSnapshot({
@@ -40,7 +40,7 @@ describe("project sync live mapping", () => {
       activeMode: "incremental",
       cancelable: true,
       latestRun: undefined,
-      hasConflict: false,
+
       progress: {
         kind: "indeterminate",
         stage: "Discovering pages…",
@@ -55,7 +55,7 @@ describe("project sync live mapping", () => {
         outcome: "partialSuccess",
         completedAt: "2026-10-02T12:00:00.000Z",
         counts: { successful: 3, skipped: 2, failed: 1 },
-        hasConflict: false,
+
         retryAvailable: true,
       },
     });
@@ -69,43 +69,30 @@ describe("project sync live mapping", () => {
     expect(mapped.latestRun?.retryAvailable).toBe(true);
   });
 
-  it("keeps historical conflict counts separate from current conflict state", () => {
-    expect(mapDesktopProjectSyncSnapshot({
-      ...idleSnapshot,
-      latestRun: {
-        outcome: "failed",
-        completedAt: "2026-10-02T12:00:00.000Z",
-        counts: { successful: 0, skipped: 0, failed: 1 },
-        hasConflict: true,
-        retryAvailable: true,
-      },
-    }).hasConflict).toBe(false);
-    expect(mapDesktopProjectSyncSnapshot(idleSnapshot, true).hasConflict).toBe(true);
-  });
 
   it.each([
     [
-      { storage: "unavailable", connection: "disconnected", background: "paused", paused: true, hasConflict: true },
+      { storage: "unavailable", connection: "disconnected", background: "paused", paused: true },
       "storageUnavailable",
     ],
     [
-      { storage: "available", connection: "disconnected", background: "paused", paused: true, hasConflict: true },
+      { storage: "available", connection: "disconnected", background: "paused", paused: true },
       "offline",
     ],
     [
-      { storage: "available", connection: "connected", background: "paused", paused: true, hasConflict: true },
-      "conflict",
-    ],
-    [
-      { storage: "available", connection: "connected", background: "paused", paused: true, hasConflict: false },
+      { storage: "available", connection: "connected", background: "paused", paused: true },
       "pausedGlobally",
     ],
     [
-      { storage: "available", connection: "connected", background: "running", paused: true, hasConflict: false },
+      { storage: "available", connection: "connected", background: "paused", paused: true },
+      "pausedGlobally",
+    ],
+    [
+      { storage: "available", connection: "connected", background: "running", paused: true },
       "pausedProject",
     ],
     [
-      { storage: "available", connection: "connected", background: "running", paused: false, hasConflict: false },
+      { storage: "available", connection: "connected", background: "running", paused: false },
       "normal",
     ],
   ] as const)("resolves condition precedence for %o", (input, expected) => {
@@ -123,7 +110,7 @@ describe("project sync live mapping", () => {
      activeMode: "refresh_hierarchy",
      cancelable: false,
      latestRun: undefined,
-     hasConflict: false,
+
      progress: { kind: "indeterminate", stage: "Canceling…" },
    });
  });

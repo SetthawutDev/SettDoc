@@ -1,3 +1,4 @@
+import { SyncIssues } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { useEffect, useRef } from "react";
 import { ActionFeedback } from "../../components";
@@ -9,16 +10,12 @@ import type {
 } from "./detailed-progress.types";
 import "./detailed-progress.css";
 
-const modeLabels = {
-  incremental: "Incremental",
-  refreshHierarchy: "Refresh Hierarchy",
-  full: "Full",
-} as const;
 
 const outcomePresentation = {
-  success: { label: "Success", tone: "success" },
-  partialSuccess: { label: "Partial Success", tone: "attention" },
+  success: { label: "Synced", tone: "success" },
+  partialSuccess: { label: "Attention", tone: "attention" },
   failed: { label: "Failed", tone: "error" },
+  canceled: { label: "Canceled", tone: "neutral" },
 } as const satisfies Record<string, { label: string; tone: StatusTone }>;
 
 function getRunStatus(snapshot: DetailedProgressSnapshot): {
@@ -28,8 +25,11 @@ function getRunStatus(snapshot: DetailedProgressSnapshot): {
   if (snapshot.activity === "queued") return { label: "Queued", tone: "neutral" };
   if (snapshot.activity === "syncing") return { label: "Syncing", tone: "active" };
   if (snapshot.activity === "canceling") return { label: "Canceling…", tone: "attention" };
+  if (snapshot.condition === "storageUnavailable") return { label: "Storage Unavailable", tone: "attention" };
+  if (snapshot.condition === "offline") return { label: "Disconnected", tone: "attention" };
+  if (snapshot.condition === "pausedGlobally" || snapshot.condition === "pausedProject") return { label: "Paused", tone: "neutral" };
   if (snapshot.latestRun) return outcomePresentation[snapshot.latestRun.outcome];
-  return { label: "Stopped", tone: "neutral" };
+  return { label: "Not Synced", tone: "neutral" };
 }
 
 function ConditionCallout({ condition }: Pick<DetailedProgressSnapshot, "condition">) {
@@ -67,7 +67,7 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
   const isActive = snapshot.activity !== "idle";
   const canCancel = Boolean(snapshot.cancelable) &&
     (snapshot.activity === "queued" || snapshot.activity === "syncing");
-  const finalCounts = snapshot.latestRun?.counts;
+  const finalCounts = !isActive ? snapshot.latestRun?.counts : undefined;
 
   return (
     <main ref={rootRef} className="dn-detailed-progress" tabIndex={-1} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
@@ -90,7 +90,6 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
               <p>Detailed progress</p>
             </div>
             <div className="dn-detailed-progress__badges">
-              <span className="dn-detailed-progress__mode">{modeLabels[snapshot.requestedMode]}</span>
               <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
             </div>
           </section>
@@ -130,7 +129,8 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
 
           {!isActive && !snapshot.latestRun ? <p>No previous sync. Start a sync from the project or Dashboard.</p> : null}
 
-          {snapshot.latestRun?.explanation ? (
+          {!isActive ? <SyncIssues run={snapshot.latestRun} /> : null}
+          {!isActive && snapshot.latestRun?.explanation ? (
             <p className="dn-detailed-progress__summary">
               {snapshot.latestRun.explanation}
             </p>
@@ -159,9 +159,9 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
             </>
           ) : (
             <div className="dn-detailed-progress__terminal-actions">
-              {snapshot.latestRun?.outcome === "failed" &&
-              snapshot.latestRun.retryAvailable ? (
-                <Button disabled={pending} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
+              {snapshot.latestRun?.outcome !== "success" &&
+              snapshot.latestRun?.retryAvailable ? (
+                <Button disabled={pending || snapshot.condition !== "normal"} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
                   Retry
                 </Button>
               ) : null}

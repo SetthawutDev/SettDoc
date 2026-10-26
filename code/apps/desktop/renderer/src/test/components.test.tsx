@@ -116,45 +116,22 @@ describe("renderer foundation components", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("closes an open sync menu when the action becomes disabled", async () => {
-    const user = userEvent.setup();
-    const onSync = vi.fn();
-    const { rerender } = renderWithFoundation(
-      <SyncAction label="Sync" onSync={onSync} />,
-    );
-
-    const modeButton = screen.getByRole("button", { name: "Choose sync mode" });
-    await user.click(modeButton);
-    expect(screen.getByRole("menu")).toBeVisible();
-    expect(modeButton).toHaveAttribute("aria-expanded", "true");
-
-    rerender(
-      <div data-theme="dark">
-        <SyncAction disabled label="Sync" onSync={onSync} />
-      </div>,
-    );
-
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose sync mode" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Choose sync mode" })).toBeDisabled();
+  it("an unavailable Sync explains why and cannot invoke the action", async () => {
+    const user = userEvent.setup(); const onSync = vi.fn();
+    renderWithFoundation(<SyncAction disabled unavailableReason="Storage is unavailable." label="Sync" onSync={onSync} />);
+    const button = screen.getByRole("button", { name: "Sync" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("Storage is unavailable.");
+    await user.click(button);
     expect(onSync).not.toHaveBeenCalled();
   });
 
-  it("keeps primary and alternate sync modes explicit", async () => {
-    const user = userEvent.setup();
-    const onSync = vi.fn();
+  it("Sync invokes one routine action without a mode selector", async () => {
+    const user = userEvent.setup(); const onSync = vi.fn();
     renderWithFoundation(<SyncAction label="Sync" onSync={onSync} />);
-
     await user.click(screen.getByRole("button", { name: "Sync" }));
-    await user.click(screen.getByRole("button", { name: "Choose sync mode" }));
-    await user.click(screen.getByRole("menuitem", { name: "Refresh Hierarchy" }));
-
-    expect(onSync).toHaveBeenNthCalledWith(1, "incremental");
-    expect(onSync).toHaveBeenNthCalledWith(2, "refreshHierarchy");
+    expect(onSync).toHaveBeenCalledExactlyOnceWith();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 });

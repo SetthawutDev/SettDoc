@@ -30,10 +30,8 @@ import {
   detailedProgressMockService,
 } from "../features/detailed-progress";
 
-import { createConflictResolutionLiveService, ConflictResolutionController } from "../features/conflict-resolution";
 
 type AppSurface =
-  | { type: "conflict"; projectKey: string; origin: "dashboard" | "project" }
   | { type: "dashboard" }
   | { type: "addProject" }
   | { type: "project"; projectKey: string }
@@ -51,11 +49,6 @@ function DocNestContent() {
   const storageService = useMemo(() => window.docnest?.storageChange
     ? createChangeStorageLiveService(window.docnest.storageChange, () => setSurface({ type: "settings" }))
     : null, []);
-  const conflictService = useMemo(() => {
-    if (surface.type !== "conflict" || !window.docnest?.conflicts) return null;
-    return createConflictResolutionLiveService(surface.projectKey, window.docnest.conflicts, () =>
-      setSurface(surface.origin === "project" ? { type: "project", projectKey: surface.projectKey } : { type: "dashboard" }));
-  }, [surface]);
   const progressService = useMemo(() => {
     if (surface.type !== "progress") return null;
     return window.docnest?.projectDetails && window.docnest.sync
@@ -114,9 +107,6 @@ function DocNestContent() {
     [],
   );
 
-  if (surface.type === "conflict" && conflictService) {
-    return <ConflictResolutionController service={conflictService} />;
-  }
 
   if (surface.type === "progress" && progressService) {
     return <DetailedProgressController service={progressService} onClose={() =>
@@ -132,7 +122,6 @@ function DocNestContent() {
         service={projectService}
         onBack={() => setSurface({ type: "dashboard" })}
         onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "project" })}
-        onReviewConflict={(projectKey) => setSurface({ type: "conflict", projectKey, origin: "project" })}
         onRemoveProject={(projectKey) => setSurface({ type: "removeProject", projectKey })}
       />
       {removeProjectService && projectKey ? (
@@ -184,7 +173,6 @@ function DocNestContent() {
   return (
     <DashboardController
       service={dashboardService}
-      onReviewConflict={(projectKey) => setSurface({ type: "conflict", projectKey, origin: "dashboard" })}
       onAddProject={() => setSurface({ type: "addProject" })}
       onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "dashboard" })}
       onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}

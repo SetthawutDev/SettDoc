@@ -36,7 +36,7 @@ test("sync IPC forwards real active metadata and maps canceled completed runs sa
   };
   const final = handlers.get("docnest:sync:get")(null, "root-a");
   assert.equal(final.progress, null);
-  assert.equal(final.latestRun.outcome, "failed");
+  assert.equal(final.latestRun.outcome, "canceled");
   assert.equal(final.latestRun.retryAvailable, true);
   assert.equal(final.latestRun.mode, "full");
   assert.equal(final.latestRun.completedAt, state.latestResult.completedAt);

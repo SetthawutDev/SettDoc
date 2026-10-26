@@ -4,7 +4,7 @@ const { resolvePackagedHelper } = require("./packaged-helper.cjs");
 const { notionRequestQueue } = require("./notion-request-queue.cjs");
 const { randomUUID } = require("node:crypto");
 const { ConflictResolver } = require("../../../../packages/sync-core/src/conflict-resolver.cjs");
-const { validateConflictCommand, validateConflictProjectKey } = require("../../../../packages/shared-contracts/src/desktop-conflicts.cjs");
+const { validateConflictCommand, validateConflictProjectKey } = require("./legacy-conflict-command.cjs");
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -344,7 +344,7 @@ function createSyncRuntime(options = {}) {
       storage,
     });
 
-    return engine.run({
+    const result = await engine.run({
       projectId: project.rootPageId,
       rootPageId: project.rootPageId,
       storageRoot,
@@ -352,6 +352,15 @@ function createSyncRuntime(options = {}) {
       signal: input.signal,
       onProgress: (progress) => input.onProgress?.(progress, effectiveMode),
     });
+    // Locations come only from this project's already-loaded managed manifest.
+    // A missing entry stays unknown; no filesystem search or guessed filename.
+    const managedPaths = new Map((existing.status === "ready" ? existing.pages : [])
+      .map((page) => [page.entry.pageId, page.entry.targetRelativePath]));
+    const { issuesFromResult } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
+    return { ...result, issues: issuesFromResult({ ...result,
+      failures: result.failures.map((failure) => ({ ...failure, relativePath: managedPaths.get(failure.pageId) })),
+    }) };
+
   }
 
   async function getCommittedStateWork(projectKey) {

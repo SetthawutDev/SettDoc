@@ -9,7 +9,7 @@ const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
 const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { validateConflictCommand } = require("../../code/packages/shared-contracts/src/desktop-conflicts.cjs");
+const { validateConflictCommand } = require("../../code/apps/desktop/main/src/legacy-conflict-command.cjs");
 const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
 const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
 const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
@@ -113,13 +113,6 @@ test("replacement uses real resolver; duplicate commands and changed local evide
   assert.equal(await fs.readFile(next.localPath, "utf8"), "new local edit");
 });
 
-function loadIpc(runtime) {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/conflicts-ipc.cjs");
-  const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
-  vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, require: (name) => name === "electron" ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn) } } : localRequire(name) });
-  module.exports.registerConflictsIpc({ runtime });
-  return handlers;
-}
 
 test("contract rejects unsupported commands, arbitrary paths and malformed descriptors", () => {
   const valid = { projectKey: "root", descriptor: "00000000-0000-4000-8000-000000000000", action: "later" };
@@ -127,20 +120,12 @@ test("contract rejects unsupported commands, arbitrary paths and malformed descr
   for (const bad of [null, {}, { ...valid, action: "delete" }, { ...valid, storageRoot: "/tmp" }, { ...valid, localPath: "/tmp" }, { ...valid, descriptor: "page-id" }, { ...valid, projectKey: "" }]) assert.throws(() => validateConflictCommand(bad), TypeError);
 });
 
-test("IPC validates, forwards actions and suppresses backend errors; preload exposes dedicated API", async () => {
-  const received = [];
-  const handlers = loadIpc({ getConflictSnapshot: async () => { throw new Error("private data"); }, resolveConflict: async (value) => { received.push(value); return { status: "completed" }; } });
-  assert.equal((await handlers.get("docnest:conflicts:get")(null, "root")).status, "unavailable");
-  for (const action of ["keep_local", "replace_latest", "later"]) await handlers.get("docnest:conflicts:perform")(null, { projectKey: "root", descriptor: "00000000-0000-4000-8000-000000000000", action });
-  assert.deepEqual(received.map((value) => value.action), ["keep_local", "replace_latest", "later"]);
-  await assert.rejects(handlers.get("docnest:conflicts:perform")(null, { action: "delete" }), TypeError);
+test("V2 preload and main no longer expose interactive conflict IPC", () => {
   let exposed;
-  const invocations = [];
-  vm.runInNewContext(syncFs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({ contextBridge: { exposeInMainWorld: (_key, api) => { exposed = api; } }, ipcRenderer: { invoke: (...args) => { invocations.push(args); } } }) });
-  exposed.conflicts.getSnapshot("root");
-  exposed.conflicts.perform(received[0]);
-  assert.equal(invocations[0][0], "docnest:conflicts:get");
-  assert.equal(invocations[1][0], "docnest:conflicts:perform");
+  vm.runInNewContext(syncFs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({ contextBridge: { exposeInMainWorld: (_key, api) => { exposed = api; } }, ipcRenderer: { invoke: () => {} } }) });
+  assert.equal(exposed.conflicts, undefined);
+  const main = syncFs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/main/src/main.cjs"), "utf8");
+  assert.doesNotMatch(main, /registerConflictsIpc|conflicts-ipc/);
 });
 
 

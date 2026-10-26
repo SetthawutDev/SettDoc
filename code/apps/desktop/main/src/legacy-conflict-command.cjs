@@ -1,10 +1,7 @@
 "use strict";
 
-const CONFLICT_IPC_CHANNELS = Object.freeze({
-  get: "docnest:conflicts:get",
-  perform: "docnest:conflicts:perform",
-});
-
+// Internal validation retained only for explicitly selected legacy runtime fixtures.
+// V2 exposes no interactive conflict IPC. Historical storage metadata is unchanged.
 function validateConflictProjectKey(value) {
   if (typeof value !== "string" || !value || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value)) {
     throw new TypeError("A registered project key is required.");
@@ -25,4 +22,4 @@ function validateConflictCommand(command) {
   return { projectKey: command.projectKey, descriptor: command.descriptor, action: command.action };
 }
 
-module.exports = { CONFLICT_IPC_CHANNELS, validateConflictCommand, validateConflictProjectKey };
+module.exports = { validateConflictCommand, validateConflictProjectKey };

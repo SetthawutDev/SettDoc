@@ -1,5 +1,6 @@
 import {
   createProjectSyncRefresh,
+  createSnapshotReader,
   mapDesktopProjectSyncSnapshot,
   resolveLiveProjectCondition,
   type DesktopSyncApi,
@@ -23,13 +24,11 @@ export function mapDetailedProgressSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
   now = Date.now(),
 ): DetailedProgressSnapshot {
-  const sync = mapDesktopProjectSyncSnapshot(snapshot, project.hasUnresolvedConflict === true);
-  const mode = snapshot.activeMode ?? snapshot.latestRun?.mode ?? "incremental";
+  const sync = mapDesktopProjectSyncSnapshot(snapshot);
   return {
     projectName: project.title,
-    requestedMode: mode === "refresh_hierarchy" ? "refreshHierarchy" : mode,
     activity: sync.activity,
-    condition: resolveLiveProjectCondition({ ...project, hasConflict: sync.hasConflict }),
+    condition: resolveLiveProjectCondition(project),
     elapsedTime: snapshot.activity === "idle"
       ? elapsed(snapshot.latestRun?.startedAt, snapshot.latestRun?.completedAt ?? now)
       : elapsed(snapshot.startedAt, now),
@@ -45,40 +44,42 @@ export function createDetailedProgressLiveService(
   syncApi: DesktopSyncApi,
 ): DetailedProgressService {
   let cached: DetailedProgressSnapshot | null = null;
-  let performing = false;
+  const pendingCommands = new Set<string>();
   const listeners = new Set<Parameters<DetailedProgressService["subscribe"]>[0]>();
   const refresh = createProjectSyncRefresh(async () => {
     await loadSnapshot();
     emit();
   });
   function updateRefresh() {
-    refresh.setActive(listeners.size > 0 && cached !== null && cached.activity !== "idle");
+    refresh.setActive(listeners.size > 0);
   }
   function emit() {
     updateRefresh();
     if (cached) for (const listener of listeners) listener({ type: "snapshotChanged", snapshot: cached });
   }
-  async function loadSnapshot() {
+  const reader = createSnapshotReader(async () => {
     const [project, sync] = await Promise.all([api.getSnapshot(projectKey), syncApi.getSnapshot(projectKey)]);
-    cached = mapDetailedProgressSnapshot(project, sync);
-    if (performing) cached.cancelable = false;
-    if (performing && cached.activity === "idle" && cached.latestRun) {
-      cached.latestRun = { ...cached.latestRun, retryAvailable: false };
+    const snapshot = mapDetailedProgressSnapshot(project, sync);
+    if (pendingCommands.has("cancelRun")) snapshot.cancelable = false;
+    if (pendingCommands.size > 0 && snapshot.activity === "idle" && snapshot.latestRun) {
+      snapshot.latestRun = { ...snapshot.latestRun, retryAvailable: false };
     }
-    updateRefresh();
-    return cached;
-  }
+    return snapshot;
+  }, () => cached, (snapshot) => { cached = snapshot; updateRefresh(); });
+  const loadSnapshot = () => reader.read();
+
   return {
     getSnapshot: loadSnapshot,
     async perform(intent) {
-      if (performing) return;
-      performing = true;
+      if (pendingCommands.has(intent.type)) return;
+      pendingCommands.add(intent.type);
       try {
         if (cached === null) await loadSnapshot();
+        reader.invalidate();
         cached = {
           ...cached!,
           activity: intent.type === "cancelRun" ? "canceling" : "syncing",
-          cancelable: false,
+          cancelable: intent.type !== "cancelRun",
           progress: intent.type === "cancelRun"
             ? { ...(cached!.progress ?? { kind: "indeterminate" }), stage: "Canceling…" }
             : { kind: "indeterminate", stage: "Synchronizing pages…" },
@@ -86,7 +87,7 @@ export function createDetailedProgressLiveService(
         emit();
         await syncApi.perform({ type: intent.type === "cancelRun" ? "cancelProject" : "retryProject", projectKey });
       } finally {
-        performing = false;
+        pendingCommands.delete(intent.type);
         await loadSnapshot();
         emit();
       }
