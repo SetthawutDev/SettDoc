@@ -158,7 +158,7 @@ describe("UI-01 Dashboard", () => {
     expect(screen.getByText(/Yesterday at 1:20 PM · Synced/)).toBeVisible();
     expect(screen.getByText("Not Synced")).toBeVisible();
     expect(screen.getByText("Attention")).toBeVisible();
-    expect(screen.getByText("Paused")).toBeVisible();
+    expect(screen.getByText("Project paused")).toBeVisible();
     expect(screen.getAllByText("Storage Unavailable").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Review Conflict" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();

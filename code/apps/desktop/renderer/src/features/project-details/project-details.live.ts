@@ -24,6 +24,7 @@ export function mapDesktopProjectDetailsSnapshot(
     notionRootUrl: snapshot.notionRootUrl,
     localPath: snapshot.localPath ?? "Not configured",
     activity: "idle",
+    ...(snapshot.paused ? { projectPaused: true } : {}),
     condition: resolveLiveProjectCondition({
       storage: snapshot.storage,
       connection: snapshot.connection,

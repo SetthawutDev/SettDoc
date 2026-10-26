@@ -24,6 +24,7 @@ export interface DashboardProject {
   localPath: string;
   activity: ProjectActivity;
   condition: ProjectCondition;
+  projectPaused?: boolean;
   progress?: ProjectProgress;
   latestRun?: LatestRun;
   cancelable?: boolean;

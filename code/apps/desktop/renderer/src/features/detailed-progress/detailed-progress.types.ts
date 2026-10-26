@@ -10,6 +10,7 @@ export interface DetailedProgressSnapshot {
   projectName: string;
   activity: ProjectActivity;
   condition: ProjectCondition;
+  projectPaused?: boolean;
   elapsedTime: string;
   progress?: ProjectProgress;
   latestRun?: LatestRun;
