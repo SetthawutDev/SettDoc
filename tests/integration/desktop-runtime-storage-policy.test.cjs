@@ -20,7 +20,8 @@ async function fixture(t) {
   const settings = { mainFolder, connection: { status: "connected" }, projects: [project], globallyPaused: false };
   const repository = { getProject: async (key) => key === "root" ? project : null, load: async () => settings,
     setProjectPause: async (_key, paused) => { project.paused = paused; } };
-  const controls = { includeChild: true, failArchive: false, network: [], onBlocks: null };
+  const controls = { includeChild: true, childId: "child", childText: "Authoritative Notion",
+    failArchive: false, blockFailureId: null, network: [], onBlocks: null };
   const factory = (root) => {
     const native = nativeFilesystem(root);
     return { inspectEntry: native.inspectEntry.bind(native), publishExclusive: native.publishExclusive.bind(native),
@@ -39,9 +40,10 @@ async function fixture(t) {
       const id = parts.at(-1) === "children" ? parts.at(-2) : parts.at(-1);
       if (url.includes("/blocks/")) {
         await controls.onBlocks?.(id);
+        if (id === controls.blockFailureId) throw Object.assign(new Error("Synthetic retrieval failed."), { code: "retrieval_failed" });
         const results = id === "root" && controls.includeChild
-          ? [{ id: "child", type: "child_page", child_page: { title: "Child" }, has_children: false }]
-          : id === "child" ? [{ id: "block-child", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: "Authoritative Notion" } }] }, has_children: false }] : [];
+          ? [{ id: controls.childId, type: "child_page", child_page: { title: "Child" }, has_children: false }]
+          : id === controls.childId ? [{ id: `block-${id}`, type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: controls.childText } }] }, has_children: false }] : [];
         return { ok: true, json: async () => ({ object: "list", results, has_more: false, next_cursor: null }) };
       }
       return { ok: true, json: async () => ({ object: "page", id, last_edited_time: "2026-10-26T00:00:00.000Z",
@@ -53,6 +55,50 @@ async function fixture(t) {
   });
   return { mainFolder, stateDirectory, storageRoot, controls, repository, createRuntime, createCoordinator };
 }
+
+test("Full Sync archives an old Page ID before publishing a new Page ID at the same path", async (t) => {
+  const f = await fixture(t);
+  const coordinator = f.createCoordinator();
+  const first = await coordinator.runProject({ projectKey: "root", mode: "full" });
+  assert.equal(first.outcome, "success", JSON.stringify(first));
+  const before = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  const oldPage = before.pages.find((p) => p.pageId === "child");
+  assert.ok(oldPage);
+  const oldBytes = await fs.readFile(path.join(f.storageRoot, oldPage.targetRelativePath));
+
+  f.controls.childId = "replacement-child";
+  f.controls.childText = "New Notion page";
+  const second = await coordinator.runProject({ projectKey: "root", mode: "full" });
+  assert.equal(second.outcome, "success", JSON.stringify(second));
+  const after = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  assert.equal(after.pages.some((p) => p.pageId === "child"), false);
+  const replacement = after.pages.find((p) => p.pageId === "replacement-child");
+  assert.ok(replacement);
+  assert.equal(replacement.targetRelativePath, oldPage.targetRelativePath);
+  assert.match(await fs.readFile(path.join(f.storageRoot, replacement.targetRelativePath), "utf8"), /New Notion page/);
+  const archived = await fs.readdir(path.join(f.storageRoot, ".docnest/archive"));
+  assert.equal(archived.length, 1);
+  assert.ok((await fs.readFile(path.join(f.storageRoot, ".docnest/archive", archived[0]))).equals(oldBytes));
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
+});
+
+test("Full Sync does not archive the old Page ID when the replacement cannot be retrieved", async (t) => {
+  const f = await fixture(t);
+  const coordinator = f.createCoordinator();
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  const before = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  const oldPage = before.pages.find((p) => p.pageId === "child");
+  const oldBytes = await fs.readFile(path.join(f.storageRoot, oldPage.targetRelativePath));
+  f.controls.childId = "replacement-child";
+  f.controls.blockFailureId = "replacement-child";
+  const attempt = await coordinator.runProject({ projectKey: "root", mode: "full" });
+  assert.notEqual(attempt.outcome, "success");
+  const after = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  assert.ok(after.pages.some((p) => p.pageId === "child"));
+  assert.equal(after.pages.some((p) => p.pageId === "replacement-child"), false);
+  assert.ok((await fs.readFile(path.join(f.storageRoot, oldPage.targetRelativePath))).equals(oldBytes));
+  await assert.rejects(fs.readdir(path.join(f.storageRoot, ".docnest/archive")), { code: "ENOENT" });
+});
 
 test("real runtime/coordinator retains pending Attention across failed archive, restart and Incremental", async (t) => {
   const f = await fixture(t);
