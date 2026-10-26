@@ -313,39 +313,54 @@ class MacOSSafeFilesystem {
       ["remove-empty-directory", this.rootPath, requireRelativePath(relativePath, operation)], true), operation);
   }
 
-  async publishExclusive(candidateRelativePath, targetRelativePath) {
+  async publishExclusive(candidateRelativePath, targetRelativePath, expected = null) {
     return this.executeMutation(
       "publish_exclusive",
       "publish-exclusive",
       candidateRelativePath,
       targetRelativePath,
+      expected,
     );
   }
 
-  async exchangeEntries(firstRelativePath, secondRelativePath) {
+  async exchangeEntries(firstRelativePath, secondRelativePath, expected = null) {
     return this.executeMutation(
       "exchange_entries",
       "exchange",
       firstRelativePath,
       secondRelativePath,
+      expected,
     );
   }
 
-  async moveExclusive(sourceRelativePath, destinationRelativePath) {
+  async moveExclusive(sourceRelativePath, destinationRelativePath, expected = null) {
     return this.executeMutation(
       "move_exclusive",
       "move-exclusive",
       sourceRelativePath,
       destinationRelativePath,
+      expected,
     );
   }
 
-  async executeMutation(operation, command, sourceRelativePath, destinationRelativePath) {
+  async executeMutation(operation, command, sourceRelativePath, destinationRelativePath, expected = null) {
     const source = requireRelativePath(sourceRelativePath, operation);
     const destination = requireRelativePath(destinationRelativePath, operation);
     if (source === destination) throw invalidRelativePath(operation);
+    const args = [command, this.rootPath, source, destination];
+    if (expected !== null) {
+      for (const identity of [expected.source, expected.destination]) {
+        if (identity === null) args.push("absent", "absent", "absent");
+        else {
+          if (!identity || identity.type !== "file" || !["device", "inode", "size"].every((key) => /^\d+$/.test(identity[key]))) {
+            throw invalidRelativePath(operation);
+          }
+          args.push(identity.device, identity.inode, identity.size);
+        }
+      }
+    }
     return validateMutation(
-      await this.execute(operation, [command, this.rootPath, source, destination], true),
+      await this.execute(operation, args, true),
       operation,
     );
   }
