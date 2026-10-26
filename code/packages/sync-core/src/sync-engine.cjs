@@ -45,6 +45,8 @@ const SAFE_FAILURE_CODES = new Set([
   "retrieval_failed",
   "temporary_failure",
   "unexpected_local_edit",
+  "migration_required",
+  "ownership_changed",
   "unmanaged_target_collision",
   "managed_target_collision",
   "upstream_failure",
@@ -333,6 +335,17 @@ class SyncEngine {
     let hierarchyOperationCompleted = false;
 
     if (!canceled && mode !== SYNC_MODES.INCREMENTAL) {
+      if (this.storage.notionAuthoritative) {
+        // Invalidate old deletion authority durably *before* discovering newer
+        // evidence. A failed/canceled/partial discovery must not leave an older
+        // pending removal eligible after a crash or a later Incremental run.
+        const invalidated = await this.storage.saveProjectState({ storageRoot,
+          project: { ...project, lastHierarchyDiscovery: { completedAt: this.clock(), complete: false } } });
+        if (invalidated.status !== "committed") {
+          throw Object.assign(new Error("Discovery authority could not be invalidated."), { code: "RECOVERY_REQUIRED" });
+        }
+        project.lastHierarchyDiscovery = { completedAt: this.clock(), complete: false };
+      }
       try {
         discovery = await this.hierarchyDiscovery.discover(rootPageId, { signal });
         const discoveryCanceled = signal?.aborted === true
@@ -370,6 +383,7 @@ class SyncEngine {
         ...entriesById.keys(),
         ...workingHierarchy.map((page) => page.pageId),
       ]);
+      for (const pageId of snapshot.confirmedAbsentPageIds || []) pageIds.delete(pageId);
     } else {
       pageIds = new Set((plan?.pages || []).map((page) => page.pageId));
     }
@@ -395,6 +409,12 @@ class SyncEngine {
         continue;
       }
       summary.examined += 1;
+      if (this.storage.notionAuthoritative && existing?.ownershipError) {
+        summary.failed += 1;
+        failures.push({ pageId, stage: "ownership", category: "ownership_changed" });
+        recordPageResult({ pageId, status: "failed", classification: "failed" });
+        continue;
+      }
       let revision;
       try {
         revision = metadataRevision(await this.reader.retrievePage(pageId, signal), pageId);
@@ -455,6 +475,7 @@ class SyncEngine {
               projectId,
               pageId,
               targetRelativePath,
+              ...(this.storage.notionAuthoritative ? { ownershipEvidence: existing.ownershipEvidence } : {}),
             });
           } catch (error) {
             summary.failed += 1;
@@ -463,6 +484,12 @@ class SyncEngine {
             continue;
           }
           if (relocation.status === "conflict") {
+            if (this.storage.notionAuthoritative) {
+              summary.failed += 1;
+              failures.push({ pageId, stage: "safe_relocation", category: "ownership_changed" });
+              recordPageResult({ pageId, status: "failed", classification: "failed" });
+              continue;
+            }
             if (relocation.reason === "unexpected_local_edit") {
               try {
                 await this.storage.recordConflict({ storageRoot, projectId, pageId });
@@ -493,6 +520,9 @@ class SyncEngine {
         ? "relocated" : "content_update";
       try {
         const page = await this.reader.readPage(pageId, { signal });
+        if (page?.pageId !== pageId || page.complete === false) {
+          throw Object.assign(new Error("Page retrieval is incomplete or has a different identity."), { code: "invalid_response" });
+        }
         const assetPlan = planPageAssets({ page, pageRelativeMarkdownPath: targetRelativePath });
         const referenceContext = createReferenceResolutionContext({
           pageTargets: newTargets,
@@ -526,8 +556,10 @@ class SyncEngine {
             projectId,
             pageId,
             targetRelativePath,
+            ...(this.storage.notionAuthoritative ? { ownershipEvidence: existing?.ownershipEvidence } : {}),
           });
           if (relocation.status === "conflict") {
+            if (this.storage.notionAuthoritative) throw Object.assign(new Error("Safe relocation failed."), { code: "ownership_changed" });
             if (relocation.reason === "unexpected_local_edit") {
               try {
                 await this.storage.recordConflict({ storageRoot, projectId, pageId });
@@ -541,13 +573,21 @@ class SyncEngine {
             continue;
           }
         }
+        let ownershipEvidence = existing?.ownershipEvidence;
+        if (this.storage.notionAuthoritative && pathChanged) {
+          const relocated = await this.storage.load({ storageRoot, projectId, rootPageId });
+          ownershipEvidence = relocated.pages.find((p) => p.entry.pageId === pageId)?.ownershipEvidence;
+          if (!ownershipEvidence) throw Object.assign(new Error("Relocated ownership is unproven."), { code: "ownership_changed" });
+        }
         const commit = await this.storage.commitBundle({
           storageRoot,
           candidate,
           assetPlan,
           assetCandidates,
+          ...(this.storage.notionAuthoritative && existing ? { ownershipEvidence } : {}),
         });
         if (commit.status === "conflict") {
+          if (this.storage.notionAuthoritative) throw Object.assign(new Error("Safe publication failed."), { code: "ownership_changed" });
           if (commit.reason === "unexpected_local_edit") {
             try {
               await this.storage.recordConflict({ storageRoot, projectId, pageId });
@@ -607,19 +647,8 @@ class SyncEngine {
       project.fullReconciliationGeneration = (project.fullReconciliationGeneration || 0) + 1;
     }
 
-    let stateSaved = false;
-    try {
-      const saved = await this.storage.saveProjectState({ storageRoot, project });
-      stateSaved = saved.status === "committed";
-      if (!stateSaved) throw Object.assign(new Error("State conflict."), { code: saved.reason || "conflict" });
-    } catch (error) {
-      runIssues += 1;
-      failures.push(safeFailure(error, "manifest_reconciliation_state"));
-      outcome = outcomeFor(summary, runIssues, canceled);
-    }
-
     const removalCandidates = [];
-    if (fullIsAuthoritative && stateSaved && outcome === "success") {
+    if (fullIsAuthoritative) {
       const present = new Set(discovery.nodes.map((node) => node.pageId));
       for (const item of entries.filter((candidate) => !present.has(candidate.entry.pageId))) {
         removalCandidates.push({
@@ -642,6 +671,19 @@ class SyncEngine {
         });
       }
     }
+    let stateSaved = false;
+    try {
+      const saved = await this.storage.saveProjectState({ storageRoot, project,
+        ...(this.storage.notionAuthoritative && fullIsAuthoritative ? { removalCandidates } : {}) });
+      stateSaved = saved.status === "committed";
+      if (!stateSaved) throw Object.assign(new Error("State conflict."), { code: saved.reason || "conflict" });
+    } catch (error) {
+      runIssues += 1;
+      failures.push(safeFailure(error, "manifest_reconciliation_state"));
+      outcome = outcomeFor(summary, runIssues, canceled);
+    }
+
+    if (!stateSaved || outcome !== "success") removalCandidates.length = 0;
     summary.removalCandidates = removalCandidates.length;
     return frozenResult({
       mode,

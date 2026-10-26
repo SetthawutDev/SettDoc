@@ -155,7 +155,7 @@ test("runtime global gate tracks conflict writes and blocks cleanup and addition
 test("runtime storage barrier waits for an already active conflict filesystem operation", async () => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
-  const runtime = createSyncRuntime({ stateDirectory: "/unused", repository: { getProject: async () => { await gate; return null; } } });
+  const runtime = createSyncRuntime({ notionAuthoritative: false, stateDirectory: "/unused", repository: { getProject: async () => { await gate; return null; } } });
   const operation = runtime.getConflictSnapshot("one").catch(() => {});
   await new Promise(setImmediate);
   const barrier = runtime.beginStorageChange();

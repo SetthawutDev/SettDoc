@@ -1,0 +1,183 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
+const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
+const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
+
+async function fixture(t) {
+  const mainFolder = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-b2-desktop-")));
+  t.after(() => fs.rm(mainFolder, { recursive: true, force: true }));
+  const stateDirectory = path.join(mainFolder, "state");
+  const storageRoot = path.join(mainFolder, "mirror");
+  await fs.mkdir(storageRoot);
+  const project = { rootPageId: "root", displayTitle: "Synthetic", relativeMirrorFolder: "mirror", paused: false };
+  const settings = { mainFolder, connection: { status: "connected" }, projects: [project], globallyPaused: false };
+  const repository = { getProject: async (key) => key === "root" ? project : null, load: async () => settings,
+    setProjectPause: async (_key, paused) => { project.paused = paused; } };
+  const controls = { includeChild: true, failArchive: false, network: [], onBlocks: null };
+  const factory = (root) => {
+    const native = nativeFilesystem(root);
+    return { inspectEntry: native.inspectEntry.bind(native), publishExclusive: native.publishExclusive.bind(native),
+      exchangeEntries: native.exchangeEntries.bind(native), moveExclusive: async (...args) => {
+        if (controls.failArchive && args[1].startsWith(".docnest/archive/")) throw Object.assign(new Error("synthetic archive failure"), {
+          mutationState: "not_applied", durability: "not_attempted" });
+        return native.moveExclusive(...args);
+      }, removeEmptyDirectory: native.removeEmptyDirectory.bind(native) };
+  };
+  const createRuntime = () => createSyncRuntime({ stateDirectory, repository, safeFilesystemFactory: factory,
+    credentialStore: { readToken: async () => "synthetic-token" }, fetchImpl: async (url, options) => {
+      assert.equal(options.method, "GET");
+      controls.network.push(url);
+      const parsed = new URL(url);
+      const parts = parsed.pathname.split("/");
+      const id = parts.at(-1) === "children" ? parts.at(-2) : parts.at(-1);
+      if (url.includes("/blocks/")) {
+        await controls.onBlocks?.(id);
+        const results = id === "root" && controls.includeChild
+          ? [{ id: "child", type: "child_page", child_page: { title: "Child" }, has_children: false }]
+          : id === "child" ? [{ id: "block-child", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: "Authoritative Notion" } }] }, has_children: false }] : [];
+        return { ok: true, json: async () => ({ object: "list", results, has_more: false, next_cursor: null }) };
+      }
+      return { ok: true, json: async () => ({ object: "page", id, last_edited_time: "2026-10-26T00:00:00.000Z",
+        archived: false, in_trash: false,
+        properties: { title: { type: "title", title: [{ type: "text", text: { content: id === "root" ? "Root" : "Child" } }] } } }) };
+    } });
+  const createCoordinator = (runtime = createRuntime(), latestRunRepository) => createDesktopSyncCoordinator({
+    stateDirectory, repository, runtime, latestRunRepository,
+  });
+  return { mainFolder, stateDirectory, storageRoot, controls, repository, createRuntime, createCoordinator };
+}
+
+test("real runtime/coordinator retains pending Attention across failed archive, restart and Incremental", async (t) => {
+  const f = await fixture(t);
+  const first = f.createCoordinator();
+  assert.equal((await first.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = false; f.controls.failArchive = true;
+  const failed = await first.runProject({ projectKey: "root", mode: "full" });
+  assert.equal(failed.outcome, "partial_success", JSON.stringify(failed));
+  assert.ok(failed.summary.failed > 0);
+  const restartedRuntime = f.createRuntime();
+  const restarted = f.createCoordinator(restartedRuntime);
+  await restarted.initialize();
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  const incremental = await restarted.runProject({ projectKey: "root", mode: "incremental" });
+  assert.equal(incremental.mode, "incremental");
+  assert.equal(incremental.outcome, "partial_success");
+  assert.equal((await restartedRuntime.getCleanupStatus("root")).pendingCount, 1);
+  f.controls.failArchive = false;
+  const completed = await restarted.runProject({ projectKey: "root", mode: "incremental" });
+  assert.equal(completed.outcome, "success", JSON.stringify(completed));
+  assert.equal((await restartedRuntime.getCleanupStatus("root")).pendingCount, 0);
+  const archive = await fs.readdir(path.join(f.storageRoot, ".docnest/archive"));
+  assert.equal(archive.length, 1);
+  assert.match(await fs.readFile(path.join(f.storageRoot, ".docnest/archive", archive[0]), "utf8"), /Authoritative Notion/);
+  const third = f.createCoordinator();
+  await third.initialize();
+  assert.equal(third.getProjectState("root").latestResult.outcome, "success");
+  assert.deepEqual(await fs.readdir(path.join(f.storageRoot, ".docnest/archive")), archive);
+});
+
+test("crash after Full persistence before cleanup/latest-result is Attention on reconstruction", async (t) => {
+  const f = await fixture(t);
+  const initial = f.createCoordinator();
+  assert.equal((await initial.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = false;
+  // Engine/runtime completed but coordinator never got to cleanup/latest-result.
+  assert.equal((await f.createRuntime().runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  const restarted = f.createCoordinator();
+  await restarted.initialize();
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal((await fs.readdir(path.join(f.storageRoot, ".docnest"))).includes("archive"), false);
+  assert.equal((await restarted.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
+});
+
+test("latest-result persistence failure cannot erase durable unfinished cleanup", async (t) => {
+  const f = await fixture(t);
+  const initial = f.createCoordinator();
+  assert.equal((await initial.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = false; f.controls.failArchive = true;
+  const persisted = new LatestRunRepository({ stateDirectory: f.stateDirectory });
+  const brokenLatest = { load: persisted.load.bind(persisted), retain: persisted.retain.bind(persisted),
+    set: async () => { throw new Error("latest-result disk failure"); } };
+  await assert.rejects(f.createCoordinator(f.createRuntime(), brokenLatest).runProject({ projectKey: "root", mode: "full" }));
+  const restarted = f.createCoordinator();
+  await restarted.initialize();
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+});
+
+test("new runtime repairs managed bytes; legacy IPC cannot preserve edits or start migration", async (t) => {
+  const f = await fixture(t);
+  const runtime = f.createRuntime();
+  assert.equal((await runtime.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  const manifestPath = path.join(f.storageRoot, ".docnest/manifest.json");
+  const value = JSON.parse(await fs.readFile(manifestPath));
+  const child = value.pages.find((p) => p.pageId === "child");
+  await fs.writeFile(path.join(f.storageRoot, child.targetRelativePath), "local drift");
+  assert.equal((await runtime.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
+  assert.match(await fs.readFile(path.join(f.storageRoot, child.targetRelativePath), "utf8"), /Authoritative Notion/);
+  await fs.writeFile(path.join(f.storageRoot, child.targetRelativePath), "legacy local drift");
+  await createCommitter().recordConflict({ storageRoot: f.storageRoot, projectId: "root", pageId: "child" });
+  const before = await fs.readFile(manifestPath);
+  await runtime.recoverStartup();
+  assert.deepEqual(await fs.readFile(manifestPath), before);
+  const fresh = f.createRuntime();
+  assert.equal(await fresh.getConflictSnapshot("root"), null);
+  assert.deepEqual(await fresh.resolveConflict({ projectKey: "root", descriptor: randomUUID(), action: "keep_local" }), { status: "unavailable" });
+  await assert.rejects(runtime.runProject({ projectKey: "root", mode: "incremental" }), { code: "STORAGE_UNAVAILABLE" });
+  assert.deepEqual(await fs.readFile(manifestPath), before);
+});
+
+test("storage relocation carries pending native evidence to the new registered root", async (t) => {
+  const f = await fixture(t);
+  const runtime = f.createRuntime();
+  const coordinator = f.createCoordinator(runtime);
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = false; f.controls.failArchive = true;
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "partial_success");
+  await coordinator.withStorageChange(async () => {
+    await nativeFilesystem(f.mainFolder).moveExclusive("mirror", "moved-mirror");
+    (await f.repository.getProject("root")).relativeMirrorFolder = "moved-mirror";
+  });
+  assert.equal((await runtime.getCleanupStatus("root")).pendingCount, 1);
+  f.controls.failArchive = false;
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
+  assert.equal((await runtime.getCleanupStatus("root")).pendingCount, 0);
+  assert.equal((await fs.readdir(path.join(f.mainFolder, "moved-mirror/.docnest/archive"))).length, 1);
+  await assert.rejects(fs.stat(f.storageRoot), { code: "ENOENT" });
+});
+
+test("project-removal barrier preserves pending records and cannot falsely acknowledge them", async (t) => {
+  const f = await fixture(t);
+  const runtime = f.createRuntime();
+  const coordinator = f.createCoordinator(runtime);
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = false; f.controls.failArchive = true;
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "partial_success");
+  const before = await fs.readdir(path.join(f.storageRoot, ".docnest/pending-cleanup"));
+  const barrier = runtime.beginProjectRemoval("root");
+  await barrier.wait();
+  await assert.rejects(runtime.finishCleanup("root"), { code: "PROJECT_REMOVING" });
+  f.controls.failArchive = false;
+  await runtime.cleanupProject("root");
+  barrier.release();
+  assert.deepEqual(await fs.readdir(path.join(f.storageRoot, ".docnest/pending-cleanup")), before);
+  // Explicit project cleanup is distinct from authoritative archive retirement.
+  assert.equal((await runtime.getCleanupStatus("root")).pendingCount, 1);
+});
+
+test("cleanup status and startup do not recreate a missing registered mirror", async (t) => {
+  const f = await fixture(t);
+  await fs.rmdir(f.storageRoot);
+  const runtime = f.createRuntime();
+  await assert.rejects(runtime.getCleanupStatus("root"), { code: "STORAGE_UNAVAILABLE" });
+  const coordinator = f.createCoordinator(runtime);
+  await coordinator.initialize();
+  await assert.rejects(fs.stat(f.storageRoot), { code: "ENOENT" });
+  assert.equal(coordinator.getProjectState("root").latestResult.outcome, "partial_success");
+});

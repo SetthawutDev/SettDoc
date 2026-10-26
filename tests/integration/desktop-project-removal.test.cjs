@@ -42,7 +42,8 @@ async function fixture(t) {
   const page = createNormalizedPage({ pageId: "root", title: "Real", blocks: [] });
   await storage.commitBundle({ storageRoot, candidate: convertPageToCandidate({ projectId: "root", targetRelativePath: "index.md", page }), assetPlan: planPageAssets({ page, pageRelativeMarkdownPath: "index.md" }), assetCandidates: [] });
   let failCleanup = false;
-  const nativeRuntime = createSyncRuntime({ stateDirectory, repository, safeFilesystemFactory,
+  const nativeRuntime = createSyncRuntime({ notionAuthoritative: false, // Explicit V1 compatibility fixture until R05.
+ stateDirectory, repository, safeFilesystemFactory,
     credentialStore: { readToken: async () => { throw new Error("removal must not require credentials"); } },
     fetchImpl: async () => { throw new Error("removal must not access Notion"); },
   });
