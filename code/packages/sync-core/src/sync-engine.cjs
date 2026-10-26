@@ -170,6 +170,10 @@ function targetsFromEntries(entries) {
   return targets;
 }
 
+function managedPathKey(value) {
+  return value.normalize("NFC").toLocaleLowerCase("en-US");
+}
+
 function targetsFromPlan(plan) {
   const targets = Object.create(null);
   if (!plan) return targets;
@@ -236,6 +240,7 @@ function frozenResult(input) {
       })),
     ),
     failures: Object.freeze(input.failures.map((failure) => Object.freeze({ ...failure }))),
+    deferredPageIds: Object.freeze([...(input.deferredPageIds || [])]),
   });
 }
 
@@ -377,6 +382,24 @@ class SyncEngine {
     const newTargets = mode === SYNC_MODES.INCREMENTAL || !discovery?.complete
       ? Object.assign(Object.create(null), oldTargets, plannedTargets)
       : plannedTargets;
+    // A newly created Notion page may reuse the path of a confirmed-absent
+    // page with a different ID. Validate its complete candidate first, but
+    // wait until the existing Full cleanup archives the old owner to publish.
+    const retiringPathOwners = new Map();
+    const continuingPaths = new Set();
+    if (this.storage.notionAuthoritative && mode === SYNC_MODES.FULL && discovery?.complete) {
+      const presentIds = new Set(discovery.nodes.map((node) => node.pageId));
+      for (const item of entries) {
+        const ownedPaths = [item.entry.targetRelativePath,
+          ...(item.entry.assets || []).map((asset) => asset.targetRelativePath)];
+        for (const relative of ownedPaths) {
+          const key = managedPathKey(relative);
+          if (presentIds.has(item.entry.pageId)) continuingPaths.add(key);
+          else retiringPathOwners.set(key, item.entry.pageId);
+        }
+      }
+    }
+    const deferredPageIds = [];
     let pageIds;
     if (mode === SYNC_MODES.INCREMENTAL) {
       pageIds = new Set([
@@ -550,6 +573,18 @@ class SyncEngine {
           throw error;
         }
 
+        if (!existing && retiringPathOwners.size > 0) {
+          const candidatePaths = [targetRelativePath,
+            ...assetPlan.assets.map((asset) => asset.targetRelativePath)]
+            .map(managedPathKey);
+          const reusesRetiredPath = candidatePaths.some((key) => retiringPathOwners.has(key));
+          // A path owned by a continuing page is never eligible for reuse.
+          if (reusesRetiredPath && !candidatePaths.some((key) => continuingPaths.has(key))) {
+            deferredPageIds.push(pageId);
+            continue;
+          }
+        }
+
         if (pathChanged) {
           const relocation = await this.storage.relocatePage({
             storageRoot,
@@ -692,6 +727,7 @@ class SyncEngine {
       pages: pageResults,
       removalCandidates,
       failures,
+      deferredPageIds: outcome === "success" ? deferredPageIds : [],
     });
   }
 }
