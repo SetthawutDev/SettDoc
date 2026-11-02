@@ -1,13 +1,14 @@
 import { useId } from "react";
 import { Button } from "./Button";
+import { useCopyConfirmation } from "../services/useCopyConfirmation";
 
 export interface PathRowProps {
   copyPending?: boolean;
   openDisabled?: boolean;
   path: string;
   label?: string;
-  onCopy?: () => void;
-  onOpen?: () => void;
+  onCopy?: () => void | Promise<boolean | void>;
+  onOpen?: () => void | Promise<boolean | void>;
   copyLabel?: string;
   openLabel?: string;
 }
@@ -23,6 +24,7 @@ export function PathRow({
   openLabel = "Open Folder",
 }: PathRowProps) {
   const reasonId = useId();
+  const { copied, copy } = useCopyConfirmation(path, onCopy);
   return (
     <div className="dn-path-row" aria-label={label}>
       <code className="dn-path-row__value dn-type-data" title={path}>
@@ -32,8 +34,8 @@ export function PathRow({
       {onCopy || onOpen ? (
         <div className="dn-path-row__actions">
           {onCopy ? (
-            <Button disabled={copyPending} size="compact" variant="utility" onClick={onCopy}>
-              {copyPending ? "Copying…" : copyLabel}
+            <Button aria-label={copyLabel} aria-busy={copyPending} title={copied ? "Path copied" : copyLabel} disabled={copyPending} size="compact" variant="utility" onClick={() => void copy()}>
+              {copyPending ? "Copying…" : copied ? "✓ Copied" : copyLabel}
             </Button>
           ) : null}
           {onOpen ? (

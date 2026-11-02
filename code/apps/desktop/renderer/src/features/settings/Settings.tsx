@@ -103,7 +103,7 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
           <p>Manage each part of DocNest independently.</p>
         </header>
 
-        <div className="dn-settings-groups">
+        <div className="dn-settings-groups dn-page-reveal">
           <Panel
             className="dn-settings-group"
             title="Notion Connection"

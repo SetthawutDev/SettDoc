@@ -61,13 +61,13 @@ describe("routine action feedback policy", () => {
     await act(async () => { second.resolve(); await b; });
   });
 
-  it("retains visible feedback for operations without equivalent progress and clipboard success", async () => {
+  it("keeps clipboard confirmation local with no routine success notification", async () => {
     const { result } = renderHook(useInteraction);
     const gate = deferred(); let pending!: Promise<unknown>;
     act(() => { pending = result.current.run("copy", "Copy path", () => gate.promise, actionSuccess.copyPath, actionFeedbackOptions({ type: "copyPath" })); });
-    expect(result.current.feedback?.announcementOnly).toBe(false);
+    expect(result.current.feedback?.announcementOnly).toBe(true);
     await act(async () => { gate.resolve(); await pending; });
-    expect(result.current.feedback?.message).toBe("Path copied.");
+    expect(result.current.feedback).toBeNull();
     for (const type of ["validateToken", "validateRoot", "changeStorageLocation", "moveExistingMirrors", "removeProject"]) {
       expect(actionFeedbackOptions({ type }).announcePendingOnly).toBe(false);
     }

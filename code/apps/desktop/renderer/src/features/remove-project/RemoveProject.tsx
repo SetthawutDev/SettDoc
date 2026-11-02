@@ -1,7 +1,7 @@
 import type { ActionFeedbackState } from "../../components";
 import { useState } from "react";
 import { useFrontendState, useInteraction } from "../../services";
-import { ActionFeedback, LoadFeedback, Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
+import { ActionFeedback, LoadingSurface, Button, Callout, DialogShell, PathRow, StatusBadge } from "../../components";
 import type { RemoveProjectIntent, RemoveProjectSnapshot, RemoveProjectService } from "./remove-project.types";
 import "./remove-project.css";
 
@@ -178,9 +178,9 @@ export function RemoveProjectController({ service, onCancel, onRemoved }: {
   onCancel: () => void;
   onRemoved?: () => void;
 }) {
-  const { snapshot, error, retry } = useFrontendState(service);
+  const { snapshot, error, retry, loading } = useFrontendState(service);
   const actions = useInteraction();
-  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="project" />;
+  if (!snapshot || loading) return <LoadingSurface title="Remove Project" error={error} retry={retry} dialog onDismiss={onCancel} />;
   return <RemoveProject snapshot={snapshot} onCancel={onCancel} onRemoved={onRemoved}
     pending={actions.pending.size > 0} feedback={actions.feedback}
     onIntent={(intent) => void actions.run("remove", "Remove project", () => service.perform(intent))} />;

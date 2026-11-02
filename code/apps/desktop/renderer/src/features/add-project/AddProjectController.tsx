@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useFrontendState, useInteraction, actionLabels } from "../../services";
-import { LoadFeedback } from "../../components";
+import { LoadingSurface } from "../../components";
 import { AddProject } from "./AddProject";
 import type { AddProjectIntent, AddProjectService } from "./add-project.types";
 
@@ -21,11 +21,11 @@ export function AddProjectController({
 }: AddProjectControllerProps) {
   const pending = useRef(false);
   const [registering, setRegistering] = useState(false);
-  const { snapshot, error, retry } = useFrontendState(service);
+  const { snapshot, error, retry, loading } = useFrontendState(service);
   const actions = useInteraction();
 
-  if (!snapshot) {
-    return <LoadFeedback error={error} retry={retry} label="Add Project" />;
+  if (!snapshot || loading) {
+    return <LoadingSurface title="Add Project" error={error} retry={retry} dialog onDismiss={onCancel} />;
   }
 
   const handleIntent = async (intent: AddProjectIntent) => {

@@ -42,7 +42,7 @@ it("retries a failed initial Dashboard load with safe feedback", async () => {
   expect(screen.getByRole("button", { name: "Sync All" })).toHaveAccessibleDescription("Add a project to start syncing.");
 });
 
-it("blocks repeated copy requests, keeps navigation usable and announces success", async () => {
+it("blocks repeated copy requests, keeps navigation usable and confirms success on the card", async () => {
   const operation = deferred<DocNestDesktopDashboardSnapshot>();
   const perform = vi.fn(() => operation.promise);
   const user = userEvent.setup(); const open = vi.fn();
@@ -54,7 +54,8 @@ it("blocks repeated copy requests, keeps navigation usable and announces success
   expect(open).toHaveBeenCalledOnce();
   expect(perform).toHaveBeenCalledOnce();
   await act(async () => operation.resolve(dashboard));
-  expect(await screen.findByRole("status")).toHaveTextContent("Path copied.");
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(document.querySelector('.dn-dashboard-card__copy-icons[data-copied="true"]')).not.toBeNull();
 });
 
 it("failed sync requests recover authoritative state and expose a safe retry surface", async () => {

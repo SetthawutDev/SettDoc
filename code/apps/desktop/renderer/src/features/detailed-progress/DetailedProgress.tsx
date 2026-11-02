@@ -2,9 +2,8 @@ import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus } from "../projects";
 import { SyncRecovery } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
-import { useEffect, useRef } from "react";
 import { ActionFeedback } from "../../components";
-import { Button, ProgressBlock } from "../../components";
+import { Button, ProgressBlock, DialogShell, LoadingContent } from "../../components";
 import type {
   DetailedProgressIntent,
   DetailedProgressSnapshot,
@@ -16,30 +15,49 @@ export interface DetailedProgressProps {
   onOpenSettings?: () => void;
   pending?: boolean;
   feedback?: ActionFeedbackState | null;
-  snapshot: DetailedProgressSnapshot;
+  snapshot?: DetailedProgressSnapshot;
+  loadingError?: boolean;
+  onRetry?: () => void;
   onClose: () => void;
   onIntent: (intent: DetailedProgressIntent) => void;
 }
 
-export function DetailedProgress({ pending = false, feedback, snapshot, onClose, onIntent, onOpenSettings }: DetailedProgressProps) {
-  const rootRef = useRef<HTMLElement>(null);
-  useEffect(() => { rootRef.current?.focus(); }, []);
-  const isActive = snapshot.activity !== "idle";
-  const canCancel = Boolean(snapshot.cancelable) &&
-    (snapshot.activity === "queued" || snapshot.activity === "syncing");
-  const finalCounts = !isActive ? snapshot.latestRun?.counts : undefined;
+export function DetailedProgress({ pending = false, feedback, snapshot, onClose, onIntent, onOpenSettings, loadingError = false, onRetry = () => {} }: DetailedProgressProps) {
+  const isActive = Boolean(snapshot && snapshot.activity !== "idle");
+  const canCancel = Boolean(snapshot?.cancelable) &&
+    (snapshot?.activity === "queued" || snapshot?.activity === "syncing");
+  const finalCounts = !isActive ? snapshot?.latestRun?.counts : undefined;
 
   return (
-    <main ref={rootRef} className="dn-detailed-progress" tabIndex={-1} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
-      <section className="dn-detailed-progress__window" aria-labelledby="progress-title">
-        <header className="dn-detailed-progress__titlebar">
-          <p className="dn-detailed-progress__window-title">
-            Detailed Progress
-          </p>
-
-        </header>
-
-        <div className="dn-detailed-progress__content">
+    <DialogShell open title="Detailed Progress" className="dn-detailed-progress__window"
+      revealContent={Boolean(snapshot)} onDismiss={onClose}
+      actions={snapshot ? (<footer className="dn-detailed-progress__footer">
+          {isActive ? (
+            <>
+              <Button
+                disabled={!canCancel || pending}
+                variant="destructive"
+                onClick={() => onIntent({ type: "cancelRun" })}
+              >
+                {snapshot.activity === "canceling" ? "Canceling…" : "Cancel"}
+              </Button>
+              <span>Closing will not interrupt sync</span>
+              <Button onClick={onClose}>Close</Button>
+            </>
+          ) : (
+            <div className="dn-detailed-progress__terminal-actions">
+              {snapshot.projectPaused || snapshot.condition === "pausedProject" ? <Button disabled={pending} onClick={() => onIntent({ type: "resumeProject" })}>Resume Project</Button> : null}
+              {snapshot.latestRun?.outcome !== "success" &&
+              snapshot.latestRun?.retryAvailable ? (
+                <Button disabled={pending || snapshot.projectPaused || (snapshot.condition !== "normal" && snapshot.condition !== "pausedGlobally")} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
+                  Retry
+                </Button>
+              ) : null}
+              <Button onClick={onClose}>Close</Button>
+            </div>
+          )}
+        </footer>) : <Button onClick={onClose}>Close</Button>}>
+      {snapshot ? (<div className="dn-detailed-progress__content">
         <ActionFeedback feedback={feedback ?? null} />
           <section className="dn-detailed-progress__identity">
             <span className="dn-detailed-progress__project-icon" aria-hidden="true">
@@ -106,35 +124,9 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
               <p>Canceling stops at a safe boundary and retains synced files.</p>
             </div>
           ) : null}
-        </div>
-
-        <footer className="dn-detailed-progress__footer">
-          {isActive ? (
-            <>
-              <Button
-                disabled={!canCancel || pending}
-                variant="destructive"
-                onClick={() => onIntent({ type: "cancelRun" })}
-              >
-                {snapshot.activity === "canceling" ? "Canceling…" : "Cancel"}
-              </Button>
-              <span>Closing will not interrupt sync</span>
-              <Button onClick={onClose}>Close</Button>
-            </>
-          ) : (
-            <div className="dn-detailed-progress__terminal-actions">
-              {snapshot.projectPaused || snapshot.condition === "pausedProject" ? <Button disabled={pending} onClick={() => onIntent({ type: "resumeProject" })}>Resume Project</Button> : null}
-              {snapshot.latestRun?.outcome !== "success" &&
-              snapshot.latestRun?.retryAvailable ? (
-                <Button disabled={pending || snapshot.projectPaused || (snapshot.condition !== "normal" && snapshot.condition !== "pausedGlobally")} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
-                  Retry
-                </Button>
-              ) : null}
-              <Button onClick={onClose}>Close</Button>
-            </div>
-          )}
-        </footer>
-      </section>
-    </main>
+        </div>) : <div className="dn-detailed-progress__content">
+        <LoadingContent title="Detailed Progress" error={loadingError} retry={onRetry} />
+      </div>}
+    </DialogShell>
   );
 }

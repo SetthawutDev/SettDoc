@@ -18,7 +18,7 @@ export function MenuBarPreview({ snapshot, onIntent }: MenuBarPreviewProps) {
       </header>
       <div className="dn-menu-bar-preview__anchor">
         <div className="dn-menu-bar" role="menu" aria-label="DocNest menu">
-          <div className="dn-menu-bar__status" data-tone={presentation.status.tone}>
+          <div className="dn-menu-bar__status dn-page-reveal" data-tone={presentation.status.tone}>
             <div className="dn-menu-bar__brand">
               <span className="dn-menu-bar__icon" aria-hidden="true">▤</span>
               <strong>DocNest</strong>

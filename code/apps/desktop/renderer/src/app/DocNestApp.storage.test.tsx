@@ -42,7 +42,7 @@ it.each(["move", "fresh"])("live %s disables duplicate submission and returns to
   const f = setup(); const user = userEvent.setup(); renderWithFoundation(<DocNestApp />);
   await user.click(await screen.findByRole("button", { name: "Settings" }));
   await user.click(await screen.findByRole("button", { name: "Change Storage Location" }));
-  await screen.findByRole("dialog");
+  await screen.findByRole("button", { name: "Move Existing Mirrors" });
   if (action === "fresh") await user.click(screen.getByRole("radio", { name: "Create Fresh Mirrors" }));
   const label = action === "move" ? "Move Existing Mirrors" : "Create Fresh Mirrors";
   await user.click(screen.getByRole("button", { name: label }));
