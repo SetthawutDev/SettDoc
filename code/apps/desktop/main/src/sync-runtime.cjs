@@ -8,6 +8,7 @@ const { validateConflictCommand, validateConflictProjectKey } = require("./legac
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { storageIssueCode } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const {
@@ -66,8 +67,8 @@ async function requireMainFolder(mainFolder) {
     if (!stats.isDirectory()) throw new Error("Not a directory.");
     await fs.access(realMainFolder, fsConstants.W_OK);
     return realMainFolder;
-  } catch {
-    throw runtimeError("STORAGE_UNAVAILABLE", "The configured storage folder is unavailable.");
+  } catch (error) {
+    throw runtimeError(storageIssueCode(error) ?? "STORAGE_UNAVAILABLE", "The configured storage folder is unavailable.");
   }
 }
 
@@ -82,15 +83,15 @@ async function prepareStorageRoot(realMainFolder, relativeMirrorFolder, createIf
     stats = await fs.lstat(storageRoot);
   } catch (error) {
     if (error?.code !== "ENOENT") {
-      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+      throw runtimeError(storageIssueCode(error) ?? "UNSAFE_PATH", "The project storage path is unsafe.");
     }
     if (!createIfMissing) throw runtimeError("STORAGE_UNAVAILABLE", "The configured project folder is unavailable.");
 
     let realParent;
     try {
       realParent = await fs.realpath(path.dirname(storageRoot));
-    } catch {
-      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    } catch (error) {
+      throw runtimeError(storageIssueCode(error) ?? "UNSAFE_PATH", "The project storage path is unsafe.");
     }
     if (realParent !== realMainFolder && !pathIsInside(realMainFolder, realParent)) {
       throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
@@ -100,14 +101,14 @@ async function prepareStorageRoot(realMainFolder, relativeMirrorFolder, createIf
       await fs.mkdir(storageRoot, { mode: 0o700 });
     } catch (error) {
       if (error?.code !== "EEXIST") {
-        throw runtimeError("STORAGE_UNAVAILABLE", "The project storage folder is unavailable.");
+        throw runtimeError(storageIssueCode(error) ?? "STORAGE_UNAVAILABLE", "The project storage folder is unavailable.");
       }
     }
 
     try {
       stats = await fs.lstat(storageRoot);
-    } catch {
-      throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+    } catch (error) {
+      throw runtimeError(storageIssueCode(error) ?? "UNSAFE_PATH", "The project storage path is unsafe.");
     }
   }
 
@@ -118,8 +119,8 @@ async function prepareStorageRoot(realMainFolder, relativeMirrorFolder, createIf
   let realStorageRoot;
   try {
     realStorageRoot = await fs.realpath(storageRoot);
-  } catch {
-    throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
+  } catch (error) {
+    throw runtimeError(storageIssueCode(error) ?? "UNSAFE_PATH", "The project storage path is unsafe.");
   }
   if (!pathIsInside(realMainFolder, realStorageRoot)) {
     throw runtimeError("UNSAFE_PATH", "The project storage path is unsafe.");
@@ -509,7 +510,7 @@ function createSyncRuntime(options = {}) {
         // An unavailable volume may return during this process. Re-establish safe
         // committed state before admitting the requested operation, never bypass it.
         try { await getCommittedStateWork(projectKey); }
-        catch { throw runtimeError("STORAGE_UNAVAILABLE", "The committed storage state is unavailable."); }
+        catch (error) { throw runtimeError(storageIssueCode(error) ?? "STORAGE_UNAVAILABLE", "The committed storage state is unavailable."); }
         recoveryBlockedProjects.delete(projectKey);
       }
       return operation();

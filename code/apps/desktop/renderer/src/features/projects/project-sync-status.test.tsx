@@ -31,10 +31,10 @@ function renderSurface(surface: Surface, state: State) {
   return renderWithFoundation(<DetailedProgress snapshot={{ projectName: "QA", elapsedTime: "00:01", ...state }} onClose={vi.fn()} onIntent={onIntent} />);
 }
 const cases: { name: string; state: State; label: string; projectPaused?: boolean }[] = [
-  { name: "active sync during global pause", state: { activity: "syncing", condition: "pausedGlobally", latestRun: success }, label: "Syncing" },
+  { name: "active sync during global pause", state: { activity: "syncing", condition: "pausedGlobally", latestRun: success }, label: "Determining mode…" },
   { name: "queued run during global pause", state: { activity: "queued", condition: "pausedGlobally", latestRun: failed }, label: "Queued" },
   { name: "canceling during global pause", state: { activity: "canceling", condition: "pausedGlobally", latestRun: success }, label: "Canceling…" },
-  { name: "active sync during project pause", state: { activity: "syncing", condition: "pausedProject", latestRun: failed }, label: "Syncing", projectPaused: true },
+  { name: "active sync during project pause", state: { activity: "syncing", condition: "pausedProject", latestRun: failed }, label: "Determining mode…", projectPaused: true },
   { name: "56 successful pages during global pause", state: { activity: "idle", condition: "pausedGlobally", latestRun: success }, label: "Synced" },
   { name: "failed run during global pause", state: { activity: "idle", condition: "pausedGlobally", latestRun: failed }, label: "Failed" },
   { name: "partial run during global pause", state: { activity: "idle", condition: "pausedGlobally", latestRun: partial }, label: "Attention" },
@@ -48,7 +48,7 @@ const cases: { name: string; state: State; label: string; projectPaused?: boolea
   { name: "inconsistent success with failed pages", state: { activity: "idle", condition: "normal", latestRun: { ...success, counts: { successful: 56, skipped: 0, failed: 1 } } }, label: "Attention" },
   { name: "inconsistent success with unresolved issues", state: { activity: "idle", condition: "pausedGlobally", latestRun: { ...success, issueCount: 1 } }, label: "Attention" },
   { name: "canceled run during global pause", state: { activity: "idle", condition: "pausedGlobally", latestRun: { ...success, outcome: "canceled" } }, label: "Canceled" },
-  { name: "active sync with lost connectivity", state: { activity: "syncing", condition: "offline", latestRun: success }, label: "Syncing" },
+  { name: "active sync with lost connectivity", state: { activity: "syncing", condition: "offline", latestRun: success }, label: "Determining mode…" },
   { name: "active cancellation with unavailable storage", state: { activity: "canceling", condition: "storageUnavailable", latestRun: success }, label: "Canceling…" },
 ];
 
@@ -71,8 +71,8 @@ it.each(["syncing", "idle"] as const)("Dashboard keeps global pause in the backg
   renderSurface("Dashboard", { activity, condition: "pausedGlobally", latestRun: success });
   const summary = screen.getByRole("region", { name: "Connection and background summary" });
   expect(within(summary).getByText("Paused")).toBeVisible();
-  expect(screen.getByLabelText(/^Synchronization status:/)).toHaveTextContent(activity === "syncing" ? "Syncing" : "Synced");
-  expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
+  expect(screen.getByLabelText(/^Synchronization status:/)).toHaveTextContent(activity === "syncing" ? "Determining mode…" : "Synced");
+  expect(screen.getByRole("button", { name: "Sync" }))[activity === "idle" ? "toBeEnabled" : "toBeDisabled"]();
 });
 
 it.each([true, false])("all live adapters preserve project pause independently of global pause: %s", paused => {

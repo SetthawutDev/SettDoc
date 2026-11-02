@@ -1,3 +1,4 @@
+import { canManuallySyncDashboard, canManuallySyncProject } from "./manual-sync";
 import type { ActionFeedbackState } from "../../components";
 import {
   ActionFeedback,
@@ -10,6 +11,7 @@ import {
   SyncAction,
 } from "../../components";
 import { ProjectCard } from "./ProjectCard";
+import { DashboardSyncSchedule } from "../../components/SyncScheduleCountdown";
 import type {
   DashboardBackground,
   DashboardIntent,
@@ -38,6 +40,16 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
     left.title.localeCompare(right.title),
   );
   const syncPending = pending.has(":syncAll") || [...pending].some((key) => key.endsWith(":sync"));
+  const projectActionPending = [...pending].some((key) => key.endsWith(":pause"));
+  const syncAllReason = snapshot.connection === "disconnected" ? "Connect to Notion in Settings to sync."
+    : projects.length === 0 ? "Add a project to start syncing."
+    : snapshot.storage === "unavailable" ? "Sync unavailable because storage is unavailable."
+    : snapshot.background === "unableToStart" ? "Open Settings to restore background work."
+    : syncPending ? "A sync request is already pending."
+    : projectActionPending ? "A project action is already pending."
+    : projects.every(project => project.activity === "syncing" || project.activity === "queued") ? "All projects are already synchronizing."
+    : !projects.some(canManuallySyncProject) ? "No projects are currently available to sync."
+    : undefined;
   const background = backgroundPresentation[snapshot.background];
 
   return (
@@ -46,11 +58,12 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
       surface="Dashboard"
       actions={
         <>
+          <DashboardSyncSchedule refreshKey={snapshot} onOpenSettings={() => onIntent({ type: "openSettings" })} />
           <Button onClick={() => onIntent({ type: "addProject" })}>Add Project</Button>
           <SyncAction
             label="Sync All"
-            disabled={projects.length === 0 || snapshot.background !== "running" || snapshot.storage === "unavailable" || snapshot.connection === "disconnected" || syncPending}
-            unavailableReason={projects.length === 0 ? "Add a project to sync." : snapshot.storage === "unavailable" ? "Sync unavailable because storage is unavailable." : snapshot.connection === "disconnected" ? "Connect to Notion in Settings to sync." : snapshot.background === "unableToStart" ? "Open Settings to restore background work." : snapshot.background === "paused" ? "Resume automatic work in Settings to sync." : syncPending ? "A sync request is already pending." : undefined}
+            disabled={!canManuallySyncDashboard(snapshot) || Boolean(syncAllReason)}
+            unavailableReason={syncAllReason}
             pending={pending.has(":syncAll")}
             onSync={() => onIntent({ type: "syncAll" })}
           />
@@ -82,7 +95,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
 
       <main className="dn-dashboard-content">
         <ActionFeedback feedback={feedback ?? null} />
-        {snapshot.storage === "unavailable" ? (
+        {snapshot.storage === "unavailable" && projects.length === 0 ? (
           <Callout
             title="Storage Unavailable"
             action={

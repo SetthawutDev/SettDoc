@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
-const { desktop, stage, architectures, targetArchitecture } = require("./build.cjs");
+const { desktop, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("./build.cjs");
 async function filesIn(directory, prefix = "") {
   const result = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -22,8 +22,9 @@ async function verifyTree(tree) {
   const metadata = JSON.parse(await fs.readFile(path.join(tree, "package.json"), "utf8"));
   assert.equal(metadata.version, require("../package.json").version);
   assert.equal(metadata.productName, "DocNest");
+  assert.equal(metadata.main, "apps/desktop/main/src/main.cjs");
   for (const file of files) {
-    assert.ok(/^(package\.json|apps\/desktop\/(main\/(src\/[^/]+\.cjs|assets\/MenuBarTemplate(@2x)?\.png)|preload\/src\/preload\.cjs|renderer\/dist\/(index\.html|assets\/[^/]+\.(js|css)))|packages\/[^/]+\/src\/[^/]+\.cjs)$/.test(file), `Unexpected runtime material: ${file}`);
+    assert.ok(/^(package\.json|apps\/cli\/src\/(arguments|main|output|runtime-context)\.cjs|apps\/desktop\/(main\/(src\/[^/]+\.cjs|assets\/MenuBarTemplate(@2x)?\.png)|preload\/src\/preload\.cjs|renderer\/dist\/(index\.html|assets\/[^/]+\.(js|css)))|packages\/[^/]+\/src\/[^/]+\.cjs)$/.test(file), `Unexpected runtime material: ${file}`);
     const bytes = await fs.readFile(path.join(tree, file));
     assert.deepEqual(bytes, await fs.readFile(path.join(stage, file)), `Staged content: ${file}`);
     assert.ok(!bytes.includes(Buffer.from(desktop)), "No build machine path embedded");
@@ -39,6 +40,31 @@ async function verifyTree(tree) {
     }
   }
   for (const file of ["apps/desktop/main/src/main.cjs", "apps/desktop/preload/src/preload.cjs", "apps/desktop/renderer/dist/index.html"]) assert.ok(files.includes(file));
+  for (const file of cliModules) assert.ok(files.includes(`apps/cli/src/${file}`), `Required CLI module: ${file}`);
+  // main.cjs selects these three services dynamically; the literal-require scan cannot see them.
+  for (const name of ["project-catalog", "page-retrieval", "keyword-search"]) {
+    assert.ok(files.includes(`packages/storage/src/${name}.cjs`), `Required CLI service: ${name}`);
+  }
+}
+async function verifyCliResources(application, arch) {
+  targetArchitecture(arch);
+  const resources = path.join(application, "Contents/Resources");
+  for (const [directory, expected] of [["bin", ["docnest"]], ["native", ["docnest-safe-filesystem"]]]) {
+    assert.deepEqual(await filesIn(path.join(resources, directory)), expected);
+  }
+  const launcher = path.join(resources, "bin/docnest");
+  await fs.access(launcher, require("node:fs").constants.X_OK);
+  assert.deepEqual(await fs.readFile(launcher), await fs.readFile(path.join(__dirname, "docnest")));
+  assert.equal((await fs.stat(launcher)).mode & 0o777, 0o755, "Installed launcher mode");
+  const { getCurrentFuseWire, FuseV1Options } = require("@electron/fuses");
+  assert.equal((await getCurrentFuseWire(application))[FuseV1Options.RunAsNode], 49, "CLI requires enabled RunAsNode fuse");
+  const plist = path.join(application, "Contents/Info.plist");
+  assert.equal(execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :LSMinimumSystemVersion", plist], { encoding: "utf8" }).trim(), minimumMacOSVersion);
+  for (const executable of [path.join(application, "Contents/MacOS/DocNest"), path.join(resources, "native/docnest-safe-filesystem")]) {
+    assert.equal(execFileSync("/usr/bin/lipo", ["-archs", executable], { encoding: "utf8" }).trim(), architectures[arch]);
+  }
+  const commands = execFileSync("/usr/bin/otool", ["-l", path.join(resources, "native/docnest-safe-filesystem")], { encoding: "utf8" });
+  assert.equal(/\bminos\s+(\S+)/.exec(commands)?.[1], minimumMacOSVersion, "Helper deployment target");
 }
 async function smokeHelper(resources) {
   const { resolvePackagedHelper } = require(path.join(resources, "app/apps/desktop/main/src/packaged-helper.cjs"));
@@ -68,6 +94,7 @@ async function verify(arch = process.arch, requireDmg = true) {
   const app = path.join(desktop, "release", arch === "arm64" ? "mac-arm64" : "mac", "DocNest.app");
   const resources = path.join(app, "Contents/Resources");
   await verifyTree(path.join(resources, "app"));
+  await verifyCliResources(app, arch);
   const plist = path.join(app, "Contents/Info.plist");
   const readPlist = (key) => execFileSync("/usr/libexec/PlistBuddy", ["-c", `Print :${key}`, plist], { encoding: "utf8" }).trim();
   assert.equal(readPlist("CFBundleIdentifier"), "dev.docnest.local");
@@ -85,5 +112,5 @@ async function verify(arch = process.arch, requireDmg = true) {
   console.log(`PASS ${arch}: self-contained artifact, metadata, architecture, packaged helper safety${requireDmg ? ", DMG" : ""}`);
   return app;
 }
-module.exports = { filesIn, verifyTree, smokeHelper, verify };
+module.exports = { filesIn, verifyTree, verifyCliResources, smokeHelper, verify };
 if (require.main === module) verify(process.argv[2]).catch((error) => { console.error(error); process.exitCode = 1; });

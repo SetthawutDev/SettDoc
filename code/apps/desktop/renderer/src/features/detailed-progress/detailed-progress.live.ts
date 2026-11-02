@@ -7,6 +7,7 @@ import {
 } from "../projects";
 import type { DesktopProjectDetailsApi } from "../project-details/project-details.live";
 import type { DetailedProgressService, DetailedProgressSnapshot } from "./detailed-progress.types";
+import { observeSyncCompletion } from "../../services/sync-feedback";
 
 function elapsed(startedAt: string | null | undefined, endedAt: string | number) {
   const start = Date.parse(startedAt ?? "");
@@ -27,7 +28,10 @@ export function mapDetailedProgressSnapshot(
   const sync = mapDesktopProjectSyncSnapshot(snapshot);
   return {
     projectName: project.title,
+    projectKey: project.projectKey,
     activity: sync.activity,
+    ...(sync.maintenance ? { maintenance: sync.maintenance } : {}),
+    activeMode: sync.activeMode,
     ...(project.paused ? { projectPaused: true } : {}),
     condition: resolveLiveProjectCondition(project),
     elapsedTime: snapshot.activity === "idle"
@@ -71,26 +75,37 @@ export function createDetailedProgressLiveService(
 
   return {
     getSnapshot: loadSnapshot,
-    async perform(intent) {
+    async perform(intent, onSyncCompleted) {
       if (pendingCommands.has(intent.type)) return;
       pendingCommands.add(intent.type);
+      let commandError: unknown;
       try {
         if (cached === null) await loadSnapshot();
+        if (intent.type === "openFolder" || intent.type === "resumeProject") {
+          await api.perform(projectKey, intent.type === "openFolder" ? { type: "openProjectFolder" } : { type: "setProjectPause", paused: false });
+          return;
+        }
         reader.invalidate();
         cached = {
           ...cached!,
           activity: intent.type === "cancelRun" ? "canceling" : "syncing",
+          activeMode: intent.type === "cancelRun" ? cached!.activeMode : null,
           cancelable: intent.type !== "cancelRun",
           progress: intent.type === "cancelRun"
             ? { ...(cached!.progress ?? { kind: "indeterminate" }), stage: "Canceling…" }
             : { kind: "indeterminate", stage: "Synchronizing pages…" },
         };
         emit();
-        await syncApi.perform({ type: intent.type === "cancelRun" ? "cancelProject" : "retryProject", projectKey });
+        const result = await syncApi.perform({ type: intent.type === "cancelRun" ? "cancelProject" : "retryProject", projectKey });
+        assertSyncCommandAccepted(result);
+        if (intent.type === "retryRun") observeSyncCompletion(result, onSyncCompleted);
+      } catch (error) {
+        commandError = error;
+        throw error;
       } finally {
         pendingCommands.delete(intent.type);
-        await loadSnapshot();
-        emit();
+        try { await loadSnapshot(); emit(); }
+        catch (error) { if (!commandError) throw error; }
       }
     },
     subscribe(listener) {
@@ -100,3 +115,4 @@ export function createDetailedProgressLiveService(
     },
   };
 }
+import { assertSyncCommandAccepted } from "../../services/sync-recovery";

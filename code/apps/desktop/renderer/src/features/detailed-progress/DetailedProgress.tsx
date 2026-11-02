@@ -1,9 +1,10 @@
+import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus } from "../projects";
-import { SyncIssues } from "../../components/SyncIssues";
+import { SyncRecovery } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { useEffect, useRef } from "react";
 import { ActionFeedback } from "../../components";
-import { Button, Callout, ProgressBlock } from "../../components";
+import { Button, ProgressBlock } from "../../components";
 import type {
   DetailedProgressIntent,
   DetailedProgressSnapshot,
@@ -11,27 +12,8 @@ import type {
 import "./detailed-progress.css";
 
 
-function ConditionCallout({ condition }: Pick<DetailedProgressSnapshot, "condition">) {
-  if (condition === "offline") {
-    return (
-      <Callout title="Offline" tone="attention">
-        DocNest will continue when a connection is available.
-      </Callout>
-    );
-  }
-
-  if (condition === "storageUnavailable") {
-    return (
-      <Callout title="Storage Unavailable" tone="error">
-        The local project folder is not currently available.
-      </Callout>
-    );
-  }
-
-  return null;
-}
-
 export interface DetailedProgressProps {
+  onOpenSettings?: () => void;
   pending?: boolean;
   feedback?: ActionFeedbackState | null;
   snapshot: DetailedProgressSnapshot;
@@ -39,7 +21,7 @@ export interface DetailedProgressProps {
   onIntent: (intent: DetailedProgressIntent) => void;
 }
 
-export function DetailedProgress({ pending = false, feedback, snapshot, onClose, onIntent }: DetailedProgressProps) {
+export function DetailedProgress({ pending = false, feedback, snapshot, onClose, onIntent, onOpenSettings }: DetailedProgressProps) {
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => { rootRef.current?.focus(); }, []);
   const isActive = snapshot.activity !== "idle";
@@ -72,7 +54,8 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
             </div>
           </section>
 
-          <ConditionCallout condition={snapshot.condition} />
+          {isActive ? <SyncRecovery condition={snapshot.condition} maintenance={snapshot.maintenance}
+            onOpenSettings={onOpenSettings} onOpenFolder={() => onIntent({ type: "openFolder" })} /> : null}
 
           {(isActive || snapshot.progress) && <section className="dn-detailed-progress__progress" aria-label="Synchronization">
             <ProgressBlock
@@ -93,6 +76,7 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
               <dt>Elapsed time</dt>
               <dd>{snapshot.elapsedTime}</dd>
             </div>
+          {!isActive && syncModeLabel(snapshot.latestRun?.mode) ? <div><dt>Latest synchronization</dt><dd>{syncModeLabel(snapshot.latestRun?.mode)}</dd></div> : null}
           {finalCounts ? (
               <div className="dn-detailed-progress__final-counts" aria-label="Final page counts">
                 <dt>Final page counts</dt>
@@ -107,7 +91,9 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
 
           {!isActive && !snapshot.latestRun ? <p>No previous sync. Start a sync from the project or Dashboard.</p> : null}
 
-          {!isActive ? <SyncIssues run={snapshot.latestRun} /> : null}
+          {!isActive ? <SyncRecovery condition={snapshot.condition} run={snapshot.latestRun} maintenance={snapshot.maintenance}
+            onOpenSettings={onOpenSettings} onOpenFolder={() => onIntent({ type: "openFolder" })} /> : null}
+          {!isActive && (snapshot.projectPaused || snapshot.condition === "pausedProject") ? <p>Resume this project before retrying.</p> : null}
           {!isActive && snapshot.latestRun?.explanation ? (
             <p className="dn-detailed-progress__summary">
               {snapshot.latestRun.explanation}
@@ -137,9 +123,10 @@ export function DetailedProgress({ pending = false, feedback, snapshot, onClose,
             </>
           ) : (
             <div className="dn-detailed-progress__terminal-actions">
+              {snapshot.projectPaused || snapshot.condition === "pausedProject" ? <Button disabled={pending} onClick={() => onIntent({ type: "resumeProject" })}>Resume Project</Button> : null}
               {snapshot.latestRun?.outcome !== "success" &&
               snapshot.latestRun?.retryAvailable ? (
-                <Button disabled={pending || snapshot.condition !== "normal"} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
+                <Button disabled={pending || snapshot.projectPaused || (snapshot.condition !== "normal" && snapshot.condition !== "pausedGlobally")} variant="primary" onClick={() => onIntent({ type: "retryRun" })}>
                   Retry
                 </Button>
               ) : null}

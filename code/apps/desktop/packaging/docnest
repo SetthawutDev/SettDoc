@@ -1,0 +1,52 @@
+#!/bin/bash -p
+# Privileged startup must precede every command: ignore inherited shell options and hooks.
+# Resolve the owning bundle before starting its embedded Node runtime.
+set -eu
+fail() {
+  printf '%s\n' '[LAUNCHER_UNAVAILABLE] The installed DocNest bundle or CLI runtime is unavailable.' >&2
+  exit 1
+}
+
+launcher=$0
+case "$launcher" in
+  */*) ;;
+  *) launcher=$(command -v "$launcher") || fail ;;
+esac
+links=0
+while :; do
+  parent=$(/usr/bin/dirname "$launcher") || fail
+  directory=$(CDPATH= cd -P -- "$parent" 2>/dev/null && pwd -P) || fail
+  launcher=$directory/$(/usr/bin/basename "$launcher")
+  [ -L "$launcher" ] || break
+  links=$((links + 1))
+  [ "$links" -le 40 ] || fail
+  target=$(/usr/bin/readlink "$launcher") || fail
+  case "$target" in
+    /*) launcher=$target ;;
+    *) launcher=$directory/$target ;;
+  esac
+done
+[ -f "$launcher" ] && [ -x "$launcher" ] || fail
+[ "$(/usr/bin/basename "$directory")" = bin ] || fail
+resources=$(CDPATH= cd -P -- "$directory/.." 2>/dev/null && pwd -P) || fail
+[ "$(/usr/bin/basename "$resources")" = Resources ] || fail
+contents=$(CDPATH= cd -P -- "$resources/.." 2>/dev/null && pwd -P) || fail
+[ "$(/usr/bin/basename "$contents")" = Contents ] || fail
+executable_name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$contents/Info.plist" 2>/dev/null) || fail
+case "$executable_name" in
+  ''|.|..|*[!a-zA-Z0-9._\ -]*) fail ;;
+esac
+executable=$contents/MacOS/$executable_name
+entry=$resources/app/apps/cli/src/main.cjs
+[ -f "$executable" ] && [ ! -L "$executable" ] && [ -x "$executable" ] || fail
+[ -f "$entry" ] && [ ! -L "$entry" ] || fail
+
+# Startup configuration must not preload code or create coverage/cache/log files.
+unset NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE
+unset NODE_REDIRECT_WARNINGS NODE_DEBUG NODE_DEBUG_NATIVE
+unset ELECTRON_LOG_FILE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING
+unset ELECTRON_DEBUG_NOTIFICATIONS ELECTRON_NO_ASAR
+NODE_DISABLE_COMPILE_CACHE=1
+ELECTRON_RUN_AS_NODE=1
+export NODE_DISABLE_COMPILE_CACHE ELECTRON_RUN_AS_NODE
+exec "$executable" "$entry" "$@"

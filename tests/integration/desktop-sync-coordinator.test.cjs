@@ -129,7 +129,7 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   const gate = deferred();
   const result = { mode: "full", outcome: "success", summary: { committed: 2 }, removalCandidates: [] };
   const h = harness({ run: () => gate.promise });
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: null });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: null, maintenance: null });
   const first = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
   const second = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
   assert.equal(first, second);
@@ -141,7 +141,7 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   const final = await first;
   assert.deepEqual({ ...final, startedAt: undefined, completedAt: undefined }, { ...result, startedAt: undefined, completedAt: undefined });
   await h.coordinator.whenIdle();
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: final });
+  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: final, maintenance: null });
 });
 
 test("successful automatic Full applies each removal once and clears candidates", async () => {
@@ -429,7 +429,8 @@ for (const outcome of ["success", "partial_success", "failed", "canceled", "clea
     await restarted.initialize();
     const latest = restarted.getProjectState("root-a").latestResult;
     assert.equal(latest.outcome, outcome === "cleanup_failure" ? "partial_success" : outcome);
-    assert.equal(latest.summary.failed, outcome === "cleanup_failure" ? 1 : 0);
+    assert.equal(latest.summary.failed, 0);
+    if (outcome === "cleanup_failure") assert.equal(latest.issues[0].kind, "cleanup");
     assert.equal(latest.mode, "full");
     assert.equal(latest.completedAt, result.completedAt);
   });

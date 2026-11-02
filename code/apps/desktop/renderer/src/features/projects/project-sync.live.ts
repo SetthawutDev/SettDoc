@@ -30,6 +30,7 @@ export function mapDesktopProjectSyncSnapshot(
   snapshot: DocNestDesktopSyncSnapshot,
 ): LiveProjectSyncSnapshot {
   return {
+    ...(snapshot.maintenance ? { maintenance: snapshot.maintenance } : {}),
     activity: snapshot.activity,
     cancelable: snapshot.activity === "syncing",
     activeMode: snapshot.activeMode,
@@ -37,6 +38,8 @@ export function mapDesktopProjectSyncSnapshot(
       ? undefined
       : {
           outcome: snapshot.latestRun.outcome,
+          ...(snapshot.latestRun.startedAt ? { startedAt: snapshot.latestRun.startedAt } : {}),
+          ...(snapshot.latestRun.mode ? { mode: snapshot.latestRun.mode } : {}),
           when: snapshot.latestRun.completedAt,
           counts: {
             successful: snapshot.latestRun.counts.successful,

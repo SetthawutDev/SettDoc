@@ -799,6 +799,22 @@ test("Safe Commit failure prevents content revision advancement", async (t) => {
   assert.equal(projectState(await manifest(root)).content[0].revision, "r1");
 });
 
+for (const code of ["EACCES", "EROFS"]) test(`REL-03 detected ${code} preserves the existing page and exposes safe recovery evidence`, async (t) => {
+  const root = await temporaryStorage(t), nodes = hierarchy();
+  const seeded = await seedProject(root, nodes, new Map([[ROOT_ID, pageRecord(ROOT_ID, "Project", "r1")]]));
+  const before = await fs.readFile(path.join(root, "index.md"));
+  const failingStorage = Object.create(seeded.storage);
+  failingStorage.commitBundle = async () => { throw Object.assign(new Error("PRIVATE storage details"), { code }); };
+  const result = await engineFor({ reader: fakeReader(new Map([[ROOT_ID, pageRecord(ROOT_ID, "Project", "r2")]])), storage: failingStorage })
+    .run(request(root, SYNC_MODES.INCREMENTAL));
+  const issues = require("../../code/packages/shared-contracts/src/sync-issues.cjs").issuesFromResult(result);
+  assert.equal(result.summary.failed, 1);
+  assert.equal(issues[0].code, code === "EACCES" ? "STORAGE_PERMISSION_DENIED" : "STORAGE_WRITE_FAILED");
+  assert.deepEqual(await fs.readFile(path.join(root, "index.md")), before);
+  assert.equal(projectState(await manifest(root)).content[0].revision, "r1");
+  assert.doesNotMatch(JSON.stringify(issues), /PRIVATE|systemError|stack/);
+});
+
 test("cancellation during Safe Commit lets the commit reach safety and returns canceled", async (t) => {
   const root = await temporaryStorage(t);
   const nodes = hierarchy();

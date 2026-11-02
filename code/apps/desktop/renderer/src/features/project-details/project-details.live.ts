@@ -1,3 +1,4 @@
+import { observeSyncCompletion, type SyncCompletionObserver } from "../../services/sync-feedback";
 import type {
   ProjectDetailsIntent,
   ProjectDetailsService,
@@ -91,7 +92,9 @@ export function createProjectDetailsLiveService(
     return {
       ...base,
       activity: sync.activity,
+      ...(sync.maintenance ? { maintenance: sync.maintenance } : {}),
       cancelable: sync.cancelable,
+      activeMode: sync.activeMode,
       condition: resolveLiveProjectCondition({
         storage: snapshot.storage,
         connection: snapshot.connection,
@@ -111,9 +114,9 @@ export function createProjectDetailsLiveService(
   }, () => cachedSnapshot, (snapshot) => { cachedSnapshot = snapshot; updateRefresh(); });
   const loadSnapshot = () => reader.read();
 
-  async function performIntent(intent: ProjectDetailsIntent) {
+  async function performIntent(intent: ProjectDetailsIntent, onSyncCompleted?: SyncCompletionObserver) {
     if (intent.type === "cancelRun") {
-      await syncApi.perform({ type: "cancelProject", projectKey });
+      assertSyncCommandAccepted(await syncApi.perform({ type: "cancelProject", projectKey }));
       await loadSnapshot();
       if (cachedSnapshot) emitSnapshot();
       return;
@@ -124,21 +127,26 @@ export function createProjectDetailsLiveService(
         await loadSnapshot();
       }
       const currentSnapshot = cachedSnapshot!;
+      if (currentSnapshot.activity !== "idle" || currentSnapshot.projectPaused ||
+          (currentSnapshot.condition !== "normal" && currentSnapshot.condition !== "pausedGlobally")) return;
       const syncingSnapshot: ProjectDetailsSnapshot = {
         ...currentSnapshot,
         activity: "syncing",
+        activeMode: null,
         cancelable: true,
         progress: { kind: "indeterminate", stage: "Synchronizing…" },
       };
       reader.invalidate();
       cachedSnapshot = syncingSnapshot;
       emitSnapshot();
-      await syncApi.perform(intent.type === "retryProject"
+      const result = await syncApi.perform(intent.type === "retryProject"
         ? { type: "retryProject", projectKey }
-        : {
+        : intent.mode ? { type: "runProject", projectKey, mode: intent.mode } : {
             type: "requestSync",
             projectKey,
           });
+      assertSyncCommandAccepted(result);
+      observeSyncCompletion(result, onSyncCompleted);
       await loadSnapshot();
       if (cachedSnapshot) emitSnapshot();
       return;
@@ -158,11 +166,11 @@ export function createProjectDetailsLiveService(
       return loadSnapshot();
     },
 
-    async perform(intent) {
+    async perform(intent, onSyncCompleted) {
       const controlKey = intent.type === "cancelRun" || intent.type === "retryProject" || intent.type === "syncProject" ? `${projectKey}:${intent.type === "cancelRun" ? "cancel" : "run"}` : null;
       if (controlKey !== null && pendingControls.has(controlKey)) return;
       if (controlKey !== null) pendingControls.add(controlKey);
-      try { await performIntent(intent); }
+      try { await performIntent(intent, onSyncCompleted); }
       catch (error) {
         try { await loadSnapshot(); emitSnapshot(); } catch { /* Retain known state until refresh succeeds. */ }
         throw error;
@@ -177,3 +185,4 @@ export function createProjectDetailsLiveService(
     },
   };
 }
+import { assertSyncCommandAccepted } from "../../services/sync-recovery";

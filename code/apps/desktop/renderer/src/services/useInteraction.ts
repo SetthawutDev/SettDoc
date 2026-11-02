@@ -1,22 +1,69 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { ActionFeedbackState } from "../components/ActionFeedback";
+import { SyncCommandRejection } from "./sync-recovery";
+import { hasRecoveredSync, type SyncFeedbackAttempt, type SyncFeedbackProject } from "./sync-feedback";
+
+interface FeedbackOptions { announcePendingOnly?: boolean; recovery?: SyncFeedbackAttempt }
+interface OwnedFeedback { owner: string; attempt: number; value: ActionFeedbackState; recovery?: SyncFeedbackAttempt }
+export type Interaction = ReturnType<typeof useInteraction>;
+
+const routineActions = new Set([
+  "syncProject", "syncAll", "retryProject", "retryRun", "cancelRun",
+  "pauseProject", "resumeProject", "pauseAll", "resumeAll", "setStartAtLogin",
+]);
+
+export function actionFeedbackOptions(intent: { type: string }): FeedbackOptions {
+  return { announcePendingOnly: routineActions.has(intent.type) };
+}
 
 /** Presentation-only pending guards. Keys never contain form values or credentials. */
 export function useInteraction() {
   const active = useRef(new Set<string>());
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<OwnedFeedback | null>(null);
+  const currentFeedback = useRef<OwnedFeedback | null>(null);
+  const sequence = useRef(0);
+  const observedProjects = useRef<readonly SyncFeedbackProject[]>([]);
+  const updateFeedback = useCallback((update: (current: OwnedFeedback | null) => OwnedFeedback | null) => {
+    const next = update(currentFeedback.current);
+    if (next !== currentFeedback.current) { currentFeedback.current = next; setFeedback(next); }
+  }, []);
+  const reconcileSync = useCallback((projects: readonly SyncFeedbackProject[]) => {
+    observedProjects.current = projects;
+    updateFeedback(current => current?.value.error && current.recovery && hasRecoveredSync(current.recovery, projects) ? null : current);
+  }, [updateFeedback]);
 
-  async function run(key: string, label: string, action: () => Promise<void>, success?: string) {
+  async function run(key: string, label: string, action: () => Promise<void>, success?: string, options: FeedbackOptions = {}) {
     if (active.current.has(key)) return;
+    const attempt = ++sequence.current;
+    const previousError = currentFeedback.current?.owner === key && currentFeedback.current.value.error ? currentFeedback.current : null;
     active.current.add(key);
     setPending(new Set(active.current));
-    setFeedback({ message: `${label}…` });
+    // Only retrying the owning action may replace an existing error with pending feedback.
+    updateFeedback((current) => current?.value.error && current.owner !== key ? current : {
+      owner: key, attempt, value: { message: `${label}…`, announcementOnly: options.announcePendingOnly },
+    });
     try {
       await action();
-      setFeedback(success ? { message: success } : null);
+      // A concurrent action may now own the feedback, including an important error.
+      updateFeedback((current) => {
+        if (current && (current.owner !== key || current.attempt !== attempt)) return current;
+        if (previousError && options.recovery && !hasRecoveredSync(options.recovery, observedProjects.current)) {
+          return { ...previousError, recovery: { ...options.recovery, allowAutomatic: previousError.recovery?.allowAutomatic } };
+        }
+        return success ? { owner: key, attempt, value: { message: success } } : null;
+      });
       return true;
-    } catch {
-      setFeedback({ error: true, message: `${label} could not be completed. Check the current state and try again.` });
+    } catch (error) {
+      const recovery = options.recovery ? { ...options.recovery, failedAt: Date.now(), allowAutomatic: !(error instanceof SyncCommandRejection) } : undefined;
+      updateFeedback(current => {
+        if (current?.value.error && current.attempt > attempt) return current;
+        if (recovery && hasRecoveredSync(recovery, observedProjects.current)) {
+          return current?.owner === key && current.attempt === attempt ? null : current;
+        }
+        return { owner: key, attempt, recovery, value: { error: true, message: error instanceof SyncCommandRejection
+          ? error.message : `${label} could not be completed. Check the current state and try again.` } };
+      });
       return false;
     } finally {
       active.current.delete(key);
@@ -24,7 +71,7 @@ export function useInteraction() {
     }
   }
 
-  return { run, pending, feedback };
+  return { run, pending, feedback: feedback?.value ?? null, feedbackOwner: feedback?.owner, reconcileSync };
 }
 
 export function interactionKey(intent: { type: string; projectKey?: string; nodeKey?: string }) {
@@ -44,6 +91,4 @@ export const actionLabels: Record<string, string> = {
 };
 export const actionSuccess: Record<string, string> = {
   copyPath: "Path copied.", copyStoragePath: "Path copied.",
-  pauseProject: "Project paused.", resumeProject: "Project resumed.",
-  setStartAtLogin: "Startup setting saved.", pauseAll: "Automatic work paused.", resumeAll: "Automatic work resumed.",
 };

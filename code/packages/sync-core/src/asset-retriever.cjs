@@ -10,6 +10,8 @@ const RETRYABLE_CODES = new Set([
   "EAI_AGAIN",
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
+const NETWORK_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ENOTFOUND",
+  "ENETUNREACH", "EHOSTUNREACH", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
 
 class AssetRetrievalError extends Error {
   constructor(code, operation, plan, options = {}) {
@@ -92,15 +94,20 @@ function classify(error, operation, plan) {
   if (error instanceof AssetRetrievalError) return error;
   const status = Number.isInteger(error?.status) ? error.status : null;
   const code = typeof error?.code === "string" ? error.code : null;
+  if (status === 401 && operation === "source_resolution") {
+    return new AssetRetrievalError("authentication_required", operation, plan);
+  }
   if (status === 401 || status === 403 || status === 404) {
-    return new AssetRetrievalError("inaccessible", operation, plan);
+    return new AssetRetrievalError(operation === "source_resolution" ? "inaccessible" : "asset_unavailable", operation, plan);
   }
   const retryable = error?.retryHandled !== true && (status === 429
     || (status !== null && status >= 500)
     || RETRYABLE_CODES.has(code)
     || error?.retryable === true);
   return new AssetRetrievalError(
-    retryable ? "temporary_failure" : "retrieval_failed",
+    status === 429 || status === 529 ? "rate_limited"
+      : NETWORK_CODES.has(code) || NETWORK_CODES.has(error?.cause?.code) ? "network_failure"
+      : retryable ? "temporary_failure" : "retrieval_failed",
     operation,
     plan,
     { retryable },
@@ -179,6 +186,7 @@ class AssetRetriever {
     const plan = normalizePlanEntry(input);
     const signal = options.signal;
     for (let attempt = 0; ; attempt += 1) {
+      let operation = "source_resolution";
       try {
         assertNotCanceled(signal, plan, "source_resolution");
         const block = await this.notionApi.retrieveBlock({
@@ -187,6 +195,7 @@ class AssetRetriever {
         });
         assertNotCanceled(signal, plan, "source_resolution");
         const url = freshUrl(block, plan);
+        operation = "download";
         assertNotCanceled(signal, plan, "download");
         const response = await this.download.download({ url, signal });
         assertNotCanceled(signal, plan, "download");
@@ -199,7 +208,7 @@ class AssetRetriever {
         });
       } catch (error) {
         if (signal?.aborted) throw canceled(plan, "retrieval");
-        const classified = classify(error, error?.operation || "retrieval", plan);
+        const classified = classify(error, error?.operation || operation, plan);
         if (!classified.retryable || attempt >= this.maxRetries) throw classified;
         assertNotCanceled(signal, plan, "retry_wait");
         const fallback = Math.min(this.maxRetryDelayMs, this.retryBaseMs * (2 ** attempt));

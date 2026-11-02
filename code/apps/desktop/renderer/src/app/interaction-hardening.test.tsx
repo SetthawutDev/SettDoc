@@ -39,7 +39,7 @@ it("retries a failed initial Dashboard load with safe feedback", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Dashboard could not be loaded. Try again.");
   await user.click(screen.getByRole("button", { name: "Try Again" }));
   expect(await screen.findByText("No projects yet")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Sync All" })).toHaveAccessibleDescription("Add a project to sync.");
+  expect(screen.getByRole("button", { name: "Sync All" })).toHaveAccessibleDescription("Add a project to start syncing.");
 });
 
 it("blocks repeated copy requests, keeps navigation usable and announces success", async () => {
@@ -63,6 +63,7 @@ it("failed sync requests recover authoritative state and expose a safe retry sur
   renderWithFoundation(<DashboardController service={createDashboardLiveService({ getSnapshot: async () => dashboard, perform: vi.fn() }, { getSnapshot: async () => idle, perform })} />);
   await user.click(await screen.findByRole("button", { name: "Sync" }));
   expect(screen.getByRole("status")).toHaveTextContent("Start sync…");
+  expect(screen.getByRole("status")).toHaveAttribute("data-announcement-only", "true");
   await user.click(screen.getByRole("button", { name: "Sync All" }));
   expect(perform).toHaveBeenCalledOnce();
   await act(async () => operation.reject(new Error("IPC secret native helper")));
@@ -91,7 +92,7 @@ it.each(["invalid", "transport"])("preserves token input after %s failure and pe
   expect(perform).toHaveBeenCalledTimes(2);
 });
 
-it("independent settings changes show pending state and success while retaining safe controls", async () => {
+it("independent settings changes keep pending controls and confirmed state without routine banners", async () => {
   const gate = deferred<DocNestDesktopSettingsSnapshot>(); const perform = vi.fn(() => gate.promise);
   const user = userEvent.setup();
   renderWithFoundation(<SettingsController service={createSettingsLiveService({ getSnapshot: async () => settings, perform })} onBack={vi.fn()} />);
@@ -99,11 +100,13 @@ it("independent settings changes show pending state and success while retaining 
   await user.click(checkbox); await user.click(checkbox);
   expect(checkbox).toBeDisabled();
   expect(screen.getByRole("status")).toHaveTextContent("Save startup setting…");
+  expect(screen.getByRole("status")).toHaveAttribute("data-announcement-only", "true");
   expect(screen.getByRole("button", { name: "Copy Path" })).toBeEnabled();
   expect(perform).toHaveBeenCalledOnce();
   await act(async () => gate.resolve({ ...settings, startAtLogin: true }));
   expect(checkbox).toBeChecked();
-  expect(screen.getByRole("status")).toHaveTextContent("Startup setting saved.");
+  expect(screen.queryByText("Startup setting saved.")).toBeNull();
+  expect(checkbox).toBeEnabled();
 });
 
 it("Add Project validates and registers with Enter, blocks duplicates and protects pending registration", async () => {
@@ -194,14 +197,15 @@ it("dialogs receive and contain keyboard focus, restore focus and honor safe Esc
   expect(origin).toHaveFocus();
 });
 
-it("Sync supports the keyboard with one accessible button", async () => {
+it("Sync supports the keyboard with an adjacent mode menu", async () => {
   const user = userEvent.setup(); const sync = vi.fn();
   renderWithFoundation(<SyncAction label="Sync" onSync={sync} />);
   const button = screen.getByRole("button", { name: "Sync" });
   button.focus(); await user.keyboard("{Enter}");
   expect(sync).toHaveBeenCalledExactlyOnceWith();
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Choose sync mode" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getAllByRole("button")).toHaveLength(2);
 });
 
 it("invalid URL input stays near its error and never reaches validation", async () => {
@@ -248,14 +252,17 @@ it("pending Finder reveal guards only the selected file and leaves other tree co
   expect(reveal[0]).toBeEnabled();
 });
 
-it("pause completion announces success and resumes through the existing action", async () => {
+it("pause completion updates scheduling state without success banners and resumes through the existing action", async () => {
   const user = userEvent.setup(); let paused = false;
   const current = () => ({ ...dashboard, projects: [{ ...project, paused }] });
   const perform = vi.fn(async (command: DocNestDesktopDashboardCommand) => { if (command.type === "setProjectPause") paused = command.paused; return current(); });
   renderWithFoundation(<DashboardController service={createDashboardLiveService({ getSnapshot: async () => current(), perform }, { getSnapshot: async () => idle, perform: vi.fn() })} />);
   await user.click(await screen.findByRole("button", { name: "Pause" }));
-  expect(screen.getByRole("status")).toHaveTextContent("Project paused.");
+  expect(screen.queryByText("Project paused.")).toBeNull();
+  expect(screen.getByLabelText("Project scheduling: Project paused")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Resume" }));
-  expect(screen.getByRole("status")).toHaveTextContent("Project resumed.");
+  expect(screen.queryByText("Project resumed.")).toBeNull();
+  expect(screen.queryByLabelText("Project scheduling: Project paused")).toBeNull();
+  expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
   expect(perform).toHaveBeenCalledTimes(2);
 });

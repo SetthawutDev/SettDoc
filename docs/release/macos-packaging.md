@@ -34,10 +34,13 @@ Development still uses `npm --prefix code/apps/desktop start`.
 Disposable, Git-ignored outputs under `code/apps/desktop`:
 
 - `package-stage/`: allowlisted main/preload, menu assets, renderer production output,
-  and the four local runtime packages, preserving their relative imports. No runtime
+  the four Agent CLI modules, and the four local runtime packages, preserving their relative imports. No runtime
   npm dependencies are needed; React is compiled into the renderer.
 - `build/native/<arch>/docnest-safe-filesystem`: strict-warning production helper,
   compiled with explicit `clang -arch arm64` or `-arch x86_64` and verified with lipo.
+  Both helpers use explicit `-mmacosx-version-min=15.0`; the app plist declares the
+  same minimum. Earlier host-default helpers already required 15.0, despite
+  upstream Electron declaring 12.0. Compatibility with macOS 12–14 is unverified.
 - `release/mac-arm64/DocNest.app` or `release/mac/DocNest.app`.
 - `release/DocNest-0.0.0-<arch>-local.dmg`: simple app and Applications-link layout.
 
@@ -48,6 +51,37 @@ helper exclusively from Electron's resources path, rejects missing/non-executabl
 files and symlinks, and never compiles or falls back to JavaScript mutations.
 Development retains the existing compiler strategy. The identical native source
 and SafeFilesystem adapters enforce the existing safety contract.
+
+The executable launcher at `Contents/Resources/bin/docnest` runs the app executable
+with a fixed bundled CLI script through Electron Node mode. It resolves its physical
+owning bundle, handles spaces and symlinks, clears inherited Node preload/cache/log
+configuration and forwards argv through `exec`. It never starts desktop services.
+`ELECTRON_RUN_AS_NODE` applies only to the launcher process. Do not export it globally.
+
+Both `afterPack` and `verify:package` check CLI resources, all staged modules,
+launcher bytes/executable mode, the actual enabled RunAsNode fuse, architectures and
+helper/app deployment declarations. This use of RunAsNode must remain compatible
+with release hardening policy. A disabled fuse blocks this CLI distribution; do not
+silently re-enable it or start a GUI fallback. ASAR policy remains unchanged.
+
+Installed queries currently require explicit `--state-dir` for production or QA.
+Actual Electron appData ignores a temporary HOME override, so Node's home-based
+default has not been enabled. See [Agent CLI usage](../implementation/agent-query-cli.md)
+for invocation, optional user-owned PATH setup, profile isolation and failure modes.
+There is no automatic shell edit, global link, sudo installer or new packaging system.
+
+To run the installed CLI suite after `pack:mac`, use an absolute real app path:
+
+```sh
+DOCNEST_PACKAGED_APP=/absolute/path/to/DocNest.app node --test tests/integration/agent-query-cli-packaged.test.cjs
+```
+
+It copies the actual app into an isolated path with spaces and tests native-backed
+commands over synthetic state. Test both thin app builds where execution is available;
+cross-compilation/header checks alone do not certify x64, Rosetta or the lowest OS.
+Restricted macOS process inspection may add an Electron startup diagnostic before
+the CLI executes. Capture stderr separately; never hide it to claim the JSON contract
+passed. Signing, notarization and clean installation remain separate release gates.
 
 Installed execution requires no Node, npm, compiler, checkout or server. Packaged
 windows ignore `DOCNEST_RENDERER_URL`, load built files and the sandboxed preload,
@@ -63,9 +97,14 @@ escape rejection in temporary fixtures using the helper from the app itself.
 `smoke:package` first repeats app/helper verification (no DMG required), then launches the actual packaged binary
 with an external inspector harness, configures an isolated profile before startup,
 checks the shell, file renderer, preload and security preferences, and exits it.
-No test hooks or privileged smoke IPC are included in production. A control probe
-that aborts for Electron `--version` is reported as
-`VALIDATION_ENVIRONMENT_UNAVAILABLE`; it does not certify native GUI behavior.
+It seeds only a synthetic empty settings profile and runs a real CLI JSON query
+while that desktop is running, checking unchanged settings and window identities.
+The external inspector polls retained completion state for renderer work rather
+than relying on an inspector-awaited promise across processes.
+No test hooks or privileged smoke IPC are included in production. Inspector startup
+has a bounded wait and fails if unavailable. It never falls back to a bare installed
+app `--version` launch: that may start desktop main, and HOME alone does not isolate
+Electron's macOS profile. A missing inspector is an unverified GUI check, not a pass.
 
 I31 must supply an approved stable public bundle identifier, release version and
 icon, configure Developer ID signing for Electron **and the nested helper** (already

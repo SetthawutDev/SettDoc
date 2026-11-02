@@ -3,12 +3,13 @@ import { Button } from "./Button";
 export interface ActionFeedbackState {
   message: string;
   error?: boolean;
+  announcementOnly?: boolean;
 }
 
 export function ActionFeedback({ feedback }: {
   feedback: ActionFeedbackState | null;
 }) {
-  return <div className="dn-action-feedback" role={feedback?.error ? "alert" : "status"} aria-atomic="true">
+  return <div className="dn-action-feedback" data-announcement-only={(!feedback?.error && feedback?.announcementOnly) || undefined} role={feedback?.error ? "alert" : "status"} aria-atomic="true">
     {feedback?.message}
   </div>;
 }

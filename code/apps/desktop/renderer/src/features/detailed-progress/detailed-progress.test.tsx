@@ -24,7 +24,7 @@ describe("UI-05 Detailed Progress", () => {
 
     expect(await screen.findByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
     expect(screen.queryByText("Incremental")).not.toBeInTheDocument();
-    expect(screen.getByText("Syncing")).toHaveAttribute("data-tone", "active");
+    expect(screen.getByText("Determining mode…")).toHaveAttribute("data-tone", "active");
     expect(screen.getByText("02:14")).toBeVisible();
     expect(screen.getByText("142 / 210")).toBeVisible();
     expect(screen.getByText("Writing Markdown files…")).toBeVisible();

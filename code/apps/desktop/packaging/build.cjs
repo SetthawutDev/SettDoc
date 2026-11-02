@@ -7,6 +7,8 @@ const code = path.resolve(desktop, "../..");
 const stage = path.join(desktop, "package-stage");
 const metadata = require("../package.json");
 const architectures = { arm64: "arm64", x64: "x86_64" };
+const minimumMacOSVersion = "15.0";
+const cliModules = ["arguments.cjs", "main.cjs", "output.cjs", "runtime-context.cjs"];
 function targetArchitecture(value = process.arch) {
   if (!Object.hasOwn(architectures, value)) throw new Error("Only arm64 and x64 macOS builds are supported.");
   return value;
@@ -33,6 +35,7 @@ async function prepareStage() {
   for (const area of ["main/src", "preload/src"]) {
     await copyFiles(path.join(desktop, area), path.join(stage, "apps/desktop", area), (name) => name.endsWith(".cjs"));
   }
+  await copyFiles(path.join(code, "apps/cli/src"), path.join(stage, "apps/cli/src"), (name) => cliModules.includes(name));
   await copyFiles(path.join(desktop, "main/assets"), path.join(stage, "apps/desktop/main/assets"), (name) => /^MenuBarTemplate(@2x)?\.png$/.test(name));
   await copyFiles(path.join(desktop, "renderer/dist"), path.join(stage, "apps/desktop/renderer/dist"), (name) => /\.(html|js|css|svg|png|woff2?)$/.test(name));
   for (const name of ["sync-core", "storage", "platform-macos", "shared-contracts"]) {
@@ -46,7 +49,7 @@ async function buildHelper(arch) {
   const directory = path.join(desktop, "build/native", arch);
   await fs.mkdir(directory, { recursive: true });
   const executable = path.join(directory, "docnest-safe-filesystem");
-  execFileSync("/usr/bin/xcrun", ["clang", "-arch", architectures[arch], "-std=c11",
+  execFileSync("/usr/bin/xcrun", ["clang", "-arch", architectures[arch], `-mmacosx-version-min=${minimumMacOSVersion}`, "-std=c11",
     "-Wall", "-Wextra", "-Werror", "-Wpedantic", "-Wconversion", "-Wshadow",
     "-Wformat=2", "-Wstrict-prototypes", "-Wmissing-prototypes",
     path.join(code, "packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", executable], { stdio: "inherit" });
@@ -59,12 +62,19 @@ function builderConfiguration(arch) {
   return {
     appId: "dev.docnest.local", productName: "DocNest", asar: false,
     directories: { app: stage, output: path.join(desktop, "release") },
-    files: ["package.json", "apps/desktop/main/**/*", "apps/desktop/preload/**/*", "apps/desktop/renderer/dist/**/*", "packages/*/src/*.cjs"],
-    extraResources: [{ from: path.join(desktop, "build/native", arch, "docnest-safe-filesystem"), to: "native/docnest-safe-filesystem" }],
+    files: ["package.json", "apps/cli/src/*.cjs", "apps/desktop/main/**/*", "apps/desktop/preload/**/*", "apps/desktop/renderer/dist/**/*", "packages/*/src/*.cjs"],
+    extraResources: [{ from: path.join(desktop, "build/native", arch, "docnest-safe-filesystem"), to: "native/docnest-safe-filesystem" },
+      { from: path.join(__dirname, "docnest"), to: "bin/docnest" }],
+    // Check the final copied runtime before signing or creating distributable artifacts.
+    afterPack: async (context) => {
+      const application = path.join(context.appOutDir, "DocNest.app"), verifier = require("./verify.cjs");
+      await verifier.verifyTree(path.join(application, "Contents/Resources/app"));
+      await verifier.verifyCliResources(application, arch);
+    },
     artifactName: `DocNest-${metadata.version}-${arch}-local.\${ext}`,
     npmRebuild: false, publish: null,
     mac: { category: "public.app-category.productivity", identity: null, notarize: false,
-      hardenedRuntime: false, binaries: ["Contents/Resources/native/docnest-safe-filesystem"] },
+      hardenedRuntime: false, minimumSystemVersion: minimumMacOSVersion, binaries: ["Contents/Resources/native/docnest-safe-filesystem"] },
     dmg: { sign: false, contents: [{ x: 130, y: 180, type: "file" }, { x: 410, y: 180, type: "link", path: "/Applications" }] },
   };
 }
@@ -81,5 +91,5 @@ async function main() {
       targets: Platform.MAC.createTarget(mode === "dir" ? "dir" : "dmg", arch === "arm64" ? Arch.arm64 : Arch.x64), publish: "never" });
   }
 }
-module.exports = { desktop, stage, architectures, targetArchitecture, prepareStage, buildHelper, builderConfiguration };
+module.exports = { desktop, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture, prepareStage, buildHelper, builderConfiguration };
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });

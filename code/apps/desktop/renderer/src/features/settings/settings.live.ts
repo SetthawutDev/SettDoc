@@ -97,7 +97,11 @@ export function createSettingsLiveService(api: DesktopSettingsApi): SettingsServ
 
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+        // Leaving Settings invalidates its view cache; the navbar can change global pause.
+        if (listeners.size === 0) cachedSnapshot = null;
+      };
     },
   };
 }

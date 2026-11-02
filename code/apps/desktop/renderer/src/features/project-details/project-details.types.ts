@@ -1,3 +1,4 @@
+import type { SyncMode } from "../projects/sync-mode";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type {
   LatestRun,
@@ -23,11 +24,13 @@ export interface ProjectTreeNode {
 }
 
 export interface ProjectDetailsSnapshot {
+  maintenance?: DocNestSyncMaintenance;
   projectKey: string;
   title: string;
   notionRootUrl: string;
   localPath: string;
   activity: ProjectActivity;
+  activeMode?: SyncMode | null;
   condition: ProjectCondition;
   projectPaused?: boolean;
   progress?: ProjectProgress;
@@ -40,7 +43,7 @@ export type ProjectDetailsIntent =
   | { type: "copyPath" }
   | { type: "openFolder" }
   | { type: "revealFile"; nodeKey: string }
-  | { type: "syncProject" }
+  | { type: "syncProject"; mode?: SyncMode }
   | { type: "pauseProject" }
   | { type: "resumeProject" }
   | { type: "viewProgress" }

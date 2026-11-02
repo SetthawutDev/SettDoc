@@ -118,7 +118,8 @@ test("restart between old-page archive and new-page publication shows Attention 
 
   const restarted = f.createCoordinator();
   await restarted.initialize();
-  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "success");
+  assert.equal(restarted.getProjectState("root").maintenance.status, "pending");
   assert.equal((await restarted.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
   assert.equal((await f.createRuntime().getCleanupStatus("root")).missingPageCount, 0);
 });
@@ -130,7 +131,7 @@ test("real runtime/coordinator retains pending Attention across failed archive, 
   f.controls.includeChild = false; f.controls.failArchive = true;
   const failed = await first.runProject({ projectKey: "root", mode: "full" });
   assert.equal(failed.outcome, "partial_success", JSON.stringify(failed));
-  assert.ok(failed.summary.failed > 0);
+  assert.equal(failed.summary.failed, 0);
   assert.equal(failed.issues[0].kind, "cleanup");
   const restartedRuntime = f.createRuntime();
   const restarted = f.createCoordinator(restartedRuntime);
@@ -163,7 +164,8 @@ test("crash after Full persistence before cleanup/latest-result is Attention on 
   assert.equal((await f.createRuntime().runProject({ projectKey: "root", mode: "full" })).outcome, "success");
   const restarted = f.createCoordinator();
   await restarted.initialize();
-  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "success");
+  assert.equal(restarted.getProjectState("root").maintenance.status, "pending");
   assert.equal((await fs.readdir(path.join(f.storageRoot, ".docnest"))).includes("archive"), false);
   assert.equal((await restarted.runProject({ projectKey: "root", mode: "incremental" })).outcome, "success");
 });
@@ -179,7 +181,8 @@ test("latest-result persistence failure cannot erase durable unfinished cleanup"
   await assert.rejects(f.createCoordinator(f.createRuntime(), brokenLatest).runProject({ projectKey: "root", mode: "full" }));
   const restarted = f.createCoordinator();
   await restarted.initialize();
-  assert.equal(restarted.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal(restarted.getProjectState("root").latestResult.outcome, "success");
+  assert.equal(restarted.getProjectState("root").maintenance.status, "pending");
 });
 
 test("new runtime repairs managed bytes; legacy IPC cannot preserve edits or start migration", async (t) => {
@@ -250,7 +253,8 @@ test("cleanup status and startup do not recreate a missing registered mirror", a
   const coordinator = f.createCoordinator(runtime);
   await coordinator.initialize();
   await assert.rejects(fs.stat(f.storageRoot), { code: "ENOENT" });
-  assert.equal(coordinator.getProjectState("root").latestResult.outcome, "partial_success");
+  assert.equal(coordinator.getProjectState("root").latestResult, null);
+  assert.equal(coordinator.getProjectState("root").maintenance.status, "unavailable");
 });
 
 
@@ -270,4 +274,24 @@ test("R05 ownership uncertainty exposes the expected managed path, preserves byt
   assert.equal(await fs.readFile(file, "utf8"), "synthetic unmanaged replacement");
   const restarted = f.createCoordinator(); await restarted.initialize();
   assert.ok(restarted.getProjectState("root").latestResult.issues.some((issue) => issue.kind === "ownership" && issue.relativePath === entry.targetRelativePath));
+});
+
+for (const failure of ["credentials", "storage"]) test(`REL-02 real runtime ${failure} preflight preserves its cause without a failed page or Notion request`, async (t) => {
+  const f = await fixture(t);
+  const code = failure === "credentials" ? "CREDENTIAL_NOT_FOUND" : "STORAGE_UNAVAILABLE";
+  const repository = failure === "storage" ? { ...f.repository,
+    load: async () => ({ ...await f.repository.load(), mainFolder: path.join(f.mainFolder, "missing-volume") }) } : f.repository;
+  const runtime = createSyncRuntime({ stateDirectory: f.stateDirectory, repository,
+    safeFilesystemFactory: (root) => nativeFilesystem(root),
+    credentialStore: { readToken: async () => { throw Object.assign(new Error("PRIVATE"), { code: "CREDENTIAL_NOT_FOUND" }); } },
+    fetchImpl: async () => assert.fail("No Notion request may occur during failed preflight") });
+  const c = createDesktopSyncCoordinator({ stateDirectory: f.stateDirectory, repository, runtime });
+  await assert.rejects(c.runProject({ projectKey: "root", mode: "full" }), { code });
+  const result = c.getProjectState("root").latestResult;
+  assert.equal(result.summary.failed, 0);
+  assert.deepEqual(result.issues, [{ kind: "unknown", scope: "run", code }]);
+  const stored = (await new LatestRunRepository({ stateDirectory: f.stateDirectory }).load()).runs[0];
+  assert.equal(stored.summary.failed, 0);
+  assert.deepEqual(stored.issues, result.issues);
+  assert.doesNotMatch(JSON.stringify(stored), /PRIVATE|stack|message/);
 });

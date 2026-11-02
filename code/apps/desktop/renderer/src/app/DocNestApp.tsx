@@ -2,6 +2,7 @@ import { LifecycleQuitOverlay } from "../features/quit-confirmation/quit-confirm
 import { ChangeStorageController } from "../features/change-storage";
 import { createChangeStorageLiveService } from "../features/change-storage/change-storage.live";
 import { useMemo, useState } from "react";
+import { useInteraction } from "../services/useInteraction";
 import { createRemoveProjectLiveService, RemoveProjectController } from "../features/remove-project";
 import {
   AddProjectController,
@@ -46,6 +47,10 @@ export function DocNestApp() {
 
 function DocNestContent() {
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
+  // Keep each existing interaction slot alive across navigation; navigation is not recovery evidence.
+  const dashboardInteraction = useInteraction();
+  const projectInteraction = useInteraction();
+  const progressInteraction = useInteraction();
   const storageService = useMemo(() => window.docnest?.storageChange
     ? createChangeStorageLiveService(window.docnest.storageChange, () => setSurface({ type: "settings" }))
     : null, []);
@@ -109,7 +114,7 @@ function DocNestContent() {
 
 
   if (surface.type === "progress" && progressService) {
-    return <DetailedProgressController service={progressService} onClose={() =>
+    return <DetailedProgressController service={progressService} interaction={progressInteraction} onOpenSettings={() => setSurface({ type: "settings" })} onClose={() =>
       setSurface(surface.origin === "project"
         ? { type: "project", projectKey: surface.projectKey }
         : { type: "dashboard" })} />;
@@ -120,6 +125,8 @@ function DocNestContent() {
       <>
       <ProjectDetailsController
         service={projectService}
+        interaction={projectInteraction}
+        onOpenSettings={() => setSurface({ type: "settings" })}
         onBack={() => setSurface({ type: "dashboard" })}
         onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "project" })}
         onRemoveProject={(projectKey) => setSurface({ type: "removeProject", projectKey })}
@@ -156,6 +163,7 @@ function DocNestContent() {
     return (
       <>
         <DashboardController service={dashboardService}
+          interaction={dashboardInteraction}
           onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "dashboard" })} />
         <AddProjectController
           service={addProjectService}
@@ -173,6 +181,7 @@ function DocNestContent() {
   return (
     <DashboardController
       service={dashboardService}
+      interaction={dashboardInteraction}
       onAddProject={() => setSurface({ type: "addProject" })}
       onViewProgress={(projectKey) => setSurface({ type: "progress", projectKey, origin: "dashboard" })}
       onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}

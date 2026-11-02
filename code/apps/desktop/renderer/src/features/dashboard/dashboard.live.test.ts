@@ -104,7 +104,7 @@ describe("dashboard live service", () => {
       type: "snapshotChanged",
       snapshot: {
         ...mapDesktopDashboardSnapshot(desktopSnapshot),
-        projects: mapDesktopDashboardSnapshot(desktopSnapshot).projects.map((project) => ({ ...project, cancelable: false })),
+        projects: mapDesktopDashboardSnapshot(desktopSnapshot).projects.map((project) => ({ ...project, activeMode: null, cancelable: false })),
       },
     });
   });
@@ -130,9 +130,9 @@ describe("dashboard live service", () => {
     } satisfies DesktopDashboardApi;
     const service = createDashboardLiveService(api, createSyncApi());
 
-    expect(await service.getSnapshot()).toEqual({ ...mapDesktopDashboardSnapshot(desktopSnapshot), projects: mapDesktopDashboardSnapshot(desktopSnapshot).projects.map((project) => ({ ...project, cancelable: false })) });
+    expect(await service.getSnapshot()).toEqual({ ...mapDesktopDashboardSnapshot(desktopSnapshot), projects: mapDesktopDashboardSnapshot(desktopSnapshot).projects.map((project) => ({ ...project, activeMode: null, cancelable: false })) });
     expect(await service.getSnapshot()).toEqual(
-      { ...mapDesktopDashboardSnapshot(refreshedDesktopSnapshot), projects: mapDesktopDashboardSnapshot(refreshedDesktopSnapshot).projects.map((project) => ({ ...project, cancelable: false })) },
+      { ...mapDesktopDashboardSnapshot(refreshedDesktopSnapshot), projects: mapDesktopDashboardSnapshot(refreshedDesktopSnapshot).projects.map((project) => ({ ...project, activeMode: null, cancelable: false })) },
     );
     expect(api.getSnapshot).toHaveBeenCalledTimes(2);
   });
@@ -213,7 +213,7 @@ describe("dashboard live service", () => {
 
     expect(listener.mock.calls[1][0].snapshot.projects[0]).toMatchObject({
       activity: "idle",
-      cancelable: false,
+      activeMode: null, cancelable: false,
       latestRun: { outcome: "success" },
     });
   });
@@ -298,7 +298,7 @@ describe("dashboard live service", () => {
    expect(listener).toHaveBeenCalledOnce();
    expect(listener.mock.calls[0][0].snapshot.projects[0]).toMatchObject({
      activity: "canceling",
-     cancelable: false,
+     activeMode: "full", cancelable: false,
      progress: { kind: "indeterminate", stage: "Canceling…" },
    });
  });
@@ -327,7 +327,7 @@ describe("dashboard live service", () => {
    });
    resolvePerform(idleSyncSnapshot);
    await pending;
-   expect(listener.mock.calls[1][0].snapshot.projects[0]).toMatchObject({ activity: "idle", cancelable: false });
+   expect(listener.mock.calls[1][0].snapshot.projects[0]).toMatchObject({ activity: "idle", activeMode: null, cancelable: false });
    expect(api.getSnapshot).toHaveBeenCalledTimes(2);
    expect(syncApi.getSnapshot).toHaveBeenCalledTimes(2);
    expect(api.perform).not.toHaveBeenCalled();
@@ -352,3 +352,41 @@ describe("dashboard live service", () => {
      expect(syncApi.getSnapshot).toHaveBeenCalledTimes(count);
    } finally { vi.useRealTimers(); }
  });
+
+it.each(["syncProject", "retryProject", "syncAll"] as const)("allows %s while globally paused without changing settings", async type => {
+  const api = createApi({ ...desktopSnapshot, background: "paused" });
+  const syncApi = createSyncApi();
+  const service = createDashboardLiveService(api, syncApi);
+  await service.perform(type === "syncAll" ? { type } : { type, projectKey: "project-1" });
+  expect(syncApi.perform).toHaveBeenCalledExactlyOnceWith({ type: type === "retryProject" ? "retryProject" : "requestSync", projectKey: "project-1" });
+  expect(api.perform).not.toHaveBeenCalled();
+  expect((await service.getSnapshot()).background).toBe("paused");
+});
+
+it("Sync All skips project pause, active runs and offline/storage restrictions during global pause", async () => {
+  const projects = ["ready", "paused", "active"].map(projectKey => ({ ...desktopSnapshot.projects[0], projectKey, paused: projectKey === "paused" }));
+  const api = createApi({ ...desktopSnapshot, background: "paused", projects });
+  const syncApi = createSyncApi();
+  syncApi.getSnapshot.mockImplementation(async projectKey => ({ ...idleSyncSnapshot, projectKey,
+    activity: projectKey === "active" ? "syncing" : "idle" }));
+  const service = createDashboardLiveService(api, syncApi);
+  await service.perform({ type: "syncAll" });
+  expect(syncApi.perform).toHaveBeenCalledExactlyOnceWith({ type: "requestSync", projectKey: "ready" });
+  for (const overrides of [{ connection: "disconnected" }, { storage: "unavailable" }] as const) {
+    const blocked = createDashboardLiveService(createApi({ ...desktopSnapshot, background: "paused", ...overrides }), syncApi);
+    syncApi.perform.mockClear();
+    await blocked.perform({ type: "syncAll" });
+    expect(syncApi.perform).not.toHaveBeenCalled();
+  }
+});
+
+
+it("Sync All leaves existing first-sync jobs alone when every configured project is active", async () => {
+  const api = createApi({ ...desktopSnapshot, background: "paused" });
+  const syncApi = createSyncApi({ ...idleSyncSnapshot, activity: "syncing", activeMode: "full" });
+  const service = createDashboardLiveService(api, syncApi);
+  await service.perform({ type: "syncAll" });
+  expect(syncApi.perform).not.toHaveBeenCalled();
+  expect(api.perform).not.toHaveBeenCalled();
+  expect((await service.getSnapshot()).projects[0]).toMatchObject({ activity: "syncing" });
+});

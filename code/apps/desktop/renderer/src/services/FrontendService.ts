@@ -1,3 +1,5 @@
+import type { SyncCompletionObserver } from "./sync-feedback";
+
 export type Unsubscribe = () => void;
 
 /**
@@ -9,6 +11,7 @@ export type Unsubscribe = () => void;
  */
 export interface FrontendService<TSnapshot, TIntent, TEvent> {
   getSnapshot(): Promise<TSnapshot>;
-  perform(intent: TIntent): Promise<void>;
+  /** Optional presentation evidence from an existing sync command reply; no extra reads. */
+  perform(intent: TIntent, onSyncCompleted?: SyncCompletionObserver): Promise<void>;
   subscribe(listener: (event: TEvent) => void): Unsubscribe;
 }

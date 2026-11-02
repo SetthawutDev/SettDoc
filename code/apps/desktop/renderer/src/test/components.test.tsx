@@ -126,12 +126,13 @@ describe("renderer foundation components", () => {
     expect(onSync).not.toHaveBeenCalled();
   });
 
-  it("Sync invokes one routine action without a mode selector", async () => {
+  it("Sync starts Auto directly and exposes an adjacent mode selector", async () => {
     const user = userEvent.setup(); const onSync = vi.fn();
     renderWithFoundation(<SyncAction label="Sync" onSync={onSync} />);
     await user.click(screen.getByRole("button", { name: "Sync" }));
     expect(onSync).toHaveBeenCalledExactlyOnceWith();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Choose sync mode" })).toHaveAttribute("aria-expanded", "false");
   });
 });

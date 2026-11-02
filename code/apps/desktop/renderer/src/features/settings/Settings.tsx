@@ -154,12 +154,10 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
                       : "Update Token"}
                 </Button>
               </div>
-              <span className="dn-settings-help" id="dn-settings-token-help">
+              <span className="dn-settings-help" id="dn-settings-token-help" role={tokenError ? "alert" : undefined}>
                 {tokenError ? "Enter a Notion integration token." : "Enter a token to connect. Your token is masked."}
               </span>
             </form>
-
-            {tokenError ? <p role="alert">Enter a Notion integration token.</p> : null}
 
             {snapshot.connection.validation === "invalidReplacement" ? (
               <div id="dn-settings-token-error"><Callout title="Token Was Not Updated" tone="error">

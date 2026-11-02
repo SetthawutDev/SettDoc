@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const net = require("node:net");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { once } = require("node:events");
 const WebSocket = require("ws");
 const { verify } = require("./verify.cjs");
@@ -14,6 +14,11 @@ async function smoke(arch = process.arch) {
   const application = await verify(arch, false);
   const executable = path.join(application, "Contents/MacOS/DocNest");
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-package-launch-"));
+  const profile = path.join(temporary, "profile");
+  await fs.mkdir(profile);
+  // Synthetic empty state lets the installed CLI query the live desktop profile.
+  const { defaultSettings } = require(path.join(application, "Contents/Resources/app/packages/storage/src/settings-repository.cjs"));
+  await fs.writeFile(path.join(profile, "settings.json"), JSON.stringify(defaultSettings()));
   let child, socket;
   try {
     const server = net.createServer(); server.listen(0, "127.0.0.1"); await once(server, "listening");
@@ -24,23 +29,14 @@ async function smoke(arch = process.arch) {
     let failure;
     child.on("error", (error) => { failure = error; });
     let target;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) {
       if (failure || child.exitCode !== null || child.signalCode !== null) break;
       try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json())[0]; if (target) break; } catch {}
       await delay(100);
     }
-    if (!target) {
-      // The exception is narrow: Electron itself must fail before app execution.
-      try { execFileSync(executable, ["--version"], { env, timeout: 10000, stdio: "pipe" }); }
-      catch (error) {
-        if (error.signal === "SIGABRT") {
-          console.log("VALIDATION_ENVIRONMENT_UNAVAILABLE: packaged Electron --version aborts before DocNest executes; native shell/preload launch unverified.");
-          return "VALIDATION_ENVIRONMENT_UNAVAILABLE";
-        }
-        throw error;
-      }
-      throw failure ?? new Error("Packaged application inspector did not initialize.");
-    }
+    // A bare installed executable --version can start desktop main. Never use it
+    // as a fallback: HOME does not isolate Electron's macOS application profile.
+    if (!target) throw failure ?? new Error("Packaged application inspector did not initialize within 30 seconds; GUI startup is unverified.");
     socket = new WebSocket(target.webSocketDebuggerUrl, { handshakeTimeout: 5000 }); await once(socket, "open");
     let id = 0; const pending = new Map(); let paused;
     const pause = new Promise((resolve) => { paused = resolve; });
@@ -50,28 +46,43 @@ async function smoke(arch = process.arch) {
       if (message.id) {
         const waiter = pending.get(message.id); pending.delete(message.id);
         clearTimeout(waiter.timer);
-        if (message.error) waiter.reject(new Error(message.error.message)); else waiter.resolve(message.result);
+        if (message.error) waiter.reject(new Error(`${waiter.method}: ${message.error.message}`)); else waiter.resolve(message.result);
       }
     });
     const call = (method, params = {}) => new Promise((resolve, reject) => {
       const request = ++id;
       const timer = setTimeout(() => { pending.delete(request); reject(new Error(`Inspector timeout: ${method}`)); }, 5000);
-      pending.set(request, { resolve, reject, timer }); socket.send(JSON.stringify({ id: request, method, params }));
+      pending.set(request, { resolve, reject, timer, method }); socket.send(JSON.stringify({ id: request, method, params }));
     });
     socket.on("close", () => { for (const waiter of pending.values()) { clearTimeout(waiter.timer); waiter.reject(new Error("Inspector closed")); } pending.clear(); });
     await call("Debugger.enable"); await call("Runtime.runIfWaitingForDebugger");
     const frame = (await Promise.race([pause, delay(10000).then(() => { throw new Error("Startup did not pause"); })])).callFrames[0].callFrameId;
     const setup = await call("Debugger.evaluateOnCallFrame", { callFrameId: frame,
-      expression: `require('electron').app.setPath('userData', ${JSON.stringify(path.join(temporary, "profile"))})` });
+      expression: `require('electron').app.setPath('userData', ${JSON.stringify(profile)})` });
     assert.ok(!setup.exceptionDetails, "Isolated profile configured before app startup");
     await call("Debugger.resume");
     async function evaluate(expression) {
-      const result = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      assert.ok(!result.exceptionDetails, "Packaged runtime evaluation succeeds"); return result.result.value;
+      // Poll retained state rather than asking the inspector to await a cross-
+      // process renderer promise (which it can report as "Promise was collected").
+      const begin = await call("Runtime.evaluate", { expression: `globalThis.__docnestPackageSmokeValue = {done:false};
+        Promise.resolve().then(() => (${expression})).then(
+          value => { globalThis.__docnestPackageSmokeValue = {done:true,value}; },
+          () => { globalThis.__docnestPackageSmokeValue = {done:true,failed:true}; }); undefined`, returnByValue: true });
+      assert.ok(!begin.exceptionDetails, "Packaged runtime evaluation starts");
+      for (let i = 0; i < 100; i++) {
+        const result = await call("Runtime.evaluate", { expression: "globalThis.__docnestPackageSmokeValue", returnByValue: true });
+        assert.ok(!result.exceptionDetails, "Packaged runtime evaluation succeeds");
+        if (result.result.value?.done) {
+          assert.ok(!result.result.value.failed, "Packaged asynchronous evaluation succeeds");
+          return result.result.value.value;
+        }
+        await delay(100);
+      }
+      throw new Error("Packaged asynchronous evaluation did not finish.");
     }
     let ready = false;
     for (let i = 0; i < 100; i++) {
-      ready = await evaluate("!!process.mainModule.require('electron').BrowserWindow.getAllWindows()[0]?.webContents.getURL().startsWith('file:')");
+      ready = await evaluate("(() => { const view = process.mainModule.require('electron').BrowserWindow.getAllWindows()[0]?.webContents; return !!view?.getURL().startsWith('file:') && !view.isLoading(); })()");
       if (ready) break; await delay(100);
     }
     assert.ok(ready, "Packaged renderer initialized without dev server");
@@ -87,12 +98,27 @@ async function smoke(arch = process.arch) {
     assert.ok(result.url.includes("/Contents/Resources/app/apps/desktop/renderer/dist/index.html"));
     assert.deepEqual([result.isolation, result.sandbox, result.nodeIntegration], [true, true, false]);
     assert.deepEqual(result.renderer, { preload: true, node: "undefined", shell: true });
+    const settingsBefore = await fs.readFile(path.join(profile, "settings.json"));
+    const windowsBefore = await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows().map(window => window.id)");
+    const query = spawnSync(path.join(application, "Contents/Resources/bin/docnest"), ["--state-dir", profile, "projects", "--json"], { env, cwd: temporary, timeout: 30000, killSignal: "SIGKILL" });
+    assert.ifError(query.error); assert.equal(query.status, 0, query.stderr?.toString());
+    assert.equal(query.stderr.length, 0, query.stderr.toString());
+    const envelope = JSON.parse(query.stdout);
+    assert.equal(envelope.ok, true); assert.deepEqual(envelope.data.projects, []);
+    assert.deepEqual(envelope.profile, { selection: "explicit", stateDirectory: await fs.realpath(profile) });
+    assert.deepEqual(await fs.readFile(path.join(profile, "settings.json")), settingsBefore);
+    assert.deepEqual(await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows().map(window => window.id)"), windowsBefore);
     await evaluate("process.mainModule.require('electron').app.exit(0)").catch(() => {});
-    console.log("PASS packaged shell, renderer, preload and isolated external state; no development dependencies");
+    console.log("PASS packaged shell, renderer, preload and isolated external state; CLI query coexists with running desktop without extra windows or settings writes");
     return "PASS";
   } finally {
     socket?.terminate();
-    if (child && child.exitCode === null && child.signalCode === null) { child.kill("SIGTERM"); await once(child, "exit"); }
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const closed = once(child, "exit");
+      const force = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); }, 3000);
+      child.kill("SIGTERM");
+      try { await closed; } finally { clearTimeout(force); }
+    }
     await fs.rm(temporary, { recursive: true, force: true });
   }
 }

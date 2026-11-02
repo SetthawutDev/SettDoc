@@ -1,3 +1,4 @@
+import type { SyncMode } from "../projects/sync-mode";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type {
   LatestRun,
@@ -19,10 +20,12 @@ export type DashboardBackground = "running" | "paused" | "unableToStart";
 export type DashboardStorage = "available" | "unavailable";
 
 export interface DashboardProject {
+  maintenance?: DocNestSyncMaintenance;
   key: string;
   title: string;
   localPath: string;
   activity: ProjectActivity;
+  activeMode?: SyncMode | null;
   condition: ProjectCondition;
   projectPaused?: boolean;
   progress?: ProjectProgress;
@@ -44,7 +47,7 @@ export type DashboardIntent =
   | { type: "openProject"; projectKey: string }
   | { type: "openFolder"; projectKey: string }
   | { type: "copyPath"; projectKey: string }
-  | { type: "syncProject"; projectKey: string }
+  | { type: "syncProject"; projectKey: string; mode?: SyncMode }
   | { type: "pauseProject"; projectKey: string }
   | { type: "resumeProject"; projectKey: string }
   | { type: "viewProgress"; projectKey: string }

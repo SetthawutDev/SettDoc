@@ -1,4 +1,5 @@
 const path = require("node:path");
+const { storageIssueCode } = require("../../shared-contracts/src/sync-issues.cjs");
 const { planHierarchyPaths, createProjectHierarchy } = require("./hierarchy-path-planner.cjs");
 const { planPageAssets } = require("./asset-planner.cjs");
 const { createReferenceResolutionContext, resolveReferenceTargets } = require("./reference-context.cjs");
@@ -12,6 +13,7 @@ const SYNC_MODES = Object.freeze({
 });
 const MODE_VALUES = new Set(Object.values(SYNC_MODES));
 const SAFE_FAILURE_CODES = new Set([
+  "authentication_required", "network_failure", "asset_unavailable",
   "ACTIVATION_FAILED",
   "ACTIVE_WRITER",
   "COMMIT_INTERRUPTED",
@@ -77,10 +79,13 @@ function isInaccessible(error) {
 }
 
 function safeFailure(error, stage, pageId) {
+  const recoveryCode = storageIssueCode(error) ?? (error?.name === "AssetRetrievalError"
+    && !["authentication_required", "network_failure", "rate_limited", "inaccessible"].includes(error.code) ? "asset_unavailable" : null);
   return Object.freeze({
     ...(pageId ? { pageId } : {}),
     stage,
     category: isInaccessible(error) ? "inaccessible" : errorCode(error),
+    ...(recoveryCode ? { recoveryCode } : {}),
   });
 }
 
@@ -288,7 +293,6 @@ class SyncEngine {
       }));
     } catch (error) {
       const summary = initialSummary();
-      summary.failed = 1;
       return frozenResult({
         mode: input.mode,
         outcome: isCanceled(error, input.signal) ? "canceled" : "failed",
@@ -315,7 +319,6 @@ class SyncEngine {
     let canceled = signal?.aborted === true;
     const snapshot = await this.storage.load({ storageRoot, projectId, rootPageId });
     if (snapshot.status !== "ready") {
-      summary.failed = 1;
       return frozenResult({
         mode,
         outcome: "failed",

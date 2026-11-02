@@ -1,3 +1,4 @@
+import { activeSyncLabel, type SyncMode } from "./sync-mode";
 import { StatusBadge, type StatusTone } from "../../components/StatusBadge";
 import type { LatestRun, ProjectActivity, ProjectCondition, RunOutcome } from "./project-sync.types";
 
@@ -18,18 +19,21 @@ export function presentRunOutcome(run: LatestRun): StatusPresentation {
 }
 
 interface ProjectSyncState {
+  maintenance?: DocNestSyncMaintenance;
   activity: ProjectActivity;
+  activeMode?: SyncMode | null;
   condition: ProjectCondition;
   latestRun?: LatestRun;
   projectPaused?: boolean;
 }
 
 function currentStatus(snapshot: ProjectSyncState): StatusPresentation {
-  if (snapshot.activity === "syncing") return { label: "Syncing", tone: "active" };
+  if (snapshot.activity === "syncing") return { label: activeSyncLabel(snapshot.activeMode), tone: "active" };
   if (snapshot.activity === "queued") return { label: "Queued", tone: "active" };
   if (snapshot.activity === "canceling") return { label: "Canceling…", tone: "active" };
   if (snapshot.condition === "storageUnavailable") return { label: "Storage Unavailable", tone: "attention" };
   if (snapshot.condition === "offline") return { label: "Disconnected", tone: "attention" };
+  if (snapshot.maintenance && snapshot.latestRun?.outcome !== "failed") return { label: "Attention", tone: "attention" };
   // Scheduling pauses describe future automatic work, not a run's outcome.
   return snapshot.latestRun ? presentRunOutcome(snapshot.latestRun) : { label: "Not Synced", tone: "neutral" };
 }

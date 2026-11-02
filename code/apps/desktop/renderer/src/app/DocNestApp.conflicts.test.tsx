@@ -23,7 +23,8 @@ it("legacy conflict metadata stays historical and cannot open UI-06", async () =
   const user = userEvent.setup();
   renderWithFoundation(<DocNestApp />);
   expect(await screen.findByText("Attention")).toBeVisible();
-  expect(screen.queryByRole("button", { name: /Review Conflict|Choose sync mode/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Review Conflict/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Choose sync mode" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "View Details" }));
   expect(await screen.findByRole("heading", { name: "Real Project", level: 1 })).toBeVisible();
   expect(screen.getByRole("button", { name: "Sync" })).toBeEnabled();

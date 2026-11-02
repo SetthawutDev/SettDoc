@@ -1,11 +1,11 @@
+import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus, presentRunOutcome } from "../projects";
-import { SyncIssues } from "../../components/SyncIssues";
+import { SyncRecovery } from "../../components/SyncIssues";
 import type { ActionFeedbackState } from "../../components";
 import { interactionKey } from "../../services";
 import {
   ActionFeedback,
   Button,
-  Callout,
   MainWindowShell,
   Panel,
   PathRow,
@@ -22,29 +22,15 @@ import "./project-details.css";
 
 function ProjectAttention({
   snapshot,
+  onOpenSettings,
+  onOpenFolder,
 }: {
   snapshot: ProjectDetailsSnapshot;
+  onOpenSettings?: () => void;
+  onOpenFolder: () => void;
 }) {
-  if (snapshot.condition === "storageUnavailable") {
-    return (
-      <Callout title="Storage Unavailable">
-        Reconnect the configured volume to continue. The last valid path and local hierarchy are
-        retained.
-      </Callout>
-    );
-  }
-
-  if (snapshot.condition === "offline") {
-    return (
-      <Callout title="Offline">
-        Synchronization will be available when the connection returns. Existing local files remain
-        accessible.
-      </Callout>
-    );
-  }
-
-
-  return <SyncIssues run={snapshot.latestRun} />;
+  return <SyncRecovery condition={snapshot.condition} run={snapshot.latestRun} maintenance={snapshot.maintenance}
+    onOpenSettings={onOpenSettings} onOpenFolder={onOpenFolder} />;
 }
 
 function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
@@ -64,7 +50,7 @@ function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
       title="Latest synchronization"
       actions={<StatusBadge tone={presentation.tone}>{presentation.label}</StatusBadge>}
     >
-      <p className="dn-project-details__run-time">{snapshot.latestRun.when}</p>
+      <p className="dn-project-details__run-time">{snapshot.latestRun.when}{syncModeLabel(snapshot.latestRun.mode) ? ` · ${syncModeLabel(snapshot.latestRun.mode)}` : ""}</p>
       <dl className="dn-project-details__counts">
         <div>
           <dt>Successful</dt>
@@ -84,6 +70,7 @@ function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
 }
 
 export interface ProjectDetailsProps {
+  onOpenSettings?: () => void;
   feedback?: ActionFeedbackState | null;
   pending?: ReadonlySet<string>;
   snapshot: ProjectDetailsSnapshot;
@@ -91,16 +78,16 @@ export interface ProjectDetailsProps {
   onIntent: (intent: ProjectDetailsIntent) => void;
 }
 
-export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent }: ProjectDetailsProps) {
+export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent, onOpenSettings }: ProjectDetailsProps) {
   const isActive = snapshot.activity === "queued" || snapshot.activity === "syncing";
   const isCanceling = snapshot.activity === "canceling";
   const busy = (type: string) => pending.has(interactionKey({ type }));
   const syncUnavailable =
-    busy("syncProject") || busy("retryProject") ||
+    busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject") ||
     isActive ||
     isCanceling ||
     snapshot.condition === "pausedProject" ||
-    snapshot.condition === "pausedGlobally" ||
+    snapshot.projectPaused ||
     snapshot.condition === "offline" ||
     snapshot.condition === "storageUnavailable";
 
@@ -115,7 +102,7 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
       }
       actions={
         <>
-          {snapshot.condition === "pausedProject" ? (
+          {snapshot.projectPaused || snapshot.condition === "pausedProject" ? (
             <Button disabled={busy("resumeProject")} onClick={() => onIntent({ type: "resumeProject" })}>{busy("resumeProject") ? "Resuming…" : "Resume"}</Button>
           ) : snapshot.condition !== "pausedGlobally" && !isCanceling ? (
             <Button disabled={busy("pauseProject")} onClick={() => onIntent({ type: "pauseProject" })}>{busy("pauseProject") ? "Pausing…" : "Pause"}</Button>
@@ -124,8 +111,8 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
             label="Sync"
             disabled={syncUnavailable}
             pending={busy("syncProject")}
-            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : snapshot.condition === "pausedProject" ? "the project is paused" : snapshot.condition === "pausedGlobally" ? "automatic work is paused in Settings" : snapshot.condition === "offline" ? "the connection is offline" : snapshot.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
-            onSync={() => onIntent({ type: "syncProject" })}
+            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : snapshot.condition === "pausedProject" || snapshot.projectPaused ? "the project is paused" : snapshot.condition === "offline" ? "the connection is offline" : snapshot.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
+            onSync={(mode) => onIntent({ type: "syncProject", ...(mode ? { mode } : {}) })}
           />
         </>
       }
@@ -154,7 +141,9 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
           />
         </Panel>
 
-        <ProjectAttention snapshot={snapshot} />
+        <ProjectAttention snapshot={snapshot} onOpenSettings={onOpenSettings} onOpenFolder={() => onIntent({ type: "openFolder" })} />
+        {snapshot.latestRun?.retryAvailable && (snapshot.projectPaused || snapshot.condition === "pausedProject")
+          ? <p>Resume this project before retrying.</p> : null}
         {snapshot.activity === "idle" && snapshot.latestRun?.retryAvailable ? (
           <Button disabled={syncUnavailable || busy("retryProject")} onClick={() => onIntent({ type: "retryProject" })}>Retry</Button>
         ) : null}

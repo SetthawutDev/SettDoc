@@ -28,7 +28,7 @@ describe("UI-02 Project Details", () => {
     ).toBeVisible();
     expect(screen.getByText(projectDetailsMockSnapshot.notionRootUrl)).toBeVisible();
     expect(screen.getByText(projectDetailsMockSnapshot.localPath)).toBeVisible();
-    expect(screen.getByText("Syncing")).toHaveAttribute("data-tone", "active");
+    expect(screen.getByText("Determining mode…")).toHaveAttribute("data-tone", "active");
     expect(screen.getByRole("tree", { name: "Local mirror files" })).toBeVisible();
     expect(screen.getByText("Overview.md")).toBeVisible();
     expect(screen.getByText("142 / 210")).toBeVisible();
