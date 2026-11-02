@@ -151,7 +151,8 @@ it("failed storage cancellation remains on a useful surface and can be retried",
   const user = userEvent.setup(); const cancel = vi.fn().mockRejectedValueOnce(new Error("native helper")).mockResolvedValue(undefined);
   const state = { currentPath: "/old", newPath: "/new", phase: "choice" } as const;
   renderWithFoundation(<ChangeStorageController service={createChangeStorageLiveService({ getSnapshot: async () => state, perform: vi.fn() }, vi.fn())} onCancel={cancel} />);
-  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  await screen.findByRole("button", { name: "Move Existing Mirrors" });
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Close storage change could not be completed");
   expect(screen.getByRole("dialog")).toBeVisible();
   await user.keyboard("{Escape}");

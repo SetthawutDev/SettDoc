@@ -172,3 +172,32 @@ test("shutdown and disconnected scheduler expose unavailable data", async () => 
   h.runtime.beginStorageChange = () => ({ async wait() {}, release() {} });
   await h.c.shutdown(); assert.equal(await h.c.getScheduleSnapshot(), null);
 });
+
+test("UI-RECOVERY-01 pause sequence preserves both flags and restores manual modes under global pause", async () => {
+  const h = harness();
+  h.states.set("p0", {}); // All automatic modes are due, so any dispatch is observable.
+  await h.c.setProjectAutomaticPaused("p0", true);
+  await h.c.setGlobalAutomaticPaused(true);
+  assert.equal(h.settings.globallyPaused, true);
+  assert.equal(h.settings.projects[0].paused, true);
+  await h.c.setGlobalAutomaticPaused(false);
+  assert.equal(h.settings.globallyPaused, false);
+  assert.equal(h.settings.projects[0].paused, true);
+  await h.c.evaluate(); await h.c.whenIdle();
+  assert.equal(h.calls.length, 0, "global Resume must not resume the project");
+  await h.c.setGlobalAutomaticPaused(true);
+  await h.c.setProjectAutomaticPaused("p0", false);
+  assert.equal(h.settings.globallyPaused, true);
+  assert.equal(h.settings.projects[0].paused, false);
+  await h.c.evaluate(); await h.c.whenIdle();
+  assert.equal(h.calls.length, 0, "project Resume must not resume automatic dispatch globally");
+  await h.c.requestSync("p0");
+  for (const mode of ["incremental", "refresh_hierarchy", "full"]) {
+    await h.c.runProject({ projectKey: "p0", mode });
+    assert.equal(h.calls.at(-1).mode, mode);
+  }
+  assert.equal(h.calls.length, 4);
+  await h.c.setGlobalAutomaticPaused(false);
+  assert.equal(h.settings.globallyPaused, false);
+  assert.equal(h.settings.projects[0].paused, false);
+});

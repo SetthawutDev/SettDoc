@@ -54,7 +54,7 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-30T00:
 afterEach(() => { vi.useRealTimers(); delete window.docnest; });
 
 it.each(surfaces)("A: %s reconciles a failed post-command read with the same project's newer successful run", async surface => {
-  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await advance(450);
+  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await flush();
   const historical = structuredClone(h.sync.get("a"));
   fireEvent.click(retry(surface));
   expect(feedback()).toHaveAttribute("data-announcement-only", "true");
@@ -69,7 +69,7 @@ it.each(surfaces)("A: %s reconciles a failed post-command read with the same pro
 });
 
 it.each(surfaces)("B: %s clears an action failure only after a later successful automatic run", async surface => {
-  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await advance(450);
+  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await flush();
   fireEvent.click(retry(surface));
   await act(async () => { h.gate.reject(new Error("PRIVATE IPC failure")); });
   expect(feedback()).toHaveAttribute("role", "alert");
@@ -82,7 +82,7 @@ it.each(surfaces)("B: %s clears an action failure only after a later successful 
 });
 
 it("C: another project's successful run cannot clear an unresolved A error", async () => {
-  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await advance(450);
+  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await flush();
   fireEvent.click(retry("dashboard"));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   const error = feedback().textContent;
@@ -93,7 +93,7 @@ it("C: another project's successful run cannot clear an unresolved A error", asy
 
 it("D: an older sync failure cannot replace a newer Copy Path error", async () => {
   const h = harness("dashboard"); h.dashboard.perform.mockRejectedValueOnce(new Error("PRIVATE copy"));
-  renderWithFoundation(h.view()); await flush(); await advance(450);
+  renderWithFoundation(h.view()); await flush(); await flush();
   fireEvent.click(retry("dashboard"));
   const card = within(screen.getByRole("button", { name: "A" }).closest(".dn-dashboard-card") as HTMLElement);
   fireEvent.click(card.getByRole("button", { name: "Copy Path" })); await flush();
@@ -104,7 +104,7 @@ it("D: an older sync failure cannot replace a newer Copy Path error", async () =
 
 it("D: successful sync evidence does not resolve an unrelated Copy Path error", async () => {
   const h = harness("dashboard"); h.dashboard.perform.mockRejectedValueOnce(new Error("PRIVATE copy"));
-  renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   const card = within(screen.getByRole("button", { name: "A" }).closest(".dn-dashboard-card") as HTMLElement);
   fireEvent.click(card.getByRole("button", { name: "Copy Path" })); await flush();
   const start = iso(); await advance(100); const success = terminal("a", "success", start, iso()); h.sync.set("a", success);
@@ -113,7 +113,7 @@ it("D: successful sync evidence does not resolve an unrelated Copy Path error", 
 });
 
 it("an older successful historical run is not proof that a new command recovered", async () => {
-  const h = harness("dashboard"); h.sync.set("a", terminal("a", "success")); renderWithFoundation(h.view()); await flush(); await advance(450);
+  const h = harness("dashboard"); h.sync.set("a", terminal("a", "success")); renderWithFoundation(h.view()); await flush(); await flush();
   const card = within(screen.getByRole("button", { name: "A" }).closest(".dn-dashboard-card") as HTMLElement);
   fireEvent.click(card.getByRole("button", { name: "Sync" }));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
@@ -123,7 +123,7 @@ it("an older successful historical run is not proof that a new command recovered
 });
 
 it("successful page work with current maintenance attention does not prove full recovery", async () => {
-  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   const start = iso(); await advance(100);
   h.sync.set("a", { ...terminal("a", "success", start, iso()), maintenance: { status: "pending", pendingCount: 1,
@@ -133,7 +133,7 @@ it("successful page work with current maintenance attention does not prove full 
 });
 
 it.each(surfaces)("%s reconciles a failed request followed by a successful manual retry", async surface => {
-  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry(surface));
+  const h = harness(surface); renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry(surface));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   expect(feedback()).toHaveAttribute("role", "alert");
   const second = deferred<DocNestDesktopSyncCommandResult>(); h.syncApi.perform.mockImplementationOnce(() => second.promise);
@@ -145,7 +145,7 @@ it.each(surfaces)("%s reconciles a failed request followed by a successful manua
 });
 
 it("a resolved retry promise without a new successful run does not dismiss its earlier unresolved error", async () => {
-  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   const error = feedback().textContent;
   h.syncApi.perform.mockResolvedValueOnce(h.sync.get("a")!);
@@ -156,40 +156,40 @@ it("a resolved retry promise without a new successful run does not dismiss its e
 it("navigation and remount retain an unresolved error until a newer authoritative run proves recovery", async () => {
   const h = harness("dashboard");
   window.docnest = { dashboard: h.dashboard, sync: h.syncApi, projectDetails: h.api } as unknown as NonNullable<Window["docnest"]>;
-  renderWithFoundation(<DocNestApp />); await advance(450); fireEvent.click(retry("dashboard"));
+  renderWithFoundation(<DocNestApp />); await flush(); fireEvent.click(retry("dashboard"));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   const error = feedback().textContent;
   fireEvent.click(screen.getByRole("button", { name: "Settings" })); await flush();
-  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await advance(450);
+  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await flush();
   expect(feedback().textContent).toBe(error);
   fireEvent.click(screen.getByRole("button", { name: "Settings" })); await flush();
   await advance(1);
   const start = iso(); await advance(100); h.sync.set("a", terminal("a", "success", start, iso()));
-  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await advance(450);
+  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await flush();
   expect(feedback()).toBeEmptyDOMElement();
 });
 
 it("Project Details retains A's error across navigation without attributing it to B", async () => {
   const h = harness("dashboard");
   window.docnest = { dashboard: h.dashboard, sync: h.syncApi, projectDetails: h.api } as unknown as NonNullable<Window["docnest"]>;
-  renderWithFoundation(<DocNestApp />); await advance(450);
+  renderWithFoundation(<DocNestApp />); await flush();
   const details = async (key: string) => {
     const card = within(screen.getByRole("button", { name: key.toUpperCase() }).closest(".dn-dashboard-card") as HTMLElement);
-    fireEvent.click(card.getByRole("button", { name: "View Details" })); await flush(); await advance(450);
+    fireEvent.click(card.getByRole("button", { name: "View Details" })); await flush(); await flush();
   };
   await details("a"); fireEvent.click(retry("details"));
   await act(async () => { h.gate.reject(new Error("PRIVATE")); });
   const error = feedback().textContent;
-  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await advance(450);
+  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await flush();
   const start = iso(); await advance(100); h.sync.set("b", terminal("b", "success", start, iso()));
   await details("b"); expect(feedback()).toBeEmptyDOMElement();
-  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await advance(450);
+  fireEvent.click(screen.getByRole("button", { name: "← Back" })); await flush(); await flush();
   await details("a"); expect(feedback().textContent).toBe(error);
 });
 
 it("normal logical sync failure remains in SyncIssues and a newer successful run replaces only the latest presentation", async () => {
   const h = harness("dashboard"); const previous = structuredClone(h.sync.get("a"));
-  renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   await act(async () => { h.gate.resolve(h.sync.get("a")!); });
   expect(feedback()).toBeEmptyDOMElement();
   expect(screen.getByRole("button", { name: "A" }).closest(".dn-dashboard-card")).toHaveTextContent("Restore your internet connection");
@@ -200,7 +200,7 @@ it("normal logical sync failure remains in SyncIssues and a newer successful run
 
 it("recovery retains REL-03 restriction guidance until a successful manual retry is proven", async () => {
   const h = harness("dashboard"); h.syncApi.perform.mockResolvedValueOnce({ rejection: { kind: "unknown", code: "STORAGE_BUSY" } });
-  renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard")); await flush();
+  renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard")); await flush();
   expect(feedback()).toHaveTextContent("Wait for that operation to finish");
   await advance(); expect(feedback()).toHaveTextContent("Wait for that operation to finish");
   const start = iso(); await advance(100); h.sync.set("a", terminal("a", "success", start, iso())); await advance();
@@ -214,7 +214,7 @@ it("recovery retains REL-03 restriction guidance until a successful manual retry
 });
 
 it("an unrelated success before an unacknowledged request fails is not recovery evidence for that failure", async () => {
-  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   const start = iso(); await advance(100); h.sync.set("a", terminal("a", "success", start, iso())); await advance();
   await act(async () => { h.gate.reject(new Error("PRIVATE unacknowledged request")); });
   await advance();
@@ -223,7 +223,7 @@ it("an unrelated success before an unacknowledged request fails is not recovery 
 });
 
 it("a command that joins an existing writer can use its actual successful reply to reconcile a failed follow-up read", async () => {
-  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await advance(450); fireEvent.click(retry("dashboard"));
+  const h = harness("dashboard"); renderWithFoundation(h.view()); await flush(); await flush(); fireEvent.click(retry("dashboard"));
   await advance(100);
   const success = terminal("a", "success", iso(-200), iso()); h.sync.set("a", success); h.controls.readsToFail = 1;
   await act(async () => { h.gate.resolve(success); }); await advance();

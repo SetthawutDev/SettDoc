@@ -62,7 +62,7 @@ tasks:
 
   - id: I30
     title: macOS Packaging Foundation
-    status: queued
+    status: needs_review
     depends_on: [I29]
     prepared_against: 2d299f9828d472c49b300f0f3859eeb9ed76d401
     prompt: agents/integration/implementation-queue/I30-macos-packaging-foundation.md

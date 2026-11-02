@@ -1,3 +1,4 @@
+import { manualSyncUnavailableReason } from "../projects/manual-sync-reason";
 import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus, presentRunOutcome } from "../projects";
 import { SyncRecovery } from "../../components/SyncIssues";
@@ -10,8 +11,8 @@ import {
   Panel,
   PathRow,
   ProgressBlock,
-  StatusBadge,
   SyncAction,
+  StatusBadge,
 } from "../../components";
 import { ProjectTree } from "./ProjectTree";
 import type {
@@ -29,26 +30,28 @@ function ProjectAttention({
   onOpenSettings?: () => void;
   onOpenFolder: () => void;
 }) {
-  return <SyncRecovery condition={snapshot.condition} run={snapshot.latestRun} maintenance={snapshot.maintenance}
+  return <SyncRecovery condition={snapshot.condition} run={snapshot.latestRun} maintenance={snapshot.maintenance} historical collapseHistory={snapshot.activity !== "idle"}
     onOpenSettings={onOpenSettings} onOpenFolder={onOpenFolder} />;
 }
 
 function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
   if (!snapshot.latestRun) {
     return (
-      <Panel title="Latest synchronization">
+      <Panel title="Latest completed synchronization">
         <p className="dn-project-details__muted">No completed synchronization yet.</p>
       </Panel>
     );
   }
 
   const presentation = presentRunOutcome(snapshot.latestRun);
+  const showHistoricalOutcome = snapshot.activity !== "idle" || snapshot.condition === "offline" || snapshot.condition === "storageUnavailable"
+    || (snapshot.maintenance && snapshot.latestRun.outcome !== "failed" && presentation.label !== "Attention");
   const { counts } = snapshot.latestRun;
 
   return (
     <Panel
-      title="Latest synchronization"
-      actions={<StatusBadge tone={presentation.tone}>{presentation.label}</StatusBadge>}
+      title="Latest completed synchronization"
+      actions={showHistoricalOutcome ? <StatusBadge tone={presentation.tone}>{presentation.label}</StatusBadge> : undefined}
     >
       <p className="dn-project-details__run-time">{snapshot.latestRun.when}{syncModeLabel(snapshot.latestRun.mode) ? ` · ${syncModeLabel(snapshot.latestRun.mode)}` : ""}</p>
       <dl className="dn-project-details__counts">
@@ -82,14 +85,9 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
   const isActive = snapshot.activity === "queued" || snapshot.activity === "syncing";
   const isCanceling = snapshot.activity === "canceling";
   const busy = (type: string) => pending.has(interactionKey({ type }));
-  const syncUnavailable =
-    busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject") ||
-    isActive ||
-    isCanceling ||
-    snapshot.condition === "pausedProject" ||
-    snapshot.projectPaused ||
-    snapshot.condition === "offline" ||
-    snapshot.condition === "storageUnavailable";
+  const syncReason = manualSyncUnavailableReason(snapshot,
+    busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject"));
+  const syncUnavailable = Boolean(syncReason);
 
   return (
     <MainWindowShell
@@ -111,7 +109,7 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
             label="Sync"
             disabled={syncUnavailable}
             pending={busy("syncProject")}
-            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : snapshot.condition === "pausedProject" || snapshot.projectPaused ? "the project is paused" : snapshot.condition === "offline" ? "the connection is offline" : snapshot.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
+            unavailableReason={syncReason}
             onSync={(mode) => onIntent({ type: "syncProject", ...(mode ? { mode } : {}) })}
           />
         </>
@@ -135,15 +133,17 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
             label={`${snapshot.title} local path`}
             path={snapshot.localPath}
             copyPending={busy("copyPath")}
-            openDisabled={busy("openFolder") || snapshot.condition === "storageUnavailable" || snapshot.localPath === "Not configured"}
+            openPending={busy("openFolder")}
+            openDisabled={snapshot.condition === "storageUnavailable" || snapshot.localPath === "Not configured"}
+            openUnavailableReason={snapshot.localPath === "Not configured" ? "Choose a storage location in Settings to open this folder."
+              : snapshot.condition === "storageUnavailable" ? "Restore access to the storage location to open this folder." : undefined}
             onCopy={snapshot.localPath === "Not configured" ? undefined : () => onIntent({ type: "copyPath" })}
             onOpen={() => onIntent({ type: "openFolder" })}
           />
         </Panel>
 
         <ProjectAttention snapshot={snapshot} onOpenSettings={onOpenSettings} onOpenFolder={() => onIntent({ type: "openFolder" })} />
-        {snapshot.latestRun?.retryAvailable && (snapshot.projectPaused || snapshot.condition === "pausedProject")
-          ? <p>Resume this project before retrying.</p> : null}
+        {syncReason ? <p>{syncReason}</p> : null}
         {snapshot.activity === "idle" && snapshot.latestRun?.retryAvailable ? (
           <Button disabled={syncUnavailable || busy("retryProject")} onClick={() => onIntent({ type: "retryProject" })}>Retry</Button>
         ) : null}

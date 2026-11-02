@@ -5,6 +5,8 @@ import { useCopyConfirmation } from "../services/useCopyConfirmation";
 export interface PathRowProps {
   copyPending?: boolean;
   openDisabled?: boolean;
+  openPending?: boolean;
+  openUnavailableReason?: string;
   path: string;
   label?: string;
   onCopy?: () => void | Promise<boolean | void>;
@@ -16,6 +18,8 @@ export interface PathRowProps {
 export function PathRow({
   copyPending = false,
   openDisabled = false,
+  openPending = false,
+  openUnavailableReason,
   path,
   label = "Local path",
   onCopy,
@@ -30,7 +34,7 @@ export function PathRow({
       <code className="dn-path-row__value dn-type-data" title={path}>
         {path}
       </code>
-      {openDisabled ? <span id={reasonId}>Folder unavailable or request pending.</span> : null}
+      {openUnavailableReason ? <span id={reasonId}>{openUnavailableReason}</span> : null}
       {onCopy || onOpen ? (
         <div className="dn-path-row__actions">
           {onCopy ? (
@@ -39,8 +43,8 @@ export function PathRow({
             </Button>
           ) : null}
           {onOpen ? (
-            <Button aria-describedby={openDisabled ? reasonId : undefined} disabled={openDisabled} size="compact" variant="utility" onClick={onOpen}>
-              {openLabel}
+            <Button aria-label={openLabel} aria-busy={openPending} aria-describedby={openUnavailableReason ? reasonId : undefined} disabled={openDisabled || openPending} size="compact" variant="utility" onClick={onOpen}>
+              {openPending ? "Opening…" : openLabel}
             </Button>
           ) : null}
         </div>

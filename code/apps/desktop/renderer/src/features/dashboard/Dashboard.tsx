@@ -1,3 +1,4 @@
+import { projectPausedSyncReason } from "../projects/manual-sync-reason";
 import { canManuallySyncDashboard, canManuallySyncProject } from "./manual-sync";
 import type { ActionFeedbackState } from "../../components";
 import {
@@ -48,6 +49,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
     : syncPending ? "A sync request is already pending."
     : projectActionPending ? "A project action is already pending."
     : projects.every(project => project.activity === "syncing" || project.activity === "queued") ? "All projects are already synchronizing."
+    : projects.every(project => project.projectPaused || project.condition === "pausedProject") ? projectPausedSyncReason
     : !projects.some(canManuallySyncProject) ? "No projects are currently available to sync."
     : undefined;
   const background = backgroundPresentation[snapshot.background];

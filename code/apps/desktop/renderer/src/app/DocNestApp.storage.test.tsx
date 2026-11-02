@@ -31,7 +31,8 @@ it("selection opens live UI-08 and cancel discards candidate and refreshes Setti
   const f = setup(); const user = userEvent.setup(); renderWithFoundation(<DocNestApp />);
   await user.click(await screen.findByRole("button", { name: "Settings" }));
   await user.click(await screen.findByRole("button", { name: "Change Storage Location" }));
-  expect(await screen.findByRole("dialog")).toBeVisible();
+  await screen.findByRole("button", { name: "Move Existing Mirrors" });
+  expect(screen.getByRole("dialog")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await screen.findByRole("button", { name: "Change Storage Location" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

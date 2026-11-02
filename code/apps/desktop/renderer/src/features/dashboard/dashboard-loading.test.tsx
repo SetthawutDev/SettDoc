@@ -49,16 +49,13 @@ describe("Dashboard loading shell", () => {
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
   });
 
-  it("keeps a fast load visible for 450 ms, then shows the latest real snapshot", async () => {
+  it("shows ready data immediately and retains the calibrated content reveal", async () => {
     vi.useFakeTimers();
     const pending = deferred<DashboardSnapshot>();
     const getSnapshot = vi.fn(() => pending.promise);
     const { container } = renderWithFoundation(<DashboardController service={service(getSnapshot)} />);
     expectLoading();
     await act(async () => pending.resolve(dashboardMockSnapshot));
-    await act(async () => vi.advanceTimersByTime(449));
-    expectLoading();
-    await act(async () => vi.advanceTimersByTime(1));
     expect(screen.getByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
     expect(screen.queryByText("Loading projects…")).not.toBeInTheDocument();
     expect(container.querySelector(".dn-dashboard-skeleton")).toBeNull();
@@ -69,7 +66,7 @@ describe("Dashboard loading shell", () => {
   });
 
 
-  it("adds no delay when the real load already takes longer than 450 ms", async () => {
+  it("keeps actual pending work visible without delaying its result", async () => {
     vi.useFakeTimers();
     const pending = deferred<DashboardSnapshot>();
     renderWithFoundation(<DashboardController service={service(() => pending.promise)} />);
@@ -80,11 +77,11 @@ describe("Dashboard loading shell", () => {
     expect(screen.queryByText("Loading projects…")).not.toBeInTheDocument();
   });
 
-  it("cancels the minimum-display timer when leaving Dashboard", () => {
+  it("does not schedule a readiness timer when leaving Dashboard", () => {
     vi.useFakeTimers();
     const pending = deferred<DashboardSnapshot>();
     const { unmount } = renderWithFoundation(<DashboardController service={service(() => pending.promise)} />);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -125,7 +122,8 @@ describe("Dashboard loading shell", () => {
     const user = userEvent.setup();
     const { container } = renderWithFoundation(<DocNestApp />);
     await user.click(await screen.findByRole("button", { name: "View Details" }));
-    await user.click(await screen.findByRole("button", { name: /Back/ }));
+    await screen.findByRole("heading", { name: "Local mirror" });
+    await user.click(screen.getByRole("button", { name: /Back/ }));
     expectLoading();
     expect(container.querySelectorAll(".dn-dashboard-skeleton")).toHaveLength(2);
     await act(async () => returning.resolve({ ...snapshot, projects: [{ ...project, title: "Updated Project" }] }));
@@ -134,8 +132,8 @@ describe("Dashboard loading shell", () => {
     const firstEntry = screen.getByRole("main");
     expect(firstEntry).toHaveClass("dn-page-reveal");
     await user.click(screen.getByRole("button", { name: "View Details" }));
-    await user.click(await screen.findByRole("button", { name: /Back/ }));
-    expectLoading();
+    await screen.findByRole("heading", { name: "Local mirror" });
+    await user.click(screen.getByRole("button", { name: /Back/ }));
     expect(await screen.findByRole("heading", { name: "Updated Project" })).toBeVisible();
     expect(screen.getByRole("main")).toHaveClass("dn-page-reveal");
     expect(screen.getByRole("main")).not.toBe(firstEntry);
@@ -150,7 +148,7 @@ describe("Dashboard loading shell", () => {
       subscribe: callback => { listener = callback; return () => { listener = undefined; }; },
     };
     renderWithFoundation(<DashboardController service={live} />);
-    await act(async () => vi.advanceTimersByTime(450));
+    await act(async () => {});
     const content = screen.getByRole("main");
     const header = screen.getByText("Dashboard").closest("header")!;
     for (const activity of ["syncing", "idle"] as const) {

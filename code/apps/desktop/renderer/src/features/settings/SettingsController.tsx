@@ -1,5 +1,4 @@
 import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions } from "../../services";
-import { SettingsLoading } from "./SettingsLoading";
 import { Settings } from "./Settings";
 import type { SettingsIntent, SettingsService } from "./settings.types";
 
@@ -10,10 +9,8 @@ export interface SettingsControllerProps {
 }
 
 export function SettingsController({ onBack, service, onStorageSelected }: SettingsControllerProps) {
-  const { snapshot, error, retry, loading } = useFrontendState(service);
+  const { snapshot, error, retry } = useFrontendState(service);
   const actions = useInteraction();
-
-  if (!snapshot || loading) return <SettingsLoading error={error} retry={retry} onBack={onBack} />;
 
   const handleIntent = async (intent: SettingsIntent) => {
     let tokenAccepted = false;
@@ -33,6 +30,8 @@ export function SettingsController({ onBack, service, onStorageSelected }: Setti
   return (
     <Settings
       snapshot={snapshot}
+      loadError={error}
+      onRetry={retry}
       pending={actions.pending}
       feedback={actions.feedback}
       onBack={onBack}

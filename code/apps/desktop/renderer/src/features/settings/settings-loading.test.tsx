@@ -16,16 +16,16 @@ function service(getSnapshot: SettingsService["getSnapshot"]): SettingsService {
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-describe("Settings loading shell", () => {
-  it("keeps the Settings header and Back available with four decorative groups", () => {
+describe("Settings pending reads in the regular shell", () => {
+  it("keeps the regular Settings heading and Back available without a skeleton page", () => {
     const pending = deferred<SettingsSnapshot>();
     const onBack = vi.fn();
     const { container } = renderWithFoundation(<SettingsController service={service(() => pending.promise)} onBack={onBack} />);
     expect(within(screen.getByRole("banner")).getByText("DocNest")).toBeVisible();
     expect(within(screen.getByRole("banner")).getByText("Settings")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading settings…");
+    expect(screen.getByRole("status")).toHaveTextContent("Reading settings…");
     expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
-    expect(container.querySelectorAll(".dn-settings-skeleton")).toHaveLength(4);
+    expect(container.querySelectorAll(".dn-settings-skeleton")).toHaveLength(0);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
@@ -33,16 +33,13 @@ describe("Settings loading shell", () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it("holds fast data for 450 ms and then reveals real settings", async () => {
+  it("shows fast settings immediately within the same shell", async () => {
     vi.useFakeTimers();
     const pending = deferred<SettingsSnapshot>();
     const { container } = renderWithFoundation(<SettingsController service={service(() => pending.promise)} onBack={vi.fn()} />);
     await act(async () => pending.resolve(settingsMockSnapshot));
 
-    await act(async () => vi.advanceTimersByTime(449));
-    expect(container.querySelectorAll(".dn-settings-skeleton")).toHaveLength(4);
-    expect(screen.queryByLabelText("Replacement token")).toBeNull();
-    await act(async () => vi.advanceTimersByTime(1));
+    expect(vi.getTimerCount()).toBe(0);
     expect(screen.getByLabelText("Replacement token")).toBeVisible();
     expect(screen.getByText("Northstar Workspace")).toBeVisible();
     expect(container.querySelector(".dn-settings-skeleton")).toBeNull();
@@ -53,7 +50,7 @@ describe("Settings loading shell", () => {
     const pending = deferred<SettingsSnapshot>();
     renderWithFoundation(<SettingsController service={service(() => pending.promise)} onBack={vi.fn()} />);
     await act(async () => vi.advanceTimersByTime(700));
-    expect(screen.getByRole("status")).toHaveTextContent("Loading settings…");
+    expect(screen.getByRole("status")).toHaveTextContent("Reading settings…");
     await act(async () => pending.resolve(settingsMockSnapshot));
     expect(screen.getByLabelText("Replacement token")).toBeVisible();
   });
@@ -71,9 +68,8 @@ describe("Settings loading shell", () => {
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(onBack).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Loading settings…");
+    expect(screen.getByRole("status")).toHaveTextContent("Reading settings…");
     await act(async () => second.resolve(settingsMockSnapshot));
-    await act(async () => vi.advanceTimersByTime(450));
     expect(screen.getByLabelText("Replacement token")).toBeVisible();
     expect(getSnapshot).toHaveBeenCalledTimes(2);
   });
@@ -82,7 +78,7 @@ describe("Settings loading shell", () => {
     vi.useFakeTimers();
     const pending = deferred<SettingsSnapshot>();
     const { unmount } = renderWithFoundation(<SettingsController service={service(() => pending.promise)} onBack={vi.fn()} />);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });

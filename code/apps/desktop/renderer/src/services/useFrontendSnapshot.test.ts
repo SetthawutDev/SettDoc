@@ -25,20 +25,17 @@ function fixture() {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-it("fetches immediately and holds a fast screen load for exactly 450 ms", async () => {
+it("renders ready data immediately without scheduling a readiness timer", async () => {
   const h = fixture();
   const { result } = renderHook(() => useFrontendState(h.service));
   expect(h.service.getSnapshot).toHaveBeenCalledOnce();
   await act(async () => h.request.resolve({ value: 1 }));
   expect(result.current.snapshot).toEqual({ value: 1 });
-  expect(result.current.loading).toBe(true);
-  await act(async () => vi.advanceTimersByTime(449));
-  expect(result.current.loading).toBe(true);
-  await act(async () => vi.advanceTimersByTime(1));
+  expect(vi.getTimerCount()).toBe(0);
   expect(result.current.loading).toBe(false);
 });
 
-it("does not add a delay when a request already exceeds 450 ms", async () => {
+it("keeps genuine slow work pending until it resolves", async () => {
   const h = fixture();
   const { result } = renderHook(() => useFrontendState(h.service));
   await act(async () => vi.advanceTimersByTime(800));
@@ -48,7 +45,7 @@ it("does not add a delay when a request already exceeds 450 ms", async () => {
   expect(result.current.snapshot).toEqual({ value: 2 });
 });
 
-it("reports errors immediately and restarts the minimum only on Retry", async () => {
+it("reports errors immediately and retries without delaying ready data", async () => {
   const h = fixture();
   const retryRequest = deferred();
   vi.mocked(h.service.getSnapshot).mockReturnValueOnce(h.request.promise).mockReturnValueOnce(retryRequest.promise);
@@ -59,9 +56,7 @@ it("reports errors immediately and restarts the minimum only on Retry", async ()
   expect(result.current.error).toBe(false);
   expect(h.service.getSnapshot).toHaveBeenCalledTimes(2);
   await act(async () => retryRequest.resolve({ value: 3 }));
-  await act(async () => vi.advanceTimersByTime(449));
-  expect(result.current.loading).toBe(true);
-  await act(async () => vi.advanceTimersByTime(1));
+  expect(vi.getTimerCount()).toBe(0);
   expect(result.current.loading).toBe(false);
 });
 
@@ -71,17 +66,16 @@ it("uses the latest subscribed snapshot and does not restart loading on live upd
   act(() => h.publish(4));
   await act(async () => h.request.resolve({ value: 1 }));
   expect(result.current.snapshot).toEqual({ value: 4 });
-  await act(async () => vi.advanceTimersByTime(450));
   act(() => h.publish(5));
   expect(result.current.snapshot).toEqual({ value: 5 });
   expect(result.current.loading).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("cleans up timers and subscriptions on leaving a screen", () => {
+it("cleans up subscriptions without a presentation timer on leaving a screen", () => {
   const h = fixture();
   const { unmount } = renderHook(() => useFrontendState(h.service));
-  expect(vi.getTimerCount()).toBe(1);
+  expect(vi.getTimerCount()).toBe(0);
   unmount();
   expect(vi.getTimerCount()).toBe(0);
   expect(h.unsubscribe).toHaveBeenCalledOnce();
@@ -91,7 +85,6 @@ it("hides old service data immediately and ignores its late result after navigat
   const first = fixture(), second = fixture();
   const { result, rerender } = renderHook(({ service }) => useFrontendState(service), { initialProps: { service: first.service } });
   act(() => first.publish(7));
-  await act(async () => vi.advanceTimersByTime(450));
   expect(result.current.snapshot).toEqual({ value: 7 });
   rerender({ service: second.service });
   expect(result.current.snapshot).toBeNull();
@@ -99,7 +92,6 @@ it("hides old service data immediately and ignores its late result after navigat
   await act(async () => first.request.resolve({ value: 8 }));
   expect(result.current.snapshot).toBeNull();
   await act(async () => second.request.resolve({ value: 9 }));
-  await act(async () => vi.advanceTimersByTime(450));
   expect(result.current.loading).toBe(false);
   expect(result.current.snapshot).toEqual({ value: 9 });
 });
