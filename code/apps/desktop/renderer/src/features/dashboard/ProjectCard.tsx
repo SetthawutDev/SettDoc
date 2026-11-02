@@ -1,3 +1,4 @@
+import { manualSyncUnavailableReason } from "../projects/manual-sync-reason";
 import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus, presentRunOutcome } from "../projects";
 import { SyncRecovery } from "../../components/SyncIssues";
@@ -38,8 +39,9 @@ export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused
   const outcome = project.latestRun ? presentRunOutcome(project.latestRun) : null;
   const state = active ? "syncing" : unavailable || project.maintenance || (outcome && outcome.label !== "Synced")
     ? "attention" : outcome ? "synced" : "initial";
-  const syncUnavailable = busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject") ||
-    pending.has(":syncAll") || active || unavailable || individuallyPaused;
+  const syncReason = manualSyncUnavailableReason(project, busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject") ||
+    pending.has(":syncAll"));
+  const syncUnavailable = Boolean(syncReason);
   const pathConfigured = project.localPath !== "Not configured";
   const send = (type: "copyPath" | "openFolder" | "openProject" | "pauseProject" | "resumeProject" | "viewProgress" | "cancelRun" | "retryProject") =>
     onIntent({ type, projectKey: project.key });
@@ -59,7 +61,7 @@ export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused
             : <div className="dn-dashboard-card__message">
               <CardIcon name={state === "synced" ? "check" : state === "attention" ? "attention" : "info"} />
               <div>
-                <p>{project.latestRun ? `Last sync: ${project.latestRun.when} · ${outcome!.label}` : "Ready for initial synchronization."}</p>
+                <p>{project.latestRun ? `Latest completed synchronization: ${project.latestRun.when}` : "Ready for initial synchronization."}</p>
                 {project.latestRun ? <p className="dn-dashboard-card__summary">
                   {syncModeLabel(project.latestRun.mode) ? `${syncModeLabel(project.latestRun.mode)} · ` : ""}
                   {project.latestRun.counts.successful} successful, {project.latestRun.counts.skipped} skipped, {project.latestRun.counts.failed} failed
@@ -67,11 +69,11 @@ export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused
               </div>
             </div>}
         </div>
-        <span className="dn-dashboard-card__auto" data-paused={paused} data-unavailable={unavailable}>
-          <span aria-hidden="true" />{unavailable ? "Auto Sync unavailable" : paused ? individuallyPaused ? "Auto Sync paused" : "Auto Sync paused in Settings" : "Auto Sync active"}
-        </span>
+        {!paused && !unavailable ? <span className="dn-dashboard-card__auto">
+          <span aria-hidden="true" />Auto Sync active
+        </span> : null}
       </div>
-      <SyncRecovery condition={project.condition} run={project.latestRun} maintenance={project.maintenance} compact
+      <SyncRecovery condition={project.condition} run={project.latestRun} maintenance={project.maintenance} compact historical collapseHistory={active}
         onOpenSettings={() => void onIntent({ type: "openSettings" })} onOpenFolder={() => void send("openFolder")} />
       <footer className="dn-dashboard-card__footer">
         <div className="dn-dashboard-card__path">
@@ -103,14 +105,11 @@ export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused
           {project.latestRun?.retryAvailable ? <Button className="dn-dashboard-card__retry" size="compact" disabled={syncUnavailable} onClick={() => void send("retryProject")}>
             <CardIcon name="sync" />Retry
           </Button> : null}
-          <SyncAction label="Sync" size="compact" disabled={syncUnavailable} pending={busy("syncProject")}
+          <SyncAction label="Sync" size="compact" disabled={syncUnavailable} unavailableReason={syncReason} pending={busy("syncProject")}
             onSync={mode => onIntent({ type: "syncProject", projectKey: project.key, ...(mode ? { mode } : {}) })} />
         </div>
       </footer>
-      {project.latestRun?.retryAvailable && syncUnavailable ? <p className="dn-dashboard-card__availability">{individuallyPaused
-        ? "Resume this project before retrying." : active ? "Wait for the active sync to finish before retrying."
-        : project.condition === "offline" ? "Reconnect Notion in Settings before retrying." : project.condition === "storageUnavailable"
-        ? "Restore access to the storage location before retrying." : "Wait for the pending request to finish before retrying."}</p> : null}
+      {syncReason ? <p className="dn-dashboard-card__availability">{syncReason}</p> : null}
     </Panel>
   );
 }

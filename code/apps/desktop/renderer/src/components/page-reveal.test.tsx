@@ -5,7 +5,6 @@ import { dashboardMockSnapshot } from "../features/dashboard/dashboard.mock";
 import { DashboardLoading } from "../features/dashboard/DashboardLoading";
 import { Settings } from "../features/settings/Settings";
 import { settingsMockSnapshot } from "../features/settings/settings.mock";
-import { SettingsLoading } from "../features/settings/SettingsLoading";
 import { ProjectDetails } from "../features/project-details/ProjectDetails";
 import { projectDetailsMockSnapshot } from "../features/project-details/project-details.mock";
 import { DetailedProgress } from "../features/detailed-progress/DetailedProgress";
@@ -54,7 +53,7 @@ describe("Shared page content reveal", () => {
   it.each([false, true])("keeps skeletons and loading errors outside the content reveal (error=%s)", error => {
     const { container, rerender } = renderWithFoundation(<DashboardLoading error={error} retry={vi.fn()} />);
     expect(container.querySelector(".dn-page-reveal")).toBeNull();
-    rerender(<SettingsLoading error={error} retry={vi.fn()} onBack={vi.fn()} />);
+    rerender(<Settings snapshot={null} loadError={error} onRetry={vi.fn()} onBack={vi.fn()} onIntent={vi.fn()} />);
     expect(container.querySelector(".dn-page-reveal")).toBeNull();
   });
 });

@@ -38,7 +38,7 @@ const timeout = setTimeout(() => app.exit(1), 90000);
       }));
       assert.equal(measurement.overflow, false, `${scheme}/${width}/${screen} overflow`);
       if (screen === "dashboard-loading") assert.equal(measurement.dashboardSkeletons, 2);
-      if (screen === "settings-loading") assert.equal(measurement.settingsSkeletons, 4);
+      if (screen === "settings-loading") assert.equal(measurement.settingsSkeletons, 0);
       if (["dashboard", "settings", "progress"].includes(screen)) assert.equal(measurement.reveals, 1);
       if (measurement.dialog) { assert.ok(measurement.dialog.x >= 0); assert.ok(measurement.dialog.right <= width + 1); }
       if (width !== 390) await fs.writeFile(path.join(output, `${scheme}-${width}-${screen}.png`), (await win.webContents.capturePage()).toPNG());

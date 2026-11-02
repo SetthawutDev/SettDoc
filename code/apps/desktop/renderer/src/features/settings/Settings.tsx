@@ -51,12 +51,30 @@ const updatePresentation: Record<SettingsUpdateStatus, StatusPresentation> = {
 export interface SettingsProps {
   feedback?: ActionFeedbackState | null;
   pending?: ReadonlySet<string>;
-  snapshot: SettingsSnapshot;
+  snapshot: SettingsSnapshot | null;
+  loadError?: boolean;
+  onRetry?: () => void;
   onBack: () => void;
   onIntent: (intent: SettingsIntent) => void | Promise<boolean | void>;
 }
 
-export function Settings({ pending = new Set(), feedback, onBack, onIntent, snapshot }: SettingsProps) {
+export function Settings({ pending = new Set(), feedback, onBack, onIntent, snapshot, loadError = false, onRetry }: SettingsProps) {
+  return <MainWindowShell className="dn-settings-shell" surface="Settings"
+    navigation={<Button size="compact" variant="utility" onClick={onBack}>← Back</Button>}>
+    <main className="dn-settings-content" aria-busy={!snapshot && !loadError}>
+      {snapshot || feedback ? <ActionFeedback feedback={feedback ?? null} /> : null}
+      <header className="dn-settings-heading" role="region" aria-label="Settings preferences">
+        <div><p className="dn-settings-eyebrow">Preferences</p><h1 className="dn-type-title-large">Settings</h1></div>
+        <p>Manage each part of DocNest independently.</p>
+      </header>
+      {snapshot ? <SettingsFields snapshot={snapshot} pending={pending} feedback={feedback} onIntent={onIntent} />
+        : loadError ? <div role="alert"><p>Settings could not be loaded. Try again.</p><Button onClick={onRetry}>Try Again</Button></div>
+        : <p role="status">Reading settings…</p>}
+    </main>
+  </MainWindowShell>;
+}
+
+function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: Omit<SettingsProps, "snapshot" | "onBack"> & { snapshot: SettingsSnapshot }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const [tokenError, setTokenError] = useState(false);
@@ -84,25 +102,6 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
   };
 
   return (
-    <MainWindowShell
-      className="dn-settings-shell"
-      surface="Settings"
-      navigation={
-        <Button size="compact" variant="utility" onClick={onBack}>
-          ← Back
-        </Button>
-      }
-    >
-      <main className="dn-settings-content">
-        <ActionFeedback feedback={feedback ?? null} />
-        <header className="dn-settings-heading">
-          <div>
-            <p className="dn-settings-eyebrow">Preferences</p>
-            <h1 className="dn-type-title-large">Settings</h1>
-          </div>
-          <p>Manage each part of DocNest independently.</p>
-        </header>
-
         <div className="dn-settings-groups dn-page-reveal">
           <Panel
             className="dn-settings-group"
@@ -283,7 +282,5 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
             ) : null}
           </Panel>
         </div>
-      </main>
-    </MainWindowShell>
   );
 }

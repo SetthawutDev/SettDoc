@@ -183,7 +183,7 @@ describe("UI-02 Project Details", () => {
       />,
     );
     expect(screen.getAllByText("Attention").length).toBeGreaterThan(0);
-    expect(screen.getByText("Sync completed with 1 issue")).toBeVisible();
+    expect(screen.getByText("Latest completed synchronization: Sync completed with 1 issue")).toBeVisible();
 
     rerender(
       <ProjectDetails

@@ -58,9 +58,7 @@ describe("Refactored loading surfaces", () => {
     expect(dialog).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(screen.getByText("Loading detailed progress…")).toBeVisible();
-    await act(async () => vi.advanceTimersByTime(449));
-    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
-    await act(async () => vi.advanceTimersByTime(1));
+    await act(async () => {});
     expect(screen.getByRole("dialog", { name: "Detailed Progress" })).toBe(dialog);
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     expect(dialog.querySelectorAll(".dn-page-reveal")).toHaveLength(1);

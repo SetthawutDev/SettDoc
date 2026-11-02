@@ -155,7 +155,7 @@ describe("UI-01 Dashboard", () => {
     renderWithFoundation(<Dashboard snapshot={stateSnapshot} onIntent={vi.fn()} />);
 
     expect(screen.queryByText("Conflict needs attention")).not.toBeInTheDocument();
-    expect(screen.getByText(/Yesterday at 1:20 PM · Synced/)).toBeVisible();
+    expect(screen.getByText(/Latest completed synchronization: Yesterday at 1:20 PM/)).toBeVisible();
     expect(screen.getByText("Not Synced")).toBeVisible();
     expect(screen.getByText("Attention")).toBeVisible();
     expect(screen.getByText("Project paused")).toBeVisible();

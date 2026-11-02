@@ -24,7 +24,7 @@ it.each(["Sync", "Sync All"])("keeps %s guarded during long-running progress upd
   const gate = deferred<DocNestDesktopSyncSnapshot>();
   const perform = vi.fn(() => gate.promise);
   const service = createDashboardLiveService({ getSnapshot: async () => dashboard, perform: vi.fn() }, { getSnapshot: async () => state, perform });
-  render(<DashboardController service={service} />); await act(async () => { vi.advanceTimersByTime(450); });
+  render(<DashboardController service={service} />); await act(async () => {});
   fireEvent.click(screen.getByRole("button", { name: label }));
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent(label === "Sync" ? "Start sync…" : "Sync all…");
@@ -44,7 +44,7 @@ it.each(["Sync", "Sync All"])("keeps %s guarded during long-running progress upd
   // Logical sync failure is returned as a snapshot, preserving REL-02 diagnostics.
   state = { ...idle, latestRun: { outcome: "failed", completedAt: "2026-10-29T10:00:00Z", mode: "incremental", counts: { successful: 0, skipped: 0, failed: 1 }, issueCount: 1, issues: [{ kind: "inaccessible" }], retryAvailable: true } };
   await act(async () => { gate.resolve(state); });
-  expect(screen.getByText("Sync failed with 1 issue")).toBeVisible();
+  expect(screen.getByText("Latest completed synchronization: Sync failed with 1 issue")).toBeVisible();
   expect(screen.getByText(/Check that the page is shared/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
   expect(status).toBeEmptyDOMElement();

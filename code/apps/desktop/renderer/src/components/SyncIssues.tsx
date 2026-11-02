@@ -22,7 +22,7 @@ export function MaintenanceAttention({ maintenance, ...actions }: RecoveryAction
   </Callout>;
 }
 
-export function SyncIssues({ run, compact = false, maintenance, coveredCodes = [], ...actions }: RecoveryActions & { run?: LatestRun; compact?: boolean; maintenance?: DocNestSyncMaintenance; coveredCodes?: readonly string[] }) {
+export function SyncIssues({ run, compact = false, historical = false, collapseHistory = false, maintenance, coveredCodes = [], ...actions }: RecoveryActions & { run?: LatestRun; compact?: boolean; historical?: boolean; collapseHistory?: boolean; maintenance?: DocNestSyncMaintenance; coveredCodes?: readonly string[] }) {
   if (!run || run.outcome === "success" || run.outcome === "canceled") return null;
   const original = run.issues?.length ? run.issues : [{ kind: "unknown" as const }];
   // Current maintenance has its own recovery surface; retain the stored evidence unchanged.
@@ -32,7 +32,7 @@ export function SyncIssues({ run, compact = false, maintenance, coveredCodes = [
   const count = Math.max(1, run.counts.failed, (run.issueCount ?? original.length) - (original.length - issues.length));
   const summary = run.outcome === "failed" ? `Sync failed with ${count} issue${count === 1 ? "" : "s"}`
     : `Sync completed with ${count} issue${count === 1 ? "" : "s"}`;
-  return <Callout title={summary} tone={run.outcome === "failed" ? "error" : "attention"}
+  const content = <Callout title={historical ? `Latest completed synchronization: ${summary}` : summary} tone={run.outcome === "failed" ? "error" : "attention"}
     action={<RecoveryAction issue={issues[0]} {...actions} />}>
     <p>{syncIssueRecovery(issues[0]).description}</p>
     {compact ? null : <details>
@@ -49,10 +49,11 @@ export function SyncIssues({ run, compact = false, maintenance, coveredCodes = [
       {count > issues.length ? <p>Showing {issues.length} of {count} issues.</p> : null}
     </details>}
   </Callout>;
+  return collapseHistory ? <details><summary>Latest completed synchronization issues</summary>{content}</details> : content;
 }
 
-export function SyncRecovery({ condition, run, maintenance, compact, ...actions }: RecoveryActions & {
-  condition: string; run?: LatestRun; maintenance?: DocNestSyncMaintenance; compact?: boolean;
+export function SyncRecovery({ condition, run, maintenance, compact, historical, collapseHistory, ...actions }: RecoveryActions & {
+  condition: string; run?: LatestRun; maintenance?: DocNestSyncMaintenance; compact?: boolean; historical?: boolean; collapseHistory?: boolean;
 }) {
   if (condition === "offline" || condition === "storageUnavailable") {
     const specificStorage = [...maintenance?.issues ?? [], ...run?.issues ?? []]
@@ -63,8 +64,8 @@ export function SyncRecovery({ condition, run, maintenance, compact, ...actions 
       : ["STORAGE_UNAVAILABLE", issue.code ?? "STORAGE_UNAVAILABLE"];
     return <><Callout title={condition === "offline" ? "Offline" : "Storage Unavailable"}
       action={<RecoveryAction issue={issue} {...actions} />}><p>{syncIssueRecovery(issue).description}</p></Callout>
-      <SyncIssues run={run} compact={compact} maintenance={maintenance} coveredCodes={coveredCodes} {...actions} /></>;
+      <SyncIssues historical={historical} collapseHistory={collapseHistory} run={run} compact={compact} maintenance={maintenance} coveredCodes={coveredCodes} {...actions} /></>;
   }
-  return <><SyncIssues run={run} maintenance={maintenance} compact={compact} {...actions} />
+  return <><SyncIssues historical={historical} collapseHistory={collapseHistory} run={run} maintenance={maintenance} compact={compact} {...actions} />
     <MaintenanceAttention maintenance={maintenance} {...actions} /></>;
 }
