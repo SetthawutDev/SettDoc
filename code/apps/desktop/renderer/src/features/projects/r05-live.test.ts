@@ -26,6 +26,25 @@ function harness(surface: "dashboard" | "details" | "progress") {
 }
 afterEach(() => vi.useRealTimers());
 
+it.each(["dashboard", "details", "progress"] as const)("%s carries current maintenance independently of historical success and clears it on recovery", async (surface) => {
+  vi.useFakeTimers();
+  const h = harness(surface);
+  const latestRun: NonNullable<DocNestDesktopSyncSnapshot["latestRun"]> = {
+    outcome: "success", completedAt: "2026-10-26T00:00:01Z", counts: { successful: 3, skipped: 0, failed: 0 }, retryAvailable: false,
+  };
+  h.setSync({ ...idle, latestRun, maintenance: { status: "unavailable", issues: [{ kind: "cleanup", scope: "maintenance", code: "STORAGE_UNAVAILABLE" }] } });
+  const listener = vi.fn(); const off = h.service.subscribe(listener);
+  const initial = await h.service.getSnapshot();
+  const projectState = (value: typeof initial) => "projects" in value ? value.projects[0] : value;
+  expect(projectState(initial)).toMatchObject({ maintenance: { status: "unavailable" }, latestRun: { outcome: "success", counts: { failed: 0 } } });
+  h.setSync({ ...idle, latestRun, maintenance: null });
+  await vi.advanceTimersByTimeAsync(1000);
+  const recovered = projectState(listener.mock.calls.at(-1)![0].snapshot);
+  expect(recovered.maintenance).toBeUndefined();
+  expect(recovered.latestRun?.outcome).toBe("success");
+  off();
+});
+
 it.each(["dashboard", "details", "progress"] as const)("%s observes idle → scheduled run → terminal and condition changes until unsubscription", async (surface) => {
   vi.useFakeTimers();
   const h = harness(surface);

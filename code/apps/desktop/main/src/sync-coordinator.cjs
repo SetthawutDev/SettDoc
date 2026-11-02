@@ -5,8 +5,9 @@ const { selectSyncMode } = require("../../../../packages/sync-core/src/sync-poli
 const { SyncScheduler } = require("../../../../packages/sync-core/src/sync-scheduler.cjs");
 const { SettingsRepository } = require("../../../../packages/storage/src/settings-repository.cjs");
 const { LatestRunRepository } = require("../../../../packages/storage/src/latest-run-repository.cjs");
-const { issuesFromResult } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
+const { issuesFromResult, issueFromError } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
 const { createSyncRuntime } = require("./sync-runtime.cjs");
+const { readSyncSchedule } = require("./sync-schedule.cjs");
 
 function createDesktopSyncCoordinator(options = {}) {
   if (typeof options.stateDirectory !== "string" || !options.stateDirectory) {
@@ -18,6 +19,19 @@ function createDesktopSyncCoordinator(options = {}) {
   let initialization;
   const activeRuns = new Map();
   const latestRuns = new Map();
+  // Current maintenance observations never replace completed synchronization history.
+  const maintenanceStates = new Map();
+  function recordCleanupStatus(projectKey, status) {
+    const pendingCount = status.pendingCount;
+    const missingPageCount = status.missingPageCount ?? 0;
+    if (pendingCount > 0 || missingPageCount > 0) {
+      maintenanceStates.set(projectKey, { status: "pending", pendingCount, missingPageCount,
+        issues: [{ kind: "cleanup", scope: "maintenance" }] });
+    } else maintenanceStates.delete(projectKey);
+  }
+  function recordCleanupError(projectKey, error) {
+    maintenanceStates.set(projectKey, { status: "unavailable", issues: [issueFromError(error, "maintenance")] });
+  }
   let storageChanging = false;
   let shuttingDown = false;
   let running = false;
@@ -81,34 +95,35 @@ function createDesktopSyncCoordinator(options = {}) {
             },
           });
           let outcome = controller.signal.aborted ? "canceled" : result.outcome;
-          let removalFailures = 0;
           let cleanupComplete = true;
           if (typeof runtime.finishCleanup === "function" && !controller.signal.aborted) {
             try {
               const cleanup = outcome === "success"
                 ? await runtime.finishCleanup(projectKey, controller.signal)
                 : await runtime.getCleanupStatus(projectKey);
+              recordCleanupStatus(projectKey, cleanup);
               if (cleanup.pendingCount > 0) {
                 cleanupComplete = false;
                 if (outcome === "success") outcome = "partial_success";
-                removalFailures += cleanup.pendingCount;
               }
-            } catch {
+            } catch (error) {
+              recordCleanupError(projectKey, error);
               cleanupComplete = false;
               if (outcome === "success") outcome = "partial_success";
-              removalFailures += 1;
             }
           } else if ((result.mode ?? mode) === "full" && outcome === "success") {
+            let pendingRemovals = 0;
             for (const candidate of result.removalCandidates ?? []) {
               if (controller.signal.aborted) { outcome = "canceled"; break; }
               try {
                 const removal = await runtime.applyRemovalCandidate(projectKey, candidate);
-                if (removal?.status !== "removed") { outcome = "partial_success"; removalFailures += 1; }
+                if (removal?.status !== "removed") { outcome = "partial_success"; pendingRemovals += 1; }
               } catch {
                 outcome = "partial_success";
-                removalFailures += 1;
+                pendingRemovals += 1;
               }
             }
+            recordCleanupStatus(projectKey, { pendingCount: pendingRemovals });
           }
           // Complete a new page only after Full cleanup has archived the
           // confirmed-absent page that previously owned its destination.
@@ -116,7 +131,6 @@ function createDesktopSyncCoordinator(options = {}) {
           const deferred = result.deferredPageIds ?? [];
           if (deferred.length > 0) {
             const resolved = new Map(result.pages.map((page) => [page.pageId, page]));
-            let additionalFailures = 0;
             if (outcome === "success" && cleanupComplete && !controller.signal.aborted
               && typeof runtime.finishCleanup === "function") {
               try {
@@ -129,8 +143,7 @@ function createDesktopSyncCoordinator(options = {}) {
                 });
                 for (const pageId of deferred) {
                   const page = followup.pages.find((item) => item.pageId === pageId);
-                  resolved.set(pageId, page || { pageId, status: "failed", classification: "failed" });
-                  if (!page) additionalFailures += 1;
+                  resolved.set(pageId, page || { pageId, status: "pending", classification: "pending" });
                 }
                 result = {
                   ...result,
@@ -150,27 +163,34 @@ function createDesktopSyncCoordinator(options = {}) {
                 if (followup.outcome !== "success") {
                   outcome = followup.outcome === "canceled" ? "canceled" : "partial_success";
                 }
-              } catch {
-                additionalFailures += deferred.length;
+              } catch (error) {
+                result = { ...result, issues: [...issuesFromResult(result), issueFromError(error)].slice(0, 5) };
                 outcome = controller.signal.aborted ? "canceled" : "partial_success";
               }
             } else {
-              additionalFailures += deferred.length;
               if (outcome === "success") outcome = "partial_success";
             }
             for (const pageId of deferred) {
               if (!resolved.has(pageId)) {
-                resolved.set(pageId, { pageId, status: "failed", classification: "failed" });
+                resolved.set(pageId, { pageId, status: "pending", classification: "pending" });
               }
             }
             result = { ...result, pages: [...resolved.values()] };
-            removalFailures += additionalFailures;
+            const missingPageCount = deferred.filter((id) => resolved.get(id)?.status === "pending").length;
+            if (missingPageCount > 0) {
+              const maintenance = maintenanceStates.get(projectKey);
+              if (maintenance?.status !== "unavailable") {
+                recordCleanupStatus(projectKey, { pendingCount: maintenance?.pendingCount ?? 0, missingPageCount });
+              }
+              if (outcome === "success") outcome = "partial_success";
+            }
           }
           if (controller.signal.aborted) outcome = "canceled";
+          if (outcome === "success" && maintenanceStates.has(projectKey)) outcome = "partial_success";
           const { deferredPageIds: _deferredPageIds, ...publicResult } = result;
           finalResult = { ...publicResult,
-            ...(removalFailures > 0 ? { summary: { ...result.summary, failed: (result.summary?.failed ?? 0) + removalFailures } } : {}),
-            ...(removalFailures > 0 ? { issues: [{ kind: "cleanup" }, ...issuesFromResult({ ...result, outcome })].slice(0, 5) } : {}),
+            ...(maintenanceStates.has(projectKey) ? { issues: [...maintenanceStates.get(projectKey).issues,
+              ...issuesFromResult({ ...result, outcome })].slice(0, 5) } : {}),
             mode: result.mode ?? activeRuns.get(projectKey)?.mode ?? mode, outcome, removalCandidates: [], startedAt, completedAt: new Date().toISOString() };
         } catch (error) {
           runError = controller.signal.aborted ? undefined : error;
@@ -179,7 +199,8 @@ function createDesktopSyncCoordinator(options = {}) {
             outcome: controller.signal.aborted ? "canceled" : "failed",
             startedAt,
             completedAt: new Date().toISOString(),
-            summary: { failed: 1 },
+            summary: { failed: 0 },
+            issues: controller.signal.aborted ? [] : [issueFromError(error)],
             removalCandidates: [],
           };
         }
@@ -196,8 +217,8 @@ function createDesktopSyncCoordinator(options = {}) {
       }
     });
     activeRuns.set(projectKey, {
-      controller, promise, mode, cancelRequested: false, startedAt,
-      progress: { stage: mode === "incremental" ? "Synchronizing pages…" : "Discovering pages…" },
+      controller, promise, mode: routine ? null : mode, cancelRequested: false, startedAt,
+      progress: { stage: routine ? "Determining synchronization mode…" : mode === "incremental" ? "Synchronizing pages…" : "Discovering pages…" },
     });
     return promise;
   }
@@ -255,20 +276,10 @@ function createDesktopSyncCoordinator(options = {}) {
         if (!storageChanging) await runtime.recoverStartup?.();
         if (!storageChanging && typeof runtime.getCleanupStatus === "function") {
           for (const project of settings.projects) {
-            let pendingCount;
             try {
               const status = await runtime.getCleanupStatus(project.rootPageId);
-              pendingCount = status.pendingCount + (status.missingPageCount ?? 0);
-            } catch { pendingCount = 1; }
-            if (pendingCount > 0) {
-              const prior = latestRuns.get(project.rootPageId);
-              const now = new Date().toISOString();
-              const attention = { ...prior, issues: [{ kind: "cleanup" }], mode: prior?.mode ?? "full", outcome: "partial_success",
-                startedAt: prior?.startedAt ?? now, completedAt: prior?.completedAt ?? now,
-                summary: { ...prior?.summary, failed: Math.max(prior?.summary?.failed ?? 0, pendingCount) }, removalCandidates: [] };
-              latestRuns.set(project.rootPageId, attention);
-              await latestRunRepository.set(project.rootPageId, attention);
-            }
+              recordCleanupStatus(project.rootPageId, status);
+            } catch (error) { recordCleanupError(project.rootPageId, error); }
           }
         }
       })();
@@ -310,6 +321,7 @@ function createDesktopSyncCoordinator(options = {}) {
       })();
       return shutdownPromise;
     },
+    getScheduleSnapshot: () => shuttingDown ? Promise.resolve(null) : trackOperation(() => readSyncSchedule(scheduler, activeRuns)),
     evaluate: () => shuttingDown ? Promise.reject(shutdownError()) : scheduler.evaluate(),
     async whenIdle() {
       await scheduler.whenIdle();
@@ -340,6 +352,7 @@ function createDesktopSyncCoordinator(options = {}) {
         startedAt: active?.startedAt ?? null,
         progress: active ? { ...active.progress, ...(active.cancelRequested ? { stage: "Canceling…" } : {}) } : null,
         latestResult: latestRuns.get(projectKey) ?? null,
+        maintenance: maintenanceStates.has(projectKey) ? structuredClone(maintenanceStates.get(projectKey)) : null,
       };
     },
     cancelProject(projectKey) {
@@ -358,6 +371,7 @@ function createDesktopSyncCoordinator(options = {}) {
         if (projectKey && !await repository.getProject(projectKey)) {
           await latestRunRepository.remove(projectKey);
           latestRuns.delete(projectKey);
+          maintenanceStates.delete(projectKey);
         }
         return operation();
       });
@@ -421,6 +435,7 @@ function createDesktopSyncCoordinator(options = {}) {
         removed = true;
         removedProjects.add(projectKey);
         latestRuns.delete(projectKey);
+        maintenanceStates.delete(projectKey);
         await latestRunRepository.remove(projectKey);
         return result;
       } finally {

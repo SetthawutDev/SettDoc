@@ -328,7 +328,7 @@ test("a later pagination failure cannot be reported as complete", async () => {
 
   await assert.rejects(
     readerFor(fakeApi({ responses }).api).readPage("page-1"),
-    (error) => error.code === "upstream_failure" && error.incomplete === true,
+    (error) => error.code === "network_failure" && error.incomplete === true,
   );
 });
 

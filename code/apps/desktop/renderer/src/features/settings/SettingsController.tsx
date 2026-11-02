@@ -1,4 +1,4 @@
-import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess } from "../../services";
+import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions } from "../../services";
 import { LoadFeedback } from "../../components";
 import { Settings } from "./Settings";
 import type { SettingsIntent, SettingsService } from "./settings.types";
@@ -24,7 +24,7 @@ export function SettingsController({ onBack, service, onStorageSelected }: Setti
         tokenAccepted = result.connection.status === "connected" && result.connection.validation === "idle";
       }
       if (intent.type === "changeStorageLocation") await onStorageSelected?.();
-    }, actionSuccess[intent.type]);
+    }, actionSuccess[intent.type], actionFeedbackOptions(intent));
     if (!completed) return false;
     if (intent.type === "validateToken") return tokenAccepted;
     return true;

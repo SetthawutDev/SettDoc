@@ -1,0 +1,8 @@
+.dn-sync-action { position: relative; display: inline-flex; flex-shrink: 0; }
+.dn-sync-action:has(.dn-sync-action__chevron) > .dn-button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.dn-sync-action > .dn-button.dn-sync-action__chevron[data-variant="primary"] { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-color: rgb(255 255 255 / 20%); padding-inline: 6px; min-width: 24px; }
+.dn-sync-action__menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); width: max-content; min-width: 176px; display: grid; padding: 4px; border: 1px solid var(--dn-color-border); border-radius: 6px; background: var(--dn-color-surface); box-shadow: 0 6px 18px rgb(0 0 0 / 25%); }
+.dn-sync-action__menu > button { border: 0; border-radius: 4px; padding: 6px 8px; text-align: left; font: inherit; color: var(--dn-color-text-primary); background: transparent; cursor: pointer; }
+.dn-sync-action__menu > button:hover, .dn-sync-action__menu > button:focus-visible { background: var(--dn-color-surface-hover); outline: 2px solid var(--dn-color-primary); outline-offset: -2px; }
+
+.dn-sync-action__menu[data-placement="above"] { top: auto; bottom: calc(100% + 4px); }

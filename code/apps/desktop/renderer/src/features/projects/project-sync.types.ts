@@ -1,6 +1,9 @@
+import type { SyncMode } from "./sync-mode";
+
 export type ProjectActivity = "idle" | "queued" | "syncing" | "canceling";
 
 export interface LiveProjectSyncSnapshot {
+  maintenance?: DocNestSyncMaintenance;
   activity: DocNestDesktopSyncSnapshot["activity"];
   latestRun?: LatestRun;
   progress?: ProjectProgress;
@@ -24,6 +27,8 @@ export interface PageCounts {
 }
 
 export interface LatestRun {
+  startedAt?: string;
+  mode?: SyncMode;
   outcome: RunOutcome;
   when: string;
   counts: PageCounts;

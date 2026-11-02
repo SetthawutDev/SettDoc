@@ -1,9 +1,9 @@
+import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus, presentRunOutcome } from "../projects";
-import { SyncIssues } from "../../components/SyncIssues";
+import { SyncRecovery } from "../../components/SyncIssues";
 import { interactionKey } from "../../services";
 import {
   Button,
-  Callout,
   Panel,
   PathRow,
   ProgressBlock,
@@ -21,39 +21,9 @@ function Attention({
   project: DashboardProject;
   onIntent: (intent: DashboardIntent) => void;
 }) {
-  if (project.condition === "storageUnavailable") {
-    return (
-      <Callout
-        title="Storage Unavailable"
-        action={
-          <Button size="compact" onClick={() => onIntent({ type: "openSettings" })}>
-            Open Settings
-          </Button>
-        }
-      >
-        Reconnect the configured volume to resume synchronization. The last known path is
-        retained.
-      </Callout>
-    );
-  }
-
-  if (project.condition === "offline") {
-    return (
-      <Callout
-        title="Offline"
-        action={
-          <Button size="compact" onClick={() => onIntent({ type: "openSettings" })}>
-            Open Settings
-          </Button>
-        }
-      >
-        Synchronization will resume when the connection is available. Local files remain
-        accessible.
-      </Callout>
-    );
-  }
-
-  return <SyncIssues run={project.latestRun} compact />;
+  return <SyncRecovery condition={project.condition} run={project.latestRun} maintenance={project.maintenance} compact
+    onOpenSettings={() => onIntent({ type: "openSettings" })}
+    onOpenFolder={() => onIntent({ type: "openFolder", projectKey: project.key })} />;
 }
 
 function LatestRunSummary({ project }: { project: DashboardProject }) {
@@ -66,7 +36,7 @@ function LatestRunSummary({ project }: { project: DashboardProject }) {
 
   return (
     <span className="dn-dashboard-card__summary">
-      Last sync: {when} · {label} · {counts.successful} successful, {counts.skipped} skipped,
+      Last sync: {when} · {label} · {syncModeLabel(project.latestRun.mode) ? `${syncModeLabel(project.latestRun.mode)} · ` : ""} {counts.successful} successful, {counts.skipped} skipped,
       {" "}
       {counts.failed} failed
     </span>
@@ -86,13 +56,13 @@ export function ProjectCard({
   const isActive = project.activity === "queued" || project.activity === "syncing";
   const isCanceling = project.activity === "canceling";
   const syncUnavailable =
-    busy("syncProject") || busy("retryProject") || pending.has(":syncAll") ||
+    busy("syncProject") || busy("retryProject") || busy("pauseProject") || busy("resumeProject") || pending.has(":syncAll") ||
     isActive ||
     isCanceling ||
     project.condition === "storageUnavailable" ||
     project.condition === "offline" ||
     project.condition === "pausedProject" ||
-    project.condition === "pausedGlobally";
+    Boolean(project.projectPaused);
 
   return (
     <Panel
@@ -142,9 +112,12 @@ export function ProjectCard({
 
       <div className="dn-dashboard-card__footer">
         <LatestRunSummary project={project} />
-        {project.latestRun?.retryAvailable && syncUnavailable ? <span>Retry unavailable while a sync request is pending or the project needs attention. Check the project status above.</span> : null}
+        {project.latestRun?.retryAvailable && syncUnavailable ? <span>{project.projectPaused || project.condition === "pausedProject"
+          ? "Resume this project before retrying." : isActive || isCanceling ? "Wait for the active sync to finish before retrying."
+          : project.condition === "offline" ? "Reconnect Notion in Settings before retrying." : project.condition === "storageUnavailable"
+          ? "Restore access to the storage location before retrying." : "Wait for the pending request to finish before retrying."}</span> : null}
         <div className="dn-dashboard-card__actions">
-          {project.condition === "pausedProject" ? (
+          {project.projectPaused || project.condition === "pausedProject" ? (
             <Button
               size="compact"
               disabled={busy("resumeProject")}
@@ -203,10 +176,10 @@ export function ProjectCard({
           <SyncAction
             disabled={syncUnavailable}
             pending={busy("syncProject")}
-            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : project.condition === "pausedProject" ? "the project is paused" : project.condition === "pausedGlobally" ? "automatic work is paused in Settings" : project.condition === "offline" ? "the connection is offline" : project.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
+            unavailableReason={syncUnavailable ? `Sync unavailable: ${isActive || isCanceling ? "a sync is already active" : project.condition === "pausedProject" || project.projectPaused ? "the project is paused" : project.condition === "offline" ? "the connection is offline" : project.condition === "storageUnavailable" ? "storage is unavailable" : "a request is pending"}.` : undefined}
             label="Sync"
-            onSync={() =>
-              onIntent({ type: "syncProject", projectKey: project.key })
+            onSync={(mode) =>
+              onIntent({ type: "syncProject", projectKey: project.key, ...(mode ? { mode } : {}) })
             }
           />
         </div>

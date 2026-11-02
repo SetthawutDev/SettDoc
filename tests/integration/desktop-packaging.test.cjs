@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
-const { prepareStage, buildHelper, builderConfiguration, stage, architectures, targetArchitecture } = require("../../code/apps/desktop/packaging/build.cjs");
+const { prepareStage, buildHelper, builderConfiguration, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("../../code/apps/desktop/packaging/build.cjs");
 const { verifyTree, filesIn } = require("../../code/apps/desktop/packaging/verify.cjs");
 const { resolvePackagedHelper } = require("../../code/apps/desktop/main/src/packaged-helper.cjs");
 const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
@@ -14,6 +14,7 @@ const { createMainWindowOwner } = require("../../code/apps/desktop/main/src/main
 test("production stage is generated from source and contains closed runtime dependencies", async () => {
   await prepareStage(); await verifyTree(stage);
   const files = await filesIn(stage);
+  for (const name of cliModules) assert.ok(files.includes(`apps/cli/src/${name}`));
   assert.ok(files.every((name) => !/node_modules|tests\/|agents\/|views\/|\.env|native\//.test(name)));
   for (const name of ["package-stage", "release", "build/native"]) {
     execFileSync("git", ["check-ignore", `code/apps/desktop/${name}/fixture`]);
@@ -26,6 +27,10 @@ test("local configuration uses explicit non-release identity, version and extern
     assert.ok(config.artifactName.includes(require("../../code/apps/desktop/package.json").version));
     assert.ok(config.extraResources[0].from.includes(`/native/${arch}/`));
     assert.equal(config.extraResources[0].to, "native/docnest-safe-filesystem");
+    assert.equal(config.extraResources[1].to, "bin/docnest");
+    assert.ok(config.files.includes("apps/cli/src/*.cjs"));
+    assert.equal(config.mac.minimumSystemVersion, minimumMacOSVersion);
+    assert.equal(typeof config.afterPack, "function");
     assert.equal(config.mac.identity, null); assert.equal(config.mac.notarize, false); assert.equal(config.publish, null);
     assert.deepEqual(config.mac.binaries, ["Contents/Resources/native/docnest-safe-filesystem"]);
   }
@@ -36,7 +41,18 @@ test("helpers are executable thin binaries built for both requested architecture
     const helper = await buildHelper(arch);
     await fs.access(helper, require("node:fs").constants.X_OK);
     assert.equal(execFileSync("/usr/bin/lipo", ["-archs", helper], { encoding: "utf8" }).trim(), architectures[arch]);
+    assert.equal(/\bminos\s+(\S+)/.exec(execFileSync("/usr/bin/otool", ["-l", helper], { encoding: "utf8" }))?.[1], minimumMacOSVersion);
   }
+});
+test("CLI stage verification rejects absent dynamically selected services and missing CLI modules", async (t) => {
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-cli-stage-"));
+  t.after(() => fs.rm(temporary, { recursive: true, force: true }));
+  await fs.cp(stage, temporary, { recursive: true });
+  await fs.unlink(path.join(temporary, "packages/storage/src/keyword-search.cjs"));
+  await assert.rejects(verifyTree(temporary));
+  await fs.copyFile(path.join(stage, "packages/storage/src/keyword-search.cjs"), path.join(temporary, "packages/storage/src/keyword-search.cjs"));
+  await fs.unlink(path.join(temporary, "apps/cli/src/output.cjs"));
+  await assert.rejects(verifyTree(temporary));
 });
 test("installed helper resolution fails closed without creating development native output", async (t) => {
   const temporary = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-helper-resolution-")));

@@ -1,3 +1,4 @@
+import type { SyncMode } from "../projects/sync-mode";
 import type { FrontendService, SnapshotChangedEvent } from "../../services";
 import type {
   LatestRun,
@@ -7,8 +8,11 @@ import type {
 } from "../projects";
 
 export interface DetailedProgressSnapshot {
+  projectKey?: string;
+  maintenance?: DocNestSyncMaintenance;
   projectName: string;
   activity: ProjectActivity;
+  activeMode?: SyncMode | null;
   condition: ProjectCondition;
   projectPaused?: boolean;
   elapsedTime: string;
@@ -17,7 +21,7 @@ export interface DetailedProgressSnapshot {
   cancelable?: boolean;
 }
 
-export type DetailedProgressIntent = { type: "cancelRun" } | { type: "retryRun" };
+export type DetailedProgressIntent = { type: "cancelRun" } | { type: "retryRun" } | { type: "resumeProject" } | { type: "openFolder" };
 
 export type DetailedProgressEvent = SnapshotChangedEvent<DetailedProgressSnapshot>;
 

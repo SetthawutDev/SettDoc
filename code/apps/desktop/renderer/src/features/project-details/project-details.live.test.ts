@@ -140,7 +140,7 @@ describe("createProjectDetailsLiveService", () => {
 
     expect(listener).toHaveBeenCalledWith({
       type: "snapshotChanged",
-      snapshot: { ...mapDesktopProjectDetailsSnapshot(updatedSnapshot), cancelable: false },
+      snapshot: { ...mapDesktopProjectDetailsSnapshot(updatedSnapshot), activeMode: null, cancelable: false },
     });
   });
 
@@ -220,7 +220,7 @@ describe("createProjectDetailsLiveService", () => {
 
     expect(listener.mock.calls[1][0].snapshot).toMatchObject({
       activity: "idle",
-      cancelable: false,
+      activeMode: null, cancelable: false,
       latestRun: { outcome: "success" },
     });
   });
@@ -276,7 +276,7 @@ describe("createProjectDetailsLiveService", () => {
    expect(listener).toHaveBeenCalledOnce();
    expect(listener.mock.calls[0][0].snapshot).toMatchObject({
      activity: "canceling",
-     cancelable: false,
+     activeMode: "full", cancelable: false,
      progress: { kind: "indeterminate", stage: "Canceling…" },
    });
  });
@@ -305,7 +305,7 @@ describe("createProjectDetailsLiveService", () => {
    });
    resolvePerform(idleSyncSnapshot);
    await pending;
-   expect(listener.mock.calls[1][0].snapshot).toMatchObject({ activity: "idle", cancelable: false });
+   expect(listener.mock.calls[1][0].snapshot).toMatchObject({ activity: "idle", activeMode: null, cancelable: false });
    expect(api.getSnapshot).toHaveBeenCalledTimes(2);
    expect(syncApi.getSnapshot).toHaveBeenCalledTimes(2);
    expect(api.perform).not.toHaveBeenCalled();

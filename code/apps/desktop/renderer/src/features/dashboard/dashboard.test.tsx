@@ -25,7 +25,7 @@ describe("UI-01 Dashboard", () => {
       "Design Operations",
       "Marketing Knowledge Base",
     ]);
-    expect(screen.getByText("Syncing")).toHaveAttribute("data-tone", "active");
+    expect(screen.getByText("Determining mode…")).toHaveAttribute("data-tone", "active");
     expect(screen.getByText("Synced")).toBeVisible();
     expect(screen.getByText("Failed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Add Project" })).toBeVisible();

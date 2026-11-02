@@ -16,9 +16,10 @@ const RETRYABLE_CODES = new Set([
 ]);
 const INACCESSIBLE_CODES = new Set([
   "object_not_found",
-  "unauthorized",
   "restricted_resource",
 ]);
+const NETWORK_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ENOTFOUND",
+  "ENETUNREACH", "EHOSTUNREACH", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
 const PAGE_BOUNDARY_BLOCKS = new Set(["child_page", "child_database"]);
 
 class NotionReaderError extends Error {
@@ -67,27 +68,36 @@ function assertNotCanceled(signal, stage) {
 
 function classifyUpstreamError(error, stage) {
   if (error instanceof NotionReaderError) return error;
-  if (error instanceof TypeError) {
+  if (error instanceof SyntaxError) {
     return new NotionReaderError("malformed_response", "Notion returned malformed data.", {
       stage,
     });
   }
   const status = Number.isInteger(error?.status) ? error.status : null;
   const code = typeof error?.code === "string" ? error.code : null;
-  if (status === 429 || code === "rate_limited") {
+  if (status === 401 || code === "unauthorized") {
+    return new NotionReaderError("authentication_required", "The Notion connection needs authentication.", { stage });
+  }
+  if (status === 429 || status === 529 || code === "rate_limited") {
     return new NotionReaderError("rate_limited", "Notion rate limited the request.", {
-      retryable: error.retryHandled !== true,
+      retryable: !(error instanceof TypeError) && error.retryHandled !== true,
       stage,
     });
   }
-  if ([401, 403, 404].includes(status) || INACCESSIBLE_CODES.has(code)) {
+  if ([403, 404].includes(status) || INACCESSIBLE_CODES.has(code)) {
     return new NotionReaderError("inaccessible", "The requested Notion content is inaccessible.", {
       stage,
     });
   }
-  const retryable = (status !== null && status >= 500)
+  // Preserve existing retry eligibility, including TypeErrors previously treated as malformed.
+  const retryable = !(error instanceof TypeError) && ((status !== null && status >= 500)
     || RETRYABLE_CODES.has(code)
-    || RETRYABLE_CODES.has(error?.cause?.code);
+    || RETRYABLE_CODES.has(error?.cause?.code));
+  if (NETWORK_CODES.has(code) || NETWORK_CODES.has(error?.cause?.code)) {
+    return new NotionReaderError("network_failure", "The Notion connection was interrupted.", {
+      retryable: retryable && error?.retryHandled !== true, stage,
+    });
+  }
   return new NotionReaderError("upstream_failure", "A Notion read request failed.", {
     retryable: retryable && error?.retryHandled !== true,
     stage,

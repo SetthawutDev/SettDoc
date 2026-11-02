@@ -3,6 +3,7 @@
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { SYNC_SCHEDULE_IPC_CHANNEL } = require("../../../../packages/shared-contracts/src/desktop-sync-schedule.cjs");
 const { app, clipboard, ipcMain, shell } = require("electron");
 const {
   DASHBOARD_IPC_CHANNELS,
@@ -65,6 +66,12 @@ function registerDashboardIpc({ syncCoordinator, runtime } = {}) {
   }
 
   ipcMain.handle(DASHBOARD_IPC_CHANNELS.get, () => getSnapshot());
+  ipcMain.handle(SYNC_SCHEDULE_IPC_CHANNEL, async () => {
+    const settings = await repository.load();
+    if (settings.connection.status !== "connected" || settings.mainFolder === null
+      || !await isWritableDirectory(settings.mainFolder) || !syncCoordinator) return null;
+    return syncCoordinator.getScheduleSnapshot();
+  });
   ipcMain.handle(DASHBOARD_IPC_CHANNELS.perform, async (_event, input) => {
     const command = validateDashboardCommand(input);
 

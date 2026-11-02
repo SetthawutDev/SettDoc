@@ -3,6 +3,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("docnest", {
+  syncSchedule: {
+    getSnapshot: () => ipcRenderer.invoke("docnest:sync-schedule:get"),
+  },
   lifecycle: {
     getSnapshot: () => ipcRenderer.invoke("docnest:lifecycle:get"),
     perform: (command) => ipcRenderer.invoke("docnest:lifecycle:perform", command),

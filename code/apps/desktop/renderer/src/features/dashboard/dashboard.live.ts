@@ -1,3 +1,6 @@
+import { canManuallySyncDashboard, canManuallySyncProject } from "./manual-sync";
+import { assertSyncCommandAccepted, SyncCommandRejection } from "../../services/sync-recovery";
+import { observeSyncCompletion, type SyncCompletionObserver } from "../../services/sync-feedback";
 import type {
   DashboardIntent,
   DashboardService,
@@ -103,7 +106,9 @@ export function createDashboardLiveService(
         return {
           ...project,
           activity: sync.activity,
+          ...(sync.maintenance ? { maintenance: sync.maintenance } : {}),
           cancelable: sync.cancelable,
+          activeMode: sync.activeMode,
           condition: resolveLiveProjectCondition({
             storage: snapshot.storage,
             connection: snapshot.connection,
@@ -134,6 +139,7 @@ export function createDashboardLiveService(
           ? {
               ...project,
               activity: "syncing",
+              activeMode: null,
               cancelable: true,
               progress: { kind: "indeterminate", stage: "Synchronizing…" },
             }
@@ -143,9 +149,9 @@ export function createDashboardLiveService(
     if (cachedSnapshot) emitSnapshot();
   }
 
-  async function performIntent(intent: DashboardIntent) {
+  async function performIntent(intent: DashboardIntent, onSyncCompleted?: SyncCompletionObserver) {
     if (intent.type === "cancelRun") {
-      await syncApi.perform({ type: "cancelProject", projectKey: intent.projectKey });
+      assertSyncCommandAccepted(await syncApi.perform({ type: "cancelProject", projectKey: intent.projectKey }));
       await loadSnapshot();
       if (cachedSnapshot) emitSnapshot();
       return;
@@ -153,13 +159,17 @@ export function createDashboardLiveService(
 
     if (intent.type === "syncProject" || intent.type === "retryProject") {
       if (cachedSnapshot === null) await loadSnapshot();
+      const project = cachedSnapshot?.projects.find((item) => item.key === intent.projectKey);
+      if (!cachedSnapshot || !canManuallySyncDashboard(cachedSnapshot) || !project || !canManuallySyncProject(project)) return;
       emitProjectSyncing(intent.projectKey);
-      await syncApi.perform(intent.type === "retryProject"
+      const result = await syncApi.perform(intent.type === "retryProject"
         ? { type: "retryProject", projectKey: intent.projectKey }
-        : {
+        : intent.mode ? { type: "runProject", projectKey: intent.projectKey, mode: intent.mode } : {
             type: "requestSync",
             projectKey: intent.projectKey,
           });
+      assertSyncCommandAccepted(result);
+      observeSyncCompletion(result, onSyncCompleted);
       await loadSnapshot();
       if (cachedSnapshot) emitSnapshot();
       return;
@@ -170,22 +180,31 @@ export function createDashboardLiveService(
         await loadSnapshot();
       }
       const currentSnapshot = cachedSnapshot!;
+      if (!canManuallySyncDashboard(currentSnapshot)) return;
       const projectKeys = currentSnapshot.projects
-        .filter((project) => project.activity === "idle" && project.condition === "normal")
+        .filter(canManuallySyncProject)
         .map((project) => project.key);
+      let rejection: SyncCommandRejection | undefined;
       for (const projectKey of projectKeys) {
         const project = cachedSnapshot?.projects.find((item) => item.key === projectKey);
-        if (!project || project.activity !== "idle" || project.condition !== "normal" || pendingControls.has(`${projectKey}:run`)) continue;
+        if (!cachedSnapshot || !canManuallySyncDashboard(cachedSnapshot)) break;
+        if (!project || !canManuallySyncProject(project) || pendingControls.has(`${projectKey}:run`)) continue;
         emitProjectSyncing(projectKey);
-        await syncApi.perform({
+        const result = await syncApi.perform({
           type: "requestSync",
           projectKey,
         });
-        await loadSnapshot();
-        if (cachedSnapshot) emitSnapshot();
+        try { assertSyncCommandAccepted(result); observeSyncCompletion(result, onSyncCompleted); }
+        catch (error) {
+          if (!(error instanceof SyncCommandRejection)) throw error;
+          rejection ??= error;
+        }
+        try { await loadSnapshot(); if (cachedSnapshot) emitSnapshot(); }
+        catch (error) { throw rejection ?? error; }
       }
-      await loadSnapshot();
-      if (cachedSnapshot) emitSnapshot();
+      try { await loadSnapshot(); if (cachedSnapshot) emitSnapshot(); }
+      catch (error) { throw rejection ?? error; }
+      if (rejection) throw rejection;
       return;
     }
 
@@ -203,11 +222,11 @@ export function createDashboardLiveService(
       return loadSnapshot();
     },
 
-    async perform(intent) {
+    async perform(intent, onSyncCompleted) {
       const controlKey = intent.type === "cancelRun" || intent.type === "retryProject" || intent.type === "syncProject" || intent.type === "syncAll" ? ("projectKey" in intent ? `${intent.projectKey}:${intent.type === "cancelRun" ? "cancel" : "run"}` : "syncAll") : null;
-      if (controlKey !== null && (pendingControls.has(controlKey) || (intent.type === "syncProject" && pendingControls.has("syncAll")))) return;
+      if (controlKey !== null && (pendingControls.has(controlKey) || ((intent.type === "syncProject" || intent.type === "retryProject") && pendingControls.has("syncAll")))) return;
       if (controlKey !== null) pendingControls.add(controlKey);
-      try { await performIntent(intent); }
+      try { await performIntent(intent, onSyncCompleted); }
       catch (error) {
         try { await loadSnapshot(); emitSnapshot(); } catch { /* Retain known state until refresh succeeds. */ }
         throw error;

@@ -1,4 +1,6 @@
-import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess } from "../../services";
+import { useEffect } from "react";
+import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions, type Interaction } from "../../services";
+import { syncFeedbackAttempt } from "../../services/sync-feedback";
 import { LoadFeedback } from "../../components";
 import { ProjectDetails } from "./ProjectDetails";
 import type { ProjectDetailsService } from "./project-details.types";
@@ -8,23 +10,33 @@ export function ProjectDetailsController({
   service,
   onRemoveProject,
   onViewProgress,
+  onOpenSettings,
+  interaction,
 }: {
   onBack: () => void;
   service: ProjectDetailsService;
   onRemoveProject?: (projectKey: string) => void;
   onViewProgress?: (projectKey: string) => void;
+  onOpenSettings?: () => void;
+  interaction?: Interaction;
 }) {
   const { snapshot, error, retry } = useFrontendState(service);
-  const actions = useInteraction();
+  const localActions = useInteraction();
+  const actions = interaction ?? localActions;
+  useEffect(() => {
+    if (snapshot) actions.reconcileSync([snapshot]);
+  }, [snapshot, actions.reconcileSync, actions.feedback]);
 
   if (!snapshot) return <LoadFeedback error={error} retry={retry} label="project" />;
+  const prefix = `${snapshot.projectKey}/`;
 
   return (
     <ProjectDetails
       snapshot={snapshot}
-      pending={actions.pending}
-      feedback={actions.feedback}
+      pending={new Set([...actions.pending].filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)))}
+      feedback={actions.feedbackOwner?.startsWith(prefix) ? actions.feedback : null}
       onBack={onBack}
+      onOpenSettings={onOpenSettings}
       onIntent={(intent) => {
         if (intent.type === "viewProgress") {
           onViewProgress?.(snapshot.projectKey);
@@ -34,7 +46,9 @@ export function ProjectDetailsController({
           onRemoveProject?.(snapshot.projectKey);
           return;
         }
-        void actions.run(interactionKey(intent), actionLabels[intent.type] ?? "Action", () => service.perform(intent), actionSuccess[intent.type]);
+        const recovery = intent.type === "syncProject" || intent.type === "retryProject"
+          ? syncFeedbackAttempt([snapshot], intent.type === "syncProject" ? intent.mode : snapshot.latestRun?.mode) : undefined;
+        void actions.run(prefix + interactionKey(intent), actionLabels[intent.type] ?? "Action", () => service.perform(intent, run => recovery?.acceptedRuns?.push(run)), actionSuccess[intent.type], { ...actionFeedbackOptions(intent), recovery });
       }}
     />
   );

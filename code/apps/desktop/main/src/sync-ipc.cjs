@@ -6,7 +6,7 @@ const {
   validateSyncCommand,
 } = require("../../../../packages/shared-contracts/src/desktop-sync.cjs");
 
-const { issuesFromResult } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
+const { issuesFromResult, issueFromError } = require("../../../../packages/shared-contracts/src/sync-issues.cjs");
 
 let registered = false;
 
@@ -77,19 +77,14 @@ function registerSyncIpc({ syncCoordinator }) {
       activeMode: state.activeMode,
       startedAt: state.startedAt,
       progress: state.progress,
+      maintenance: state.maintenance ?? null,
       latestRun: state.latestResult === null ? null : mapLatestRun(state.latestResult),
     };
   }
 
-  async function runProject(command) {
-    try {
-      await (command.type === "requestSync"
-        ? syncCoordinator.requestSync(command.projectKey)
-        : syncCoordinator.runProject({ projectKey: command.projectKey, mode: command.mode }));
-    } catch {
-      // The coordinator retains the failed result for the existing snapshot contract.
-    }
-    return getSnapshot(command.projectKey);
+  function rejection(error) {
+    const { scope: _scope, ...issue } = issueFromError(error);
+    return { rejection: issue };
   }
 
   ipcMain.handle(
@@ -97,20 +92,27 @@ function registerSyncIpc({ syncCoordinator }) {
     (_event, projectKey) => getSnapshot(projectKey),
   );
   ipcMain.handle(SYNC_IPC_CHANNELS.perform, async (_event, input) => {
-    const command = validateSyncCommand(input);
-    if (command.type === "cancelProject") {
-      syncCoordinator.cancelProject(command.projectKey);
+    let command;
+    try { command = validateSyncCommand(input); }
+    catch { return rejection({ code: "INVALID_SYNC_REQUEST" }); }
+    let before;
+    try { before = syncCoordinator.getProjectState(command.projectKey).latestResult; }
+    catch (error) { return rejection(error); }
+    try {
+      if (command.type === "cancelProject") syncCoordinator.cancelProject(command.projectKey);
+      else if (command.type === "retryProject") await syncCoordinator.retryProject(command.projectKey);
+      else if (command.type === "requestSync") await syncCoordinator.requestSync(command.projectKey);
+      else await syncCoordinator.runProject({ projectKey: command.projectKey, mode: command.mode });
       return getSnapshot(command.projectKey);
+    } catch (error) {
+      // An executed run (including a failed history write) has its own authoritative result.
+      // Pre-execution rejection is operational feedback and never a replacement run.
+      let after;
+      try { after = syncCoordinator.getProjectState(command.projectKey).latestResult; }
+      catch { return rejection(error); }
+      if (after && after !== before) return getSnapshot(command.projectKey);
+      return rejection(error);
     }
-    if (command.type === "retryProject") {
-      try {
-        await syncCoordinator.retryProject(command.projectKey);
-      } catch {
-        // Return the same safe snapshot behavior used for a failed manual sync.
-      }
-      return getSnapshot(command.projectKey);
-    }
-    return runProject(command);
   });
 }
 

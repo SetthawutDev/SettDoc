@@ -248,3 +248,20 @@ describe("live Settings service", () => {
     expect(api.perform).not.toHaveBeenCalled();
   });
 });
+
+
+it("reloads authoritative settings after leaving Settings and changing pause from the navbar", async () => {
+  let current = { ...desktopSnapshot, globallyPaused: false };
+  const api = { getSnapshot: vi.fn(async () => current), perform: vi.fn(async () => current) };
+  const service = createSettingsLiveService(api);
+  const leave = service.subscribe(vi.fn());
+  expect((await service.getSnapshot()).background.status).toBe("running");
+  leave();
+  current = { ...current, globallyPaused: true };
+  const leaveAgain = service.subscribe(vi.fn());
+  expect((await service.getSnapshot()).background.status).toBe("paused");
+  leaveAgain();
+  current = { ...current, globallyPaused: false };
+  expect((await service.getSnapshot()).background.status).toBe("running");
+  expect(api.getSnapshot).toHaveBeenCalledTimes(3);
+});

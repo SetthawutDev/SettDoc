@@ -1,4 +1,5 @@
 export {};
+import type { SyncScheduleApi } from "./services/sync-schedule.types";
 
 declare global {
   interface DocNestDesktopDashboardSnapshot {
@@ -114,6 +115,15 @@ declare global {
     kind: "ownership" | "inaccessible" | "cleanup" | "unknown";
     pageId?: string;
     relativePath?: string;
+    scope?: "run" | "maintenance";
+    code?: string;
+  }
+
+  interface DocNestSyncMaintenance {
+    status: "pending" | "unavailable";
+    pendingCount?: number;
+    missingPageCount?: number;
+    issues: DocNestSyncIssue[];
   }
 
   interface DocNestDesktopSyncSnapshot {
@@ -122,6 +132,7 @@ declare global {
     activeMode: "incremental" | "refresh_hierarchy" | "full" | null;
     startedAt?: string | null;
     progress?: { stage: string; completed: number; total: number } | { stage: string } | null;
+    maintenance?: DocNestSyncMaintenance | null;
     latestRun: null | {
       outcome: "success" | "partialSuccess" | "failed" | "canceled";
       completedAt: string;
@@ -146,6 +157,8 @@ declare global {
     | { type: "cancelProject"; projectKey: string }
     | { type: "retryProject"; projectKey: string };
 
+  type DocNestDesktopSyncCommandResult = DocNestDesktopSyncSnapshot | { rejection: DocNestSyncIssue };
+
   interface Window {
     docnest?: {
       lifecycle?: {
@@ -163,6 +176,7 @@ declare global {
           command: DocNestDesktopAddProjectCommand,
         ): Promise<DocNestDesktopAddProjectSnapshot>;
       };
+      syncSchedule?: SyncScheduleApi;
       dashboard: {
         getSnapshot(): Promise<DocNestDesktopDashboardSnapshot>;
         perform(
@@ -192,7 +206,7 @@ declare global {
         getSnapshot(projectKey: string): Promise<DocNestDesktopSyncSnapshot>;
         perform(
           command: DocNestDesktopSyncCommand,
-        ): Promise<DocNestDesktopSyncSnapshot>;
+        ): Promise<DocNestDesktopSyncCommandResult>;
       };
     };
   }
