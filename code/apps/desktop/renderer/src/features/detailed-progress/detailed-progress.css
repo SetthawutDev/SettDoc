@@ -1,20 +1,20 @@
-.dn-detailed-progress {
-  display: grid;
-  min-height: 100vh;
-  padding: 24px;
-  color: var(--dn-color-text-primary);
-  background: var(--dn-color-window);
-  place-items: center;
-}
-
-.dn-detailed-progress__window {
+.dn-dialog-shell.dn-detailed-progress__window {
   width: min(100%, 540px);
-  overflow: hidden;
+  padding: 0;
   background: var(--dn-color-chrome);
-  border: 1px solid color-mix(in srgb, var(--dn-color-border) 70%, transparent);
   border-radius: 8px;
-  box-shadow: var(--dn-shadow-dialog);
 }
+.dn-detailed-progress__window > h2 {
+  margin: 0;
+  padding: 16px 12px;
+  font-size: 15px;
+  line-height: 20px;
+  background: color-mix(in srgb, var(--dn-color-window) 80%, transparent);
+  border-bottom: 1px solid var(--dn-color-border);
+}
+.dn-detailed-progress__window > .dn-dialog-shell__body { margin-top: 0; }
+.dn-detailed-progress__window > .dn-dialog-shell__actions { display: block; margin-top: 0; }
+.dn-detailed-progress__window > .dn-dialog-shell__actions > button { margin: 8px 12px; }
 
 .dn-detailed-progress__titlebar {
   position: relative;

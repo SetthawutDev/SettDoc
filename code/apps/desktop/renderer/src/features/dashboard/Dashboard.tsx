@@ -32,7 +32,7 @@ export interface DashboardProps {
   feedback?: ActionFeedbackState | null;
   pending?: ReadonlySet<string>;
   snapshot: DashboardSnapshot;
-  onIntent: (intent: DashboardIntent) => void;
+  onIntent: (intent: DashboardIntent) => void | Promise<boolean | void>;
 }
 
 export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }: DashboardProps) {
@@ -93,7 +93,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
         ) : null}
       </section>
 
-      <main className="dn-dashboard-content">
+      <main className="dn-dashboard-content dn-page-reveal">
         <ActionFeedback feedback={feedback ?? null} />
         {snapshot.storage === "unavailable" && projects.length === 0 ? (
           <Callout
@@ -120,7 +120,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
         ) : (
           <section className="dn-dashboard-projects" aria-label="Projects">
             {projects.map((project) => (
-              <ProjectCard key={project.key} project={project} pending={pending} onIntent={onIntent} />
+              <ProjectCard key={project.key} project={project} pending={pending} globalAutoSyncPaused={snapshot.background === "paused"} onIntent={onIntent} />
             ))}
           </section>
         )}

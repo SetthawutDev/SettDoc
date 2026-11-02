@@ -24,7 +24,7 @@ it.each(["Sync", "Sync All"])("keeps %s guarded during long-running progress upd
   const gate = deferred<DocNestDesktopSyncSnapshot>();
   const perform = vi.fn(() => gate.promise);
   const service = createDashboardLiveService({ getSnapshot: async () => dashboard, perform: vi.fn() }, { getSnapshot: async () => state, perform });
-  render(<DashboardController service={service} />); await act(async () => {});
+  render(<DashboardController service={service} />); await act(async () => { vi.advanceTimersByTime(450); });
   fireEvent.click(screen.getByRole("button", { name: label }));
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent(label === "Sync" ? "Start sync…" : "Sync all…");
@@ -57,7 +57,7 @@ it.each(["Retry", "Cancel"])("announces %s pending without a banner and blocks d
     latestRun: { outcome: "failed" as const, when: "Earlier", counts: { successful: 0, skipped: 0, failed: 1 }, retryAvailable: true },
   };
   render(<DetailedProgressController service={{ getSnapshot: async () => snapshot, perform, subscribe: () => () => {} }} onClose={vi.fn()} />);
-  await act(async () => {});
+  await screen.findByRole("button", { name: label });
   fireEvent.click(screen.getByRole("button", { name: label }));
   expect(screen.getByRole("status")).toHaveTextContent("Progress…");
   expect(screen.getByRole("status")).toHaveAttribute("data-announcement-only", "true");
@@ -72,7 +72,7 @@ it.each([true, false])("confirms global pause=%s through Settings without routin
   const state: DocNestDesktopSettingsSnapshot = { mainFolderPath: "/mirror", storageAvailable: true, globallyPaused: paused, startAtLogin: false, appVersion: "1", connectionStatus: "connected", workspaceName: null, connectionValidation: "idle" };
   const perform = vi.fn(() => gate.promise);
   render(<SettingsController service={createSettingsLiveService({ getSnapshot: async () => state, perform })} onBack={vi.fn()} />);
-  await act(async () => {});
+  await screen.findByRole("button", { name: paused ? "Resume All" : "Pause All" });
   fireEvent.click(screen.getByRole("button", { name: paused ? "Resume All" : "Pause All" }));
   expect(screen.getByRole("status")).toHaveAttribute("data-announcement-only", "true");
   expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();

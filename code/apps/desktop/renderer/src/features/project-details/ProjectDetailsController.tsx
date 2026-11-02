@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions, type Interaction } from "../../services";
 import { syncFeedbackAttempt } from "../../services/sync-feedback";
-import { LoadFeedback } from "../../components";
+import { LoadingSurface } from "../../components";
 import { ProjectDetails } from "./ProjectDetails";
 import type { ProjectDetailsService } from "./project-details.types";
 
@@ -20,14 +20,14 @@ export function ProjectDetailsController({
   onOpenSettings?: () => void;
   interaction?: Interaction;
 }) {
-  const { snapshot, error, retry } = useFrontendState(service);
+  const { snapshot, error, retry, loading } = useFrontendState(service);
   const localActions = useInteraction();
   const actions = interaction ?? localActions;
   useEffect(() => {
     if (snapshot) actions.reconcileSync([snapshot]);
   }, [snapshot, actions.reconcileSync, actions.feedback]);
 
-  if (!snapshot) return <LoadFeedback error={error} retry={retry} label="project" />;
+  if (!snapshot || loading) return <LoadingSurface title="Project Details" error={error} retry={retry} onBack={onBack} />;
   const prefix = `${snapshot.projectKey}/`;
 
   return (
@@ -48,7 +48,7 @@ export function ProjectDetailsController({
         }
         const recovery = intent.type === "syncProject" || intent.type === "retryProject"
           ? syncFeedbackAttempt([snapshot], intent.type === "syncProject" ? intent.mode : snapshot.latestRun?.mode) : undefined;
-        void actions.run(prefix + interactionKey(intent), actionLabels[intent.type] ?? "Action", () => service.perform(intent, run => recovery?.acceptedRuns?.push(run)), actionSuccess[intent.type], { ...actionFeedbackOptions(intent), recovery });
+        return actions.run(prefix + interactionKey(intent), actionLabels[intent.type] ?? "Action", () => service.perform(intent, run => recovery?.acceptedRuns?.push(run)), actionSuccess[intent.type], { ...actionFeedbackOptions(intent), recovery });
       }}
     />
   );

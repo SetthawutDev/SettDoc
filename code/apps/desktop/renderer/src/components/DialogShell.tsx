@@ -6,12 +6,16 @@ export interface DialogShellProps {
   description?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
+  className?: string;
+  revealContent?: boolean;
   onDismiss?: () => void;
 }
 
 export function DialogShell({
   actions,
   children,
+  className,
+  revealContent = true,
   description,
   onDismiss,
   open,
@@ -23,6 +27,8 @@ export function DialogShell({
     const previous = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     const containFocus = (event: FocusEvent) => {
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs.item(dialogs.length - 1) !== dialogRef.current) return;
       if (event.target instanceof Node && !dialogRef.current?.contains(event.target)) dialogRef.current?.focus();
     };
     document.addEventListener("focusin", containFocus);
@@ -42,7 +48,7 @@ export function DialogShell({
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
-        className="dn-dialog-shell"
+        className={["dn-dialog-shell", className].filter(Boolean).join(" ")}
         role="dialog"
         tabIndex={-1}
         onKeyDown={(event) => {
@@ -68,7 +74,7 @@ export function DialogShell({
             {description}
           </p>
         ) : null}
-        <div className="dn-dialog-shell__body">{children}</div>
+        <div className={`dn-dialog-shell__body${revealContent ? " dn-page-reveal" : ""}`}>{children}</div>
         {actions ? <footer className="dn-dialog-shell__actions">{actions}</footer> : null}
       </section>
     </div>

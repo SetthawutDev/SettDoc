@@ -25,7 +25,7 @@ it.each(cases)("$surface presents $status maintenance with history=$withHistory 
   expect(screen.getByText(status === "pending" ? "Maintenance pending" : "Maintenance status unavailable")).toBeVisible();
   expect(screen.queryByText(/Sync failed|Sync completed with/)).not.toBeInTheDocument();
   if (withHistory) {
-    if (surface === "dashboard") expect(screen.getByText(/Last sync:/)).toHaveTextContent(/Synced.*0 failed/);
+    if (surface === "dashboard") expect(screen.getByText(/Last sync:/).closest(".dn-dashboard-card__information")).toHaveTextContent(/Synced.*0 failed/);
     if (surface === "details") expect(screen.getByText("Synced")).toBeVisible();
     if (surface === "progress") expect(screen.getByLabelText("Final page counts")).toHaveTextContent("0 failed");
   } else expect(screen.queryByText("Synced")).not.toBeInTheDocument();
@@ -47,5 +47,5 @@ it("current maintenance does not downgrade a failed run's status or increase its
     maintenance: { status: "pending", pendingCount: 1, issues: [{ kind: "cleanup", scope: "maintenance" }] } }} />);
   expect(screen.getByLabelText("Synchronization status: Failed")).toBeVisible();
   expect(screen.getByText("Maintenance pending")).toBeVisible();
-  expect(screen.getByText(/Last sync:/)).toHaveTextContent("1 failed");
+  expect(screen.getByText(/Last sync:/).closest(".dn-dashboard-card__information")).toHaveTextContent("1 failed");
 });

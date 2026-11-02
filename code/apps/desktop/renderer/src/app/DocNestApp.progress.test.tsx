@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithFoundation } from "../test/render";
@@ -33,7 +33,8 @@ it.each([["dashboard", "button"], ["project", "button"], ["dashboard", "escape"]
   await user.click(await screen.findByRole("button", { name: "View Progress" }));
   expect(await screen.findByText("Detailed progress")).toBeVisible();
   expect(screen.queryByText("Full")).not.toBeInTheDocument();
-  expect(screen.getByText("17 / 42")).toBeVisible();
+  expect(within(screen.getByRole("dialog", { name: "Detailed Progress" })).getByText("17 / 42")).toBeVisible();
+  expect(document.querySelector("[inert]")).toHaveAttribute("aria-hidden", "true");
   const progressTimer = timers.mock.results.at(-1)!.value;
   if (closeMethod === "escape") await user.keyboard("{Escape}");
   else await user.click(screen.getByRole("button", { name: "Close" }));

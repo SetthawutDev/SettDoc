@@ -10,6 +10,7 @@ export type Interaction = ReturnType<typeof useInteraction>;
 const routineActions = new Set([
   "syncProject", "syncAll", "retryProject", "retryRun", "cancelRun",
   "pauseProject", "resumeProject", "pauseAll", "resumeAll", "setStartAtLogin",
+  "copyPath", "copyStoragePath", "openFolder", "revealFile",
 ]);
 
 export function actionFeedbackOptions(intent: { type: string }): FeedbackOptions {
@@ -89,6 +90,4 @@ export const actionLabels: Record<string, string> = {
   changeStorageLocation: "Choose storage location", setStartAtLogin: "Save startup setting",
   pauseAll: "Pause automatic work", resumeAll: "Resume automatic work",
 };
-export const actionSuccess: Record<string, string> = {
-  copyPath: "Path copied.", copyStoragePath: "Path copied.",
-};
+export const actionSuccess: Record<string, string> = {};

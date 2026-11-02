@@ -75,7 +75,7 @@ export interface ProjectDetailsProps {
   pending?: ReadonlySet<string>;
   snapshot: ProjectDetailsSnapshot;
   onBack: () => void;
-  onIntent: (intent: ProjectDetailsIntent) => void;
+  onIntent: (intent: ProjectDetailsIntent) => void | Promise<boolean | void>;
 }
 
 export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent, onOpenSettings }: ProjectDetailsProps) {
@@ -117,7 +117,7 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
         </>
       }
     >
-      <main className="dn-project-details-content">
+      <main className="dn-project-details-content dn-page-reveal">
         <ActionFeedback feedback={feedback ?? null} />
         <Panel className="dn-project-details-identity">
           <div className="dn-project-details-identity__heading">

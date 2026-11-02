@@ -25,6 +25,7 @@ describe("UI-04 Add Project", () => {
     await screen.findByRole("heading", { name: "Core Engineering Handbook" });
     await user.click(screen.getByRole("button", { name: "Add Project" }));
 
+    await screen.findByLabelText("Notion root page URL");
     const dialog = await screen.findByRole("dialog", { name: "Add Project" });
     expect(dialog).toBeVisible();
     expect(screen.getByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
