@@ -1,6 +1,9 @@
 # Group 2 — Backend
 
-These instructions apply to backend work on `dev/backend`.
+These instructions apply to backend work in the single checkout
+`~/Projects/DocNest` on `stabilization/docnest-v2`. `dev/backend` is retained
+as historical source, not an active checkout. Do not recreate the retired
+Backend worktree or switch to a historical branch without owner authorization.
 
 ## Authority
 

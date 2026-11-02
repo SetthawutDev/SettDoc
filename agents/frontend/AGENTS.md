@@ -16,13 +16,13 @@ A generated or published Stitch surface is not owner approval.
 
 ## 1. Repository and Ownership
 
-Expected worktree:
+Expected single checkout:
 
-`~/Projects/DocNest-Frontend`
+`~/Projects/DocNest`
 
-Expected branch:
+Expected development branch:
 
-`dev/frontend`
+`stabilization/docnest-v2`
 
 Before writable work:
 
@@ -31,7 +31,7 @@ Before writable work:
 3. read this file
 4. follow the more restrictive applicable rule
 
-If the branch is not `dev/frontend`, stop before editing.
+If the branch is not `stabilization/docnest-v2`, stop before editing unless the owner explicitly authorizes the branch. `dev/frontend` is retained as historical source, not an active checkout.
 
 Group 1 may normally write only:
 
@@ -262,12 +262,12 @@ The renderer must not directly access Notion, Keychain, arbitrary filesystem API
 
 ## 12. Git Rules
 
-Work on `dev/frontend`.
+Work in `~/Projects/DocNest` on `stabilization/docnest-v2`. Do not recreate the retired Frontend worktree.
 
 Do not:
 
 - push to `main`
-- merge `dev/backend`
+- merge historical `dev/backend` without explicit integration authorization
 - modify another group's owned files
 
 A development-branch push is not owner approval or integration approval.
