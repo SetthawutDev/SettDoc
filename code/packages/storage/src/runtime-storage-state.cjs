@@ -227,7 +227,7 @@ class RuntimeStorageState {
 
   async pending(root, projectId, safe) {
     const intents = (await this.intents(root, safe)).filter((i) => i.projectId === projectId);
-    if (!intents.length) return [];
+    if (!intents.some((intent) => intent.candidates.length > 0)) return [];
     const observed = await this.metadata.observeManifest(root, safe);
     if (!observed) fail("INVALID_MANIFEST");
     const manifest = observed.manifest;

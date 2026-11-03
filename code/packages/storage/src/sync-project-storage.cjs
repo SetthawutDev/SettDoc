@@ -56,6 +56,15 @@ class SyncProjectStorage {
   }
 
   async readSchedulingState({ storageRoot, projectId, rootPageId }) {
+    const { project: state } = await this.readCommittedMetadata({ storageRoot, projectId, rootPageId });
+    return { projectId, rootPageId, lastSuccessfulSyncAt: state.lastSuccessfulSyncAt,
+      lastHierarchyDiscovery: state.lastHierarchyDiscovery,
+      lastFullReconciliationAt: state.lastFullReconciliationAt };
+  }
+
+  // A read-only manifest snapshot for selection/status, never write authority.
+  // The engine still uses load(), including recovery and full ownership checks.
+  async readCommittedMetadata({ storageRoot, projectId, rootPageId }) {
     const { createReadOnlyFiles } = require("../../platform-macos/src/read-only-files.cjs");
     const { validateManifest } = require("./safe-page-commit.cjs");
     const reader = await createReadOnlyFiles({ rootPath: storageRoot,
@@ -65,7 +74,8 @@ class SyncProjectStorage {
     catch (error) {
       // A registered project may not have completed its first synchronization.
       // Match load(): no committed manifest means no successful coverage.
-      if (error.code === "FILE_NOT_FOUND") return normalizeProjectState({ projectId, rootPageId });
+      if (error.code === "FILE_NOT_FOUND") return { status: "ready", pages: [],
+        project: normalizeProjectState({ projectId, rootPageId }) };
       throw error;
     }
     const manifest = JSON.parse(observation.bytes.toString("utf8"));
@@ -79,9 +89,8 @@ class SyncProjectStorage {
       throw new Error("Committed scheduling identity is unavailable.");
     }
     const state = projects[0] ?? normalizeProjectState({ projectId, rootPageId });
-    return { projectId, rootPageId, lastSuccessfulSyncAt: state.lastSuccessfulSyncAt,
-      lastHierarchyDiscovery: state.lastHierarchyDiscovery,
-      lastFullReconciliationAt: state.lastFullReconciliationAt };
+    return { status: "ready", project: state, pages: manifest.pages
+      .filter((entry) => entry.projectId === projectId).map((entry) => ({ entry })) };
   }
 
   async load({ storageRoot, projectId, rootPageId }) {

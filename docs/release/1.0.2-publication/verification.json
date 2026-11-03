@@ -1,0 +1,83 @@
+{
+  "checkedAt": "2026-11-03T22:09:44.471Z",
+  "repository": "SetthawutDev/DocNest-Releases",
+  "access": "GitHub connector; GET requests only",
+  "defaultBranch": "main",
+  "baseCommit": "d3c51f0e466d8a8f53df2b8438528b614f879f37",
+  "readmeBlob": "058f18145ebf47a1b7c803c71e0a0d637c2e0731",
+  "tagExists": false,
+  "releaseExists": false,
+  "references": [
+    {
+      "ref": "refs/tags/v1.0.0",
+      "sha": "2132ec1e0783e6a32d1feac0d5b6cd75d91bcf08",
+      "type": "commit"
+    },
+    {
+      "ref": "refs/tags/v1.0.1",
+      "sha": "5617c8d4052222a4caf213ed38f0be239cea58ed",
+      "type": "commit"
+    }
+  ],
+  "existingReleases": [
+    {
+      "id": 433189824,
+      "tag": "v1.0.1",
+      "title": "DocNest v1.0.1",
+      "draft": false,
+      "prerelease": false,
+      "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.1",
+      "assets": [
+        {
+          "id": 707007203,
+          "name": "DocNest-1.0.1-arm64-local.dmg",
+          "sizeBytes": 110078622,
+          "digest": "sha256:77d70f4b8108f6ec862ad84fd4a06e9f16399453dad78c8aa6fbefed0829b226",
+          "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.1/DocNest-1.0.1-arm64-local.dmg"
+        },
+        {
+          "id": 707007212,
+          "name": "SHA256SUMS.txt",
+          "sizeBytes": 96,
+          "digest": "sha256:67f4ba901103d5ca90a33fe1d51d706cc072ed8bb80a190dd466841ab44bd81c",
+          "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.1/SHA256SUMS.txt"
+        }
+      ]
+    },
+    {
+      "id": 431867033,
+      "tag": "v1.0.0",
+      "title": "DocNest v1.0.0",
+      "draft": false,
+      "prerelease": false,
+      "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.0",
+      "assets": [
+        {
+          "id": 702873973,
+          "name": "DocNest-1.0.0-arm64-local.dmg",
+          "sizeBytes": 110013590,
+          "digest": "sha256:933d3dc4b8bb8e36cc50bc5d6e790a3854382c4b196ff2e225fe1bfc63dec7f3",
+          "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.0/DocNest-1.0.0-arm64-local.dmg"
+        },
+        {
+          "id": 702873974,
+          "name": "SHA256SUMS.txt",
+          "sizeBytes": 96,
+          "digest": "sha256:cee3860e8c765380f56d803f2d8f5b952c0cfe61e7597626c93bffdb0907fb4a",
+          "url": "https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.0/SHA256SUMS.txt"
+        }
+      ]
+    }
+  ],
+  "sourceUrls": {
+    "releases": "https://api.github.com/repos/SetthawutDev/DocNest-Releases/releases?per_page=100",
+    "tags": "https://api.github.com/repos/SetthawutDev/DocNest-Releases/git/matching-refs/tags/",
+    "main": "https://api.github.com/repos/SetthawutDev/DocNest-Releases/git/ref/heads/main",
+    "readme": "https://github.com/SetthawutDev/DocNest-Releases/blob/d3c51f0e466d8a8f53df2b8438528b614f879f37/README.md"
+  },
+  "preservedReleases": [
+    "v1.0.0",
+    "v1.0.1"
+  ],
+  "remoteMutationsPerformed": false
+}

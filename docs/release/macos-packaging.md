@@ -2,7 +2,7 @@
 
 These artifacts are **not public-release certified**. They use the permanent
 `io.github.setthawutdev.docnest` identifier, the version from the desktop package
-(currently `1.0.1`), Electron's default icon, no Developer ID signing, and
+(currently `1.0.2`), Electron's default icon, no Developer ID signing, and
 `notarize: false`. Explicit ad-hoc signing seals the bundle and its nested code;
 it provides no Apple developer identity or notarization. No upload or release
 publishing occurs.
@@ -10,7 +10,7 @@ publishing occurs.
 The bundle identifier follows the repository owner’s existing GitHub namespace. No approved
 application icon exists in the checkout; the two menu bar template images are
 not application icons. Do not substitute a made-up organization or identity.
-See the [V1.0.1 release report](1.0.1-report.md) for current artifact provenance,
+See the [V1.0.2 release report](1.0.2-report.md) for current artifact provenance,
 verification and distribution limitations.
 
 Build on macOS with Node.js **22.12 or newer**, npm, and Xcode Command Line Tools
@@ -53,7 +53,9 @@ Disposable, Git-ignored outputs under `code/apps/desktop`:
   same minimum. Earlier host-default helpers already required 15.0, despite
   upstream Electron declaring 12.0. Compatibility with macOS 12–14 is unverified.
 - `release/mac-arm64/DocNest.app` or `release/mac/DocNest.app`.
-- `release/DocNest-1.0.1-<arch>-local.dmg`: simple app and Applications-link layout.
+- `release/DocNest-1.0.2-<arch>-local.dmg`: simple app and Applications-link layout.
+  The verified ARM64 candidate and its `SHA256SUMS.txt` are preserved together
+  under `release/1.0.2/`; release preparation reuses that DMG without rebuilding.
 
 The app uses an explicit unpacked `Contents/Resources/app` code tree for inspection;
 ASAR is optional, not a security boundary. Its executable helper lives separately

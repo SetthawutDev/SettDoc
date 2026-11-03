@@ -1,0 +1,87 @@
+{
+  "startingBranch": "stabilization/docnest-v2",
+  "startingHead": "7a36a0c0eed3485f2a930af32036975d71dfcdd0",
+  "rationale": "Commit the package-identical V1.0.2 performance implementation, completed regression coverage, version metadata and required release/publication documentation. Preserve unrelated changes outside the index. No rebuild or repeated QA.",
+  "verifiedRuntime": [
+    "code/apps/desktop/main/src/sync-runtime.cjs",
+    "code/packages/storage/src/journal-read-cache.cjs",
+    "code/packages/storage/src/runtime-storage-state.cjs",
+    "code/packages/storage/src/safe-managed-mutation.cjs",
+    "code/packages/storage/src/safe-page-commit.cjs",
+    "code/packages/storage/src/safe-single-page-commit.cjs",
+    "code/packages/storage/src/safe-transaction-metadata.cjs",
+    "code/packages/storage/src/sync-project-storage.cjs",
+    "code/packages/sync-core/src/notion-hierarchy-discovery.cjs",
+    "code/packages/sync-core/src/notion-reader.cjs",
+    "code/packages/sync-core/src/sync-engine.cjs"
+  ],
+  "versionMetadata": [
+    "code/apps/desktop/package.json",
+    "code/apps/desktop/package-lock.json",
+    "code/apps/desktop/renderer/package.json",
+    "code/apps/desktop/renderer/package-lock.json"
+  ],
+  "verifiedRegressionTests": [
+    "tests/engine/performance-optimization.test.cjs"
+  ],
+  "supportingDocumentation": [
+    "docs/qa/v1.0.2-sync-performance-2026-11-04.md",
+    "docs/release/1.0.2-notes.md",
+    "docs/release/1.0.2-report.md",
+    "docs/release/macos-packaging.md"
+  ],
+  "publicationMaterials": [
+    "docs/release/1.0.2-publication/README.before.md",
+    "docs/release/1.0.2-publication/README.md",
+    "docs/release/1.0.2-publication/README.patch",
+    "docs/release/1.0.2-publication/SHA256SUMS.txt",
+    "docs/release/1.0.2-publication/verification.json",
+    "docs/release/1.0.2-publication/release-plan.json",
+    "docs/release/1.0.2-publication/source-scope.json",
+    "docs/release/1.0.2-publication/commit-files.txt",
+    "docs/release/1.0.2-publication/PUBLICATION.md"
+  ],
+  "commitFiles": [
+    "code/apps/desktop/main/src/sync-runtime.cjs",
+    "code/apps/desktop/package-lock.json",
+    "code/apps/desktop/package.json",
+    "code/apps/desktop/renderer/package-lock.json",
+    "code/apps/desktop/renderer/package.json",
+    "code/packages/storage/src/journal-read-cache.cjs",
+    "code/packages/storage/src/runtime-storage-state.cjs",
+    "code/packages/storage/src/safe-managed-mutation.cjs",
+    "code/packages/storage/src/safe-page-commit.cjs",
+    "code/packages/storage/src/safe-single-page-commit.cjs",
+    "code/packages/storage/src/safe-transaction-metadata.cjs",
+    "code/packages/storage/src/sync-project-storage.cjs",
+    "code/packages/sync-core/src/notion-hierarchy-discovery.cjs",
+    "code/packages/sync-core/src/notion-reader.cjs",
+    "code/packages/sync-core/src/sync-engine.cjs",
+    "docs/qa/v1.0.2-sync-performance-2026-11-04.md",
+    "docs/release/1.0.2-notes.md",
+    "docs/release/1.0.2-publication/PUBLICATION.md",
+    "docs/release/1.0.2-publication/README.before.md",
+    "docs/release/1.0.2-publication/README.md",
+    "docs/release/1.0.2-publication/README.patch",
+    "docs/release/1.0.2-publication/SHA256SUMS.txt",
+    "docs/release/1.0.2-publication/commit-files.txt",
+    "docs/release/1.0.2-publication/release-plan.json",
+    "docs/release/1.0.2-publication/source-scope.json",
+    "docs/release/1.0.2-publication/verification.json",
+    "docs/release/1.0.2-report.md",
+    "docs/release/macos-packaging.md",
+    "tests/engine/performance-optimization.test.cjs"
+  ],
+  "preservedUncommitted": [
+    "agents/backend/backend-run-state.yaml",
+    "agents/frontend/implementation-run-state.yaml",
+    "code/apps/desktop/packaging/upgrade.cjs",
+    "docs/qa/automatic-sync-countdown-verification-2026-11-03.md",
+    "docs/qa/automatic-sync-defect-fixes-2026-11-03.md",
+    "docs/release/1.0.0-notes.md",
+    "docs/release/1.0.0-preview.1-notes.md",
+    "docs/release/1.0.0-preview.1-report.md",
+    "docs/release/1.0.0-report.md"
+  ],
+  "verifiedPackageEvidence": "code/apps/desktop/release/verification/1.0.2-package/summary.json"
+}

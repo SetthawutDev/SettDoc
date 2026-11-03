@@ -317,7 +317,7 @@ function createSyncRuntime(options = {}) {
     }
 
     const { project, storageRoot, storage } = await prepareProjectStorage(input.projectKey, true);
-    const existing = await storage.load({
+    const existing = await storage.readCommittedMetadata({
       storageRoot,
       projectId: project.rootPageId,
       rootPageId: project.rootPageId,
@@ -404,9 +404,11 @@ function createSyncRuntime(options = {}) {
 
   async function finishCleanupWork(projectKey, signal) {
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
+    let state = await storage.cleanupState({ storageRoot, projectId: projectKey });
+    if (state.candidates.length === 0) return { pendingCount: state.pendingCount };
     const snapshot = await storage.load({ storageRoot, projectId: projectKey, rootPageId: project.rootPageId });
     if (snapshot.status !== "ready") return { pendingCount: 1 };
-    let state = await storage.cleanupState({ storageRoot, projectId: projectKey });
+    state = await storage.cleanupState({ storageRoot, projectId: projectKey });
     for (const candidate of state.candidates) {
       if (signal?.aborted) break;
       try { await storage.applyRemovalCandidate({ storageRoot, candidate }); }

@@ -1,0 +1,51 @@
+--- a/README.md
++++ b/README.md
+@@ -9 +9 @@
+-[**Download DocNest v1.0.1**](https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.1)
++[**Download DocNest v1.0.2**](https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.2)
+@@ -19,0 +20,12 @@
++
++## V1.0.2 Performance
++
++Measured using the 161-page AutoStone QA project:
++
++| Sync mode | V1.0.1 | V1.0.2 |
++|---|---|---|
++| Full | 37 min | 16.5 min |
++| Refresh Hierarchy | 10 min | 9 min |
++| Incremental | 125 sec | 79 sec |
++
++V1.0.2 reduces repeated filesystem recovery and Notion API requests, with faster storage operations and preserved synchronization correctness and data safety. These are rounded observations from separate QA runs; timing varies with project history, network conditions, and Notion response times. Incremental values are averages of three runs per version.
+@@ -45 +57 @@
+-### DocNest v1.0.1
++### DocNest v1.0.2
+@@ -55 +67 @@
+-[**Download for macOS (Apple Silicon)**](https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.1/DocNest-1.0.1-arm64-local.dmg)
++[**Download for macOS (Apple Silicon)**](https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.2/DocNest-1.0.2-arm64-local.dmg)
+@@ -57 +69 @@
+-[View all releases](https://github.com/SetthawutDev/DocNest-Releases/releases)
++[View all releases](https://github.com/SetthawutDev/DocNest-Releases/releases) · Previous releases: [v1.0.1](https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.1), [v1.0.0](https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.0)
+@@ -65 +77 @@
+-5. Confirm Settings shows **1.0.1**. Existing users should keep their settings, mirrors, and Keychain items and confirm their projects before resuming synchronization. New users can connect Notion and select a storage location.
++5. Confirm Settings shows **1.0.2**. Existing users should keep their settings, mirrors, and Keychain items and confirm their projects before resuming synchronization. New users can connect Notion and select a storage location.
+@@ -67 +79 @@
+-**V1.0.0 users must manually install V1.0.1 to gain update checking.** Later updates also require manual installation; DocNest does not automatically download or replace the application.
++**V1.0.0 users must manually install V1.0.2 to gain update checking, introduced in V1.0.1.** Later updates also require manual installation; DocNest does not automatically download or replace the application.
+@@ -71 +83 @@
+-DocNest v1.0.1 is **ad-hoc signed and not notarized by Apple**. It has no Developer ID signature. Ad-hoc signing provides bundle integrity without Apple developer trust.
++DocNest v1.0.2 is **ad-hoc signed and not notarized by Apple**. It has no Developer ID signature. Ad-hoc signing provides bundle integrity without Apple developer trust.
+@@ -108 +120 @@
+-77d70f4b8108f6ec862ad84fd4a06e9f16399453dad78c8aa6fbefed0829b226
++1d4f3e9c4c70cd69acee94a330688ad9a3ddfc3bc7f6052eefc84f01820b95b6
+@@ -114 +126 @@
+-shasum -a 256 ~/Downloads/DocNest-1.0.1-arm64-local.dmg
++shasum -a 256 ~/Downloads/DocNest-1.0.2-arm64-local.dmg
+@@ -124 +136 @@
+-Require `DocNest-1.0.1-arm64-local.dmg: OK` before installing.
++Require `DocNest-1.0.2-arm64-local.dmg: OK` before installing.
+@@ -126 +138 @@
+-[Download checksum file](https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.1/SHA256SUMS.txt)
++[Download checksum file](https://github.com/SetthawutDev/DocNest-Releases/releases/download/v1.0.2/SHA256SUMS.txt)
+@@ -151 +163 @@
+-**DocNest v1.0.1 — Reliability fixes and update checking**
++**DocNest v1.0.2 — Faster synchronization with preserved data safety**

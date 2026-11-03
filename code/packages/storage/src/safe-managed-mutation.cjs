@@ -1,3 +1,4 @@
+const { withJournalRead } = require("./journal-read-cache.cjs");
 const { createHash, randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -427,6 +428,11 @@ class SafeManagedMutationCommitter {
   }
 
   async readTransaction(root, transactionId, safeFilesystem) {
+    return withJournalRead(root, this.transactionDirectory(transactionId), safeFilesystem,
+      () => this.readTransactionUncached(root, transactionId, safeFilesystem));
+  }
+
+  async readTransactionUncached(root, transactionId, safeFilesystem) {
     const directory = this.transactionDirectory(transactionId);
     const names = (await this.fs.readdir(this.metadata.absolutePath(root, directory))).sort();
     const records = [];

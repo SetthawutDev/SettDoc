@@ -1,0 +1,70 @@
+{
+  "status": "PREPARED_ONLY_NOT_PUBLISHED",
+  "repository": "SetthawutDev/DocNest-Releases",
+  "tag": "v1.0.2",
+  "title": "DocNest v1.0.2",
+  "draft": false,
+  "prerelease": false,
+  "releaseNotes": "docs/release/1.0.2-notes.md",
+  "assets": [
+    {
+      "path": "code/apps/desktop/release/1.0.2/DocNest-1.0.2-arm64-local.dmg",
+      "name": "DocNest-1.0.2-arm64-local.dmg",
+      "sizeBytes": 110079581,
+      "sha256": "1d4f3e9c4c70cd69acee94a330688ad9a3ddfc3bc7f6052eefc84f01820b95b6"
+    },
+    {
+      "path": "docs/release/1.0.2-publication/SHA256SUMS.txt",
+      "name": "SHA256SUMS.txt",
+      "sizeBytes": 96,
+      "sha256": "a7e7f3e0cb25ea730130ec970d9a6b735542fbaecb3b0114142c6215cf46f2c5"
+    }
+  ],
+  "publicReadme": {
+    "path": "README.md",
+    "preparedFile": "docs/release/1.0.2-publication/README.md",
+    "originalFile": "docs/release/1.0.2-publication/README.before.md",
+    "patch": "docs/release/1.0.2-publication/README.patch",
+    "baseBranch": "main",
+    "baseCommit": "d3c51f0e466d8a8f53df2b8438528b614f879f37",
+    "baseBlob": "058f18145ebf47a1b7c803c71e0a0d637c2e0731"
+  },
+  "targetCommitish": "main",
+  "targetPolicy": "Resolve to the approved public DocNest-Releases main commit at publication time; never use the private source release commit as the public tag target.",
+  "publicMainAtPreparation": "d3c51f0e466d8a8f53df2b8438528b614f879f37",
+  "privateSourceBranch": "stabilization/docnest-v2",
+  "privateSourceCommitRecord": "code/apps/desktop/release/verification/1.0.2-release-preparation/preparation-result.json",
+  "requirements": {
+    "minimumMacOS": "15.0",
+    "architecture": "arm64",
+    "signing": "ad-hoc",
+    "notarized": false,
+    "manualInstallation": true
+  },
+  "publicationState": {
+    "checkedAt": "2026-11-03T22:09:44.471Z",
+    "v102ReleaseExists": false,
+    "v102TagExists": false,
+    "preservedVersions": [
+      "v1.0.0",
+      "v1.0.1"
+    ]
+  },
+  "authorization": {
+    "localPreparation": true,
+    "localSourceCommit": true,
+    "push": false,
+    "merge": false,
+    "branchSwitch": false,
+    "tagCreation": false,
+    "releaseCreation": false,
+    "assetUpload": false,
+    "publicReadmeUpdate": false
+  },
+  "revalidateBeforePublication": [
+    "V1.0.2 tag and release still absent",
+    "Public main/README still match the prepared base, or review and refresh the README patch",
+    "DMG and checksum file still match the recorded digests",
+    "Explicit authorization covers public README changes, tag/release creation and asset upload"
+  ]
+}

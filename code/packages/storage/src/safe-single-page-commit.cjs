@@ -1,3 +1,4 @@
+const { withJournalRead } = require("./journal-read-cache.cjs");
 const { createHash, randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -705,6 +706,16 @@ function buildBundleAssets(previous, plan, requiredHashes) {
   });
 }
 
+function validateBundlePaths(bundle) {
+  const pageRelativePath = requireCanonicalPagePath(bundle.page.targetRelativePath);
+  if (requireCanonicalPagePath(bundle.plan.pageRelativeMarkdownPath) !== pageRelativePath) {
+    throw new SafeSinglePageCommitError("INVALID_ASSET_PLAN",
+      "The asset plan does not match the canonical page target.");
+  }
+  for (const planned of bundle.plan.assets) requireCanonicalPagePath(planned.targetRelativePath);
+  return pageRelativePath;
+}
+
 class SafeSinglePageCommitter {
   constructor(options = {}) {
     this.fs = options.fileSystem || fs;
@@ -808,6 +819,11 @@ class SafeSinglePageCommitter {
   }
 
   async readRecords(root, transactionId, safeFilesystem) {
+    return withJournalRead(root, this.transactionDirectory(transactionId), safeFilesystem,
+      () => this.readRecordsUncached(root, transactionId, safeFilesystem));
+  }
+
+  async readRecordsUncached(root, transactionId, safeFilesystem) {
     const directory = this.transactionDirectory(transactionId);
     const names = (await this.fs.readdir(this.metadata.absolutePath(root, directory))).sort();
     const records = [];
@@ -1803,19 +1819,9 @@ class SafeSinglePageCommitter {
     }
   }
 
-  async commitBundle({ storageRoot, bundle, conflictDecision = null, ownershipEvidence = null }) {
-    const root = await this.metadata.requireStorageRoot(storageRoot);
-    const page = bundle.page;
-    const plan = bundle.plan;
-    const candidatesByReference = bundle.candidatesByReference;
-    const pageRelativePath = requireCanonicalPagePath(page.targetRelativePath);
-    if (requireCanonicalPagePath(plan.pageRelativeMarkdownPath) !== pageRelativePath) {
-      throw new SafeSinglePageCommitError(
-        "INVALID_ASSET_PLAN",
-        "The asset plan does not match the canonical page target.",
-      );
-    }
-    for (const planned of plan.assets) requireCanonicalPagePath(planned.targetRelativePath);
+  async commitBundle(input) {
+    const root = await this.metadata.requireStorageRoot(input.storageRoot);
+    validateBundlePaths(input.bundle);
     const priorRecovery = await this.recover({ storageRoot: root });
     const blocking = priorRecovery.find((result) =>
       result.status !== "complete" && result.status !== "committed");
@@ -1826,6 +1832,18 @@ class SafeSinglePageCommitter {
         transactionId: blocking.transactionId,
       });
     }
+
+    return this.commitBundleAfterRecovery(input);
+  }
+
+  // Internal write path: SafePageCommitter holds the project lock and has
+  // already completed recovery. Direct callers use commitBundle().
+  async commitBundleAfterRecovery({ storageRoot, bundle, conflictDecision = null, ownershipEvidence = null }) {
+    const root = await this.metadata.requireStorageRoot(storageRoot);
+    const page = bundle.page;
+    const plan = bundle.plan;
+    const candidatesByReference = bundle.candidatesByReference;
+    const pageRelativePath = validateBundlePaths(bundle);
 
     const safeFilesystem = await this.safeFilesystem(root);
     const manifestObservation = await this.metadata.observeManifest(root, safeFilesystem);
