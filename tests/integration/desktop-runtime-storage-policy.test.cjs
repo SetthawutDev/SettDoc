@@ -21,7 +21,8 @@ async function fixture(t) {
   const repository = { getProject: async (key) => key === "root" ? project : null, load: async () => settings,
     setProjectPause: async (_key, paused) => { project.paused = paused; } };
   const controls = { includeChild: true, childId: "child", childText: "Authoritative Notion",
-    failArchive: false, blockFailureId: null, network: [], onBlocks: null };
+    failArchive: false, blockFailureId: null, network: [], onBlocks: null,
+    revision: "2026-10-26T00:00:00.000Z" };
   const factory = (root) => {
     const native = nativeFilesystem(root);
     return { inspectEntry: native.inspectEntry.bind(native), publishExclusive: native.publishExclusive.bind(native),
@@ -46,7 +47,7 @@ async function fixture(t) {
           : id === controls.childId ? [{ id: `block-${id}`, type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: controls.childText } }] }, has_children: false }] : [];
         return { ok: true, json: async () => ({ object: "list", results, has_more: false, next_cursor: null }) };
       }
-      return { ok: true, json: async () => ({ object: "page", id, last_edited_time: "2026-10-26T00:00:00.000Z",
+      return { ok: true, json: async () => ({ object: "page", id, last_edited_time: controls.revision,
         archived: false, in_trash: false,
         properties: { title: { type: "title", title: [{ type: "text", text: { content: id === "root" ? "Root" : "Child" } }] } } }) };
     } });
@@ -55,6 +56,26 @@ async function fixture(t) {
   });
   return { mainFolder, stateDirectory, storageRoot, controls, repository, createRuntime, createCoordinator };
 }
+
+test("desktop runtime Incremental imports a newly created child through native storage", async (t) => {
+  const f = await fixture(t);
+  f.controls.includeChild = false;
+  const coordinator = f.createCoordinator();
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  f.controls.includeChild = true;
+  f.controls.revision = "2026-10-26T00:01:00.000Z";
+  const result = await coordinator.runProject({ projectKey: "root", mode: "incremental" });
+  assert.equal(result.outcome, "success", JSON.stringify(result));
+  assert.equal(result.mode, "incremental");
+  const state = await f.createRuntime().getCommittedState("root");
+  assert.ok(state.authoritativeHierarchy.some((page) => page.pageId === "child" && page.parentPageId === "root"));
+  const manifest = JSON.parse(await fs.readFile(path.join(f.storageRoot, ".docnest/manifest.json"), "utf8"));
+  const child = manifest.pages.find((page) => page.pageId === "child");
+  const parent = manifest.pages.find((page) => page.pageId === "root");
+  assert.equal(child.targetRelativePath, "Child/index.md");
+  assert.match(await fs.readFile(path.join(f.storageRoot, child.targetRelativePath), "utf8"), /Authoritative Notion/);
+  assert.match(await fs.readFile(path.join(f.storageRoot, parent.targetRelativePath), "utf8"), /\[Child\]\(Child\/index.md\)/);
+});
 
 test("Full Sync archives an old Page ID before publishing a new Page ID at the same path", async (t) => {
   const f = await fixture(t);
@@ -294,4 +315,58 @@ for (const failure of ["credentials", "storage"]) test(`REL-02 real runtime ${fa
   assert.equal(stored.summary.failed, 0);
   assert.deepEqual(stored.issues, result.issues);
   assert.doesNotMatch(JSON.stringify(stored), /PRIVATE|stack|message/);
+});
+
+test("shared queue preserves automatic Incremental due during Manual Full using real engine and committed native storage", async (t) => {
+  const f = await fixture(t);
+  const runtime = f.createRuntime();
+  let now = Date.now();
+  const calls = [];
+  let release, entered;
+  const gate = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { entered = resolve; });
+  let hold = false, executing = 0;
+  const coordinatedRuntime = { ...runtime, async runProject(input) {
+    executing++;
+    assert.equal(executing, 1);
+    calls.push(input);
+    try {
+      if (hold) { hold = false; entered(); await gate; }
+      return await runtime.runProject(input);
+    } finally { executing--; }
+  } };
+  const makeCoordinator = () => createDesktopSyncCoordinator({ stateDirectory: f.stateDirectory,
+    repository: f.repository, runtime: coordinatedRuntime, schedulerOptions: { clock: () => now } });
+  const coordinator = makeCoordinator();
+  await coordinator.initialize();
+  assert.equal((await coordinator.runProject({ projectKey: "root", mode: "full" })).outcome, "success");
+  const before = await runtime.getSchedulingState("root");
+  hold = true;
+  const manual = coordinator.runProject({ projectKey: "root", mode: "full" });
+  await started;
+  now = Date.parse(before.lastSuccessfulSyncAt) + 300001;
+  await coordinator.evaluate(); await coordinator.evaluate();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].signal.aborted, false);
+  const running = (await coordinator.getScheduleSnapshot()).projects[0];
+  assert.equal(running.status, "running"); assert.equal(running.activeSource, "manual");
+  // Restore wall time before execution: the real engine stamps commits with its system clock.
+  now = Date.now();
+  release();
+  assert.equal((await manual).mode, "full");
+  await coordinator.whenIdle();
+  assert.deepEqual(calls.map(call => call.mode), ["full", "full", "incremental"]);
+  const after = await runtime.getSchedulingState("root");
+  assert.ok(Date.parse(after.lastSuccessfulSyncAt) >= Date.parse(before.lastSuccessfulSyncAt));
+  assert.ok(Date.parse(after.lastFullReconciliationAt) >= Date.parse(before.lastFullReconciliationAt));
+  now = Date.parse(after.lastSuccessfulSyncAt);
+  const schedule = (await coordinator.getScheduleSnapshot()).projects[0];
+  assert.equal(schedule.nextMode, "incremental");
+  assert.equal(schedule.eligibleAt, now + 300000);
+  const restarted = createDesktopSyncCoordinator({ stateDirectory: f.stateDirectory, repository: f.repository,
+    runtime: f.createRuntime(), schedulerOptions: { clock: () => now } });
+  await restarted.initialize();
+  assert.deepEqual((await restarted.getScheduleSnapshot()).projects[0], schedule);
+  assert.equal(restarted.getProjectState("root").latestResult.mode, "incremental");
+  await coordinator.shutdown(); await restarted.shutdown();
 });

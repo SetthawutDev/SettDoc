@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mainFolder": "/synthetic/docnest-v1-mirror",
+  "startAtLogin": false,
+  "globallyPaused": true,
+  "storageIdentity": null,
+  "connection": {
+    "status": "connected",
+    "workspaceId": "synthetic-workspace-v1",
+    "workspaceName": "Synthetic V1 workspace"
+  },
+  "projects": [
+    {
+      "rootPageId": "11111111111111111111111111111111",
+      "rootPageUrl": "https://notion.so/11111111111111111111111111111111",
+      "displayTitle": "Preserved V1 Project",
+      "relativeMirrorFolder": "V1 Project",
+      "paused": true
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+77d70f4b8108f6ec862ad84fd4a06e9f16399453dad78c8aa6fbefed0829b226  DocNest-1.0.1-arm64-local.dmg

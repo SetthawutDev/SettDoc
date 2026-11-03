@@ -82,7 +82,9 @@ test("entry point aborts before loading any service when profile selection fails
 });
 test("real main wiring initializes only blank QA repositories, shares QA credentials and starts no sync", async t => {
   const directory = temporary(t), app = appFor(directory);
-  let profile, startup, services, runtimeCredentials, settingsOptions, addProjectOptions, reads = 0;
+  let profile, startup, services, runtimeCredentials, settingsOptions, addProjectOptions, reads = 0, updateStarts = 0;
+  app.getVersion = () => "1.0.1";
+  app.once = () => {};
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => assert.fail("QA startup must not contact Notion");
   t.after(() => { globalThis.fetch = originalFetch; services?.coordinator.stop(); });
@@ -105,6 +107,10 @@ test("real main wiring initializes only blank QA repositories, shares QA credent
     } };
     if (name === "./add-project-ipc.cjs") return { registerAddProjectIpc(options) { addProjectOptions = options; } };
     if (name === "./settings-ipc.cjs") return { registerSettingsIpc(options) { settingsOptions = options; } };
+    if (name === "./update-checker.cjs") return { createUpdateChecker(options) {
+      assert.equal(options.currentVersion, app.getVersion());
+      return { start() { updateStarts++; }, stop() {} };
+    } };
     if (/ipc\.cjs$/.test(name)) return new Proxy({}, { get: () => () => {} });
     return localRequire(name);
   });
@@ -119,6 +125,7 @@ test("real main wiring initializes only blank QA repositories, shares QA credent
   assert.equal(settingsOptions.credentialStore, runtimeCredentials);
   assert.equal(addProjectOptions.credentialStore, runtimeCredentials);
   assert.equal(settingsOptions.qaMode, true);
+  assert.equal(updateStarts, 1);
   await services.coordinator.start(); await services.coordinator.whenIdle();
   assert.equal(reads, 0);
   assert.equal(app.getPath("userData"), profile.userData);

@@ -26,8 +26,8 @@ export function mapDesktopSettingsSnapshot(
       status: snapshot.globallyPaused ? "paused" : "running",
       startAtLogin: snapshot.startAtLogin,
     },
-    updates: {
-      status: "upToDate",
+    updates: snapshot.updates ?? {
+      status: "notChecked",
       currentVersion: snapshot.appVersion,
     },
   };
@@ -47,20 +47,33 @@ function mapIntent(intent: SettingsIntent): DocNestDesktopSettingsCommand | null
       return { type: "setGlobalPause", paused: false };
     case "validateToken":
       return { type: "validateNotionToken", token: intent.token };
+    case "checkForUpdates":
+    case "downloadUpdate":
+      return { type: intent.type };
     case "reviewUpdate":
-      return null;
+      return { type: "openReleaseNotes" };
   }
 }
 
 export function createSettingsLiveService(api: DesktopSettingsApi): SettingsService {
   let cachedSnapshot: SettingsSnapshot | null = null;
+  let invalidated = false;
+  let unsubscribeUpdates: (() => void) | undefined;
+  let latestUpdates: DocNestDesktopUpdates | undefined;
   const listeners = new Set<Parameters<SettingsService["subscribe"]>[0]>();
 
+  async function refreshSnapshot() {
+    const snapshot = await api.getSnapshot();
+    cachedSnapshot = mapDesktopSettingsSnapshot(snapshot);
+    if (latestUpdates) cachedSnapshot = { ...cachedSnapshot, updates: latestUpdates };
+    invalidated = false;
+    return cachedSnapshot;
+  }
   return {
+    refreshSnapshot,
+    peekSnapshot: () => cachedSnapshot,
     async getSnapshot() {
-      if (cachedSnapshot !== null) return cachedSnapshot;
-      cachedSnapshot = mapDesktopSettingsSnapshot(await api.getSnapshot());
-      return cachedSnapshot;
+      return invalidated ? refreshSnapshot() : cachedSnapshot ?? refreshSnapshot();
     },
 
     async perform(intent) {
@@ -97,10 +110,22 @@ export function createSettingsLiveService(api: DesktopSettingsApi): SettingsServ
 
     subscribe(listener) {
       listeners.add(listener);
+      if (!unsubscribeUpdates) unsubscribeUpdates = api.subscribeUpdates?.(updates => {
+        latestUpdates = updates;
+        if (cachedSnapshot) {
+          cachedSnapshot = { ...cachedSnapshot, updates };
+          for (const receive of listeners) receive({ type: "snapshotChanged", snapshot: cachedSnapshot });
+        }
+      });
       return () => {
         listeners.delete(listener);
-        // Leaving Settings invalidates its view cache; the navbar can change global pause.
-        if (listeners.size === 0) cachedSnapshot = null;
+        if (listeners.size === 0) {
+          invalidated = true;
+          unsubscribeUpdates?.();
+          unsubscribeUpdates = undefined;
+          latestUpdates = undefined;
+        }
+
       };
     },
   };

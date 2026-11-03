@@ -14,7 +14,6 @@ function pendingService() {
 }
 const noop = () => {};
 const cases = [
-  { title: "Project Details", action: /Back/, dialog: false, render: (close: () => void) => <ProjectDetailsController service={pendingService()} onBack={close} /> },
   { title: "Add Project", action: "Cancel", dialog: true, render: (close: () => void) => <AddProjectController service={pendingService()} onCancel={close} onAdded={noop} onOpenExistingProject={noop} onOpenSettings={noop} /> },
   { title: "Change Storage", action: "Cancel", dialog: true, render: (close: () => void) => <ChangeStorageController service={pendingService()} onCancel={close} /> },
   { title: "Remove Project", action: "Cancel", dialog: true, render: (close: () => void) => <RemoveProjectController service={pendingService()} onCancel={close} /> },
@@ -24,6 +23,29 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("Refactored loading surfaces", () => {
+  it("keeps Project Details in its regular shell with only genuine read feedback", async () => {
+    const getSnapshot = vi.fn().mockRejectedValueOnce(new Error("private error")).mockResolvedValue({
+      projectKey: "p", title: "Project", notionRootUrl: "https://www.notion.so/p", localPath: "/synthetic/p",
+      activity: "idle", condition: "normal", tree: [],
+    });
+    const close = vi.fn();
+    const { container } = renderWithFoundation(<ProjectDetailsController service={{ ...pendingService(), getSnapshot }} onBack={close} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Project Details…");
+    expect(screen.getByRole("main")).toHaveClass("dn-project-details-content");
+    expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
+    expect(container.querySelector(".dn-loading-placeholder")).toBeNull();
+    expect(container.querySelector(".dn-loading-page")).toBeNull();
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("Project Details could not be loaded. Try again.");
+    expect(container).not.toHaveTextContent("private error");
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await act(async () => {});
+    expect(screen.getByRole("heading", { name: "Local mirror" })).toBeVisible();
+    expect(vi.getTimerCount()).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it.each(cases)("$title retains navigation with accessible neutral placeholders", async c => {
     const close = vi.fn();
     const { container } = renderWithFoundation(c.render(close));

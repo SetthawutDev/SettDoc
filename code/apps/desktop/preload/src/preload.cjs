@@ -28,6 +28,11 @@ contextBridge.exposeInMainWorld("docnest", {
     perform: (command) => ipcRenderer.invoke("docnest:add-project:perform", command),
   },
   settings: {
+    subscribeUpdates: (listener) => {
+      const handler = (_event, updates) => listener(updates);
+      ipcRenderer.on("docnest:settings:updates-changed", handler);
+      return () => ipcRenderer.removeListener("docnest:settings:updates-changed", handler);
+    },
     getSnapshot: () => ipcRenderer.invoke("docnest:settings:get"),
     perform: (command) => ipcRenderer.invoke("docnest:settings:perform", command),
   },

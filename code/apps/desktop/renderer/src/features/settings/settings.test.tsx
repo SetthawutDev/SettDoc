@@ -59,7 +59,7 @@ describe("UI-03 Settings", () => {
     await user.click(screen.getByRole("button", { name: "Change Storage Location" }));
     await user.click(screen.getByRole("checkbox", { name: /Start at Login/ }));
     await user.click(screen.getByRole("button", { name: "Pause All" }));
-    await user.click(screen.getByRole("button", { name: "Review Update" }));
+    await user.click(screen.getByRole("button", { name: "Release Notes" }));
 
     await waitFor(() => {
       expect(service.performedIntents).toEqual([
@@ -132,7 +132,7 @@ describe("UI-03 Settings", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
     expect(screen.getByText("Paused")).toBeVisible();
     expect(screen.getByRole("button", { name: "Resume All" })).toBeVisible();
-    expect(screen.getByText("No Update Available")).toBeVisible();
+    expect(screen.getByText("Up to date")).toBeVisible();
 
     rerender(
       <Settings

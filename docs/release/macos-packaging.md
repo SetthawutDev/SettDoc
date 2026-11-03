@@ -1,9 +1,17 @@
-# Local macOS packaging
+# DocNest macOS packaging
 
-These artifacts are **not public-release certified**. They use the temporary
-`dev.docnest.local` identifier, desktop package version `0.0.0`, Electron's default
-icon, no Developer ID signing, and `notarize: false`. Do not distribute them as a
-signed/notarized release. No upload or release publishing occurs.
+These artifacts are **not public-release certified**. They use the permanent
+`io.github.setthawutdev.docnest` identifier, the version from the desktop package
+(currently `1.0.1`), Electron's default icon, no Developer ID signing, and
+`notarize: false`. Explicit ad-hoc signing seals the bundle and its nested code;
+it provides no Apple developer identity or notarization. No upload or release
+publishing occurs.
+
+The bundle identifier follows the repository owner’s existing GitHub namespace. No approved
+application icon exists in the checkout; the two menu bar template images are
+not application icons. Do not substitute a made-up organization or identity.
+See the [V1.0.1 release report](1.0.1-report.md) for current artifact provenance,
+verification and distribution limitations.
 
 Build on macOS with Node.js **22.12 or newer**, npm, and Xcode Command Line Tools
 (including the macOS SDK, clang, lipo and hdiutil). Install locked build dependencies:
@@ -18,7 +26,10 @@ npm --prefix code/apps/desktop run verify:package -- arm64
 npm --prefix code/apps/desktop run smoke:package -- arm64
 ```
 
-Replace `arm64` with `x64` for Intel. Omitting the argument selects the build host's
+Current distribution is ARM64 only. Intel remains deferred because the preview
+installed CLI symlink/PATH check timed out twice under Rosetta. The existing build
+pipeline still accepts `x64`; do not distribute it as verified.
+Omitting the architecture argument selects the build host's
 Node architecture. Universal builds are rejected. Smoke launch requires a macOS
 session capable of running the target Electron architecture (Rosetta for x64 on
 Apple Silicon). Tests compile and inspect both thin helper architectures; artifact
@@ -42,7 +53,7 @@ Disposable, Git-ignored outputs under `code/apps/desktop`:
   same minimum. Earlier host-default helpers already required 15.0, despite
   upstream Electron declaring 12.0. Compatibility with macOS 12–14 is unverified.
 - `release/mac-arm64/DocNest.app` or `release/mac/DocNest.app`.
-- `release/DocNest-0.0.0-<arch>-local.dmg`: simple app and Applications-link layout.
+- `release/DocNest-1.0.1-<arch>-local.dmg`: simple app and Applications-link layout.
 
 The app uses an explicit unpacked `Contents/Resources/app` code tree for inspection;
 ASAR is optional, not a security boundary. Its executable helper lives separately
@@ -94,6 +105,15 @@ repository or development Electron path is supplied.
 `verify:package` checks exact staged contents, closed imports, known secret markers,
 metadata, executable architectures, DMG integrity, and safe publication plus native
 escape rejection in temporary fixtures using the helper from the app itself.
+It also requires the app's resource seal, runs `codesign --verify --deep --strict`
+on the final bundle, and independently verifies the external native helper.
+The build uses `mac.identity: "-"` and `strictVerify: true` so electron-builder
+signs nested frameworks/helpers and seals the finished bundle. `identity: null`
+skipped that step and left unsealed linker-generated signatures in both earlier
+V1.0.0 and V1.0.1 artifacts. See the
+[signature investigation](1.0.1-signature-investigation.md). Corrected V1.0.1
+passes signature consistency checks while Gatekeeper still rejects its
+untrusted ad-hoc identity; those are separate checks.
 `smoke:package` first repeats app/helper verification (no DMG required), then launches the actual packaged binary
 with an external inspector harness, configures an isolated profile before startup,
 checks the shell, file renderer, preload and security preferences, and exits it.
@@ -106,13 +126,16 @@ has a bounded wait and fails if unavailable. It never falls back to a bare insta
 app `--version` launch: that may start desktop main, and HOME alone does not isolate
 Electron's macOS profile. A missing inspector is an unverified GUI check, not a pass.
 
-I31 must supply an approved stable public bundle identifier, release version and
-icon, configure Developer ID signing for Electron **and the nested helper** (already
-listed in `mac.binaries`), perform real Apple notarization/stapling, and validate
-installation/Gatekeeper/clean-account operation. Signing policy must enable the
+Certified public release requires an approved application icon, Developer ID
+signing for Electron **and the nested helper** (already listed in `mac.binaries`),
+real Apple notarization/stapling, and installation/Gatekeeper/clean-account validation.
+The owner intentionally selected distribution without Developer ID or notarization
+for this release; missing Developer ID credentials do not block creating the local ARM64 DMG. Future Developer ID signing policy must enable the
 appropriate hardened runtime/entitlements. No certificates or release secrets belong
-in staging, configuration or logs. The current local build is explicitly unsigned;
-Apple Silicon tooling may apply ad-hoc signatures internally, which are not Developer
-ID certification. Dependency/security review is also required before public release.
+in staging, configuration or logs. The current local build is explicitly ad-hoc
+signed throughout, which is not Developer ID certification. A genuine quarantined
+browser download and normal user-approved installation in a dedicated macOS QA
+account still require acceptance testing. Dependency/security review is also
+required before public release.
 
 Builder configuration uses [electron-builder's resource and macOS configuration](https://www.electron.build/docs/api/app-builder-lib.interface.macconfiguration/).

@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
-const { desktop, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("./build.cjs");
+const { desktop, stage, architectures, minimumMacOSVersion, applicationId, cliModules, targetArchitecture } = require("./build.cjs");
 async function filesIn(directory, prefix = "") {
   const result = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -89,6 +89,13 @@ async function smokeHelper(resources) {
     await assert.rejects(fs.access(path.join(root, "state/native")), "Installed runtime did not compile into app state");
   } finally { await fs.rm(temporary, { recursive: true, force: true }); }
 }
+async function verifySignatures(application) {
+  await fs.access(path.join(application, "Contents/_CodeSignature/CodeResources"));
+  execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", "--verbose=2", application]);
+  // The external native helper is a resource, so also verify its own signature.
+  execFileSync("/usr/bin/codesign", ["--verify", "--strict", "--verbose=2",
+    path.join(application, "Contents/Resources/native/docnest-safe-filesystem")]);
+}
 async function verify(arch = process.arch, requireDmg = true) {
   targetArchitecture(arch);
   const app = path.join(desktop, "release", arch === "arm64" ? "mac-arm64" : "mac", "DocNest.app");
@@ -97,20 +104,22 @@ async function verify(arch = process.arch, requireDmg = true) {
   await verifyCliResources(app, arch);
   const plist = path.join(app, "Contents/Info.plist");
   const readPlist = (key) => execFileSync("/usr/libexec/PlistBuddy", ["-c", `Print :${key}`, plist], { encoding: "utf8" }).trim();
-  assert.equal(readPlist("CFBundleIdentifier"), "dev.docnest.local");
+  assert.equal(readPlist("CFBundleIdentifier"), applicationId);
   assert.equal(readPlist("CFBundleName"), "DocNest");
   assert.equal(readPlist("CFBundleShortVersionString"), require("../package.json").version);
+  assert.equal(readPlist("CFBundleVersion"), require("../package.json").version);
   for (const executable of [path.join(app, "Contents/MacOS/DocNest"), path.join(resources, "native/docnest-safe-filesystem")]) {
     assert.equal(execFileSync("/usr/bin/lipo", ["-archs", executable], { encoding: "utf8" }).trim(), architectures[arch]);
   }
+  await verifySignatures(app);
   await smokeHelper(resources);
   if (requireDmg) {
     const dmg = path.join(desktop, "release", `DocNest-${require("../package.json").version}-${arch}-local.dmg`);
     await fs.access(dmg);
     execFileSync("/usr/bin/hdiutil", ["verify", dmg], { stdio: "inherit" });
   }
-  console.log(`PASS ${arch}: self-contained artifact, metadata, architecture, packaged helper safety${requireDmg ? ", DMG" : ""}`);
+  console.log(`PASS ${arch}: self-contained artifact, metadata, architecture, sealed signatures, packaged helper safety${requireDmg ? ", DMG" : ""}`);
   return app;
 }
-module.exports = { filesIn, verifyTree, verifyCliResources, smokeHelper, verify };
+module.exports = { filesIn, verifyTree, verifyCliResources, smokeHelper, verifySignatures, verify };
 if (require.main === module) verify(process.argv[2]).catch((error) => { console.error(error); process.exitCode = 1; });

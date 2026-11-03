@@ -6,7 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
 const { prepareStage, buildHelper, builderConfiguration, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("../../code/apps/desktop/packaging/build.cjs");
-const { verifyTree, filesIn } = require("../../code/apps/desktop/packaging/verify.cjs");
+const { verifyTree, filesIn, verifySignatures } = require("../../code/apps/desktop/packaging/verify.cjs");
 const { resolvePackagedHelper } = require("../../code/apps/desktop/main/src/packaged-helper.cjs");
 const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
 const { createMainWindowOwner } = require("../../code/apps/desktop/main/src/main-window.cjs");
@@ -20,10 +20,10 @@ test("production stage is generated from source and contains closed runtime depe
     execFileSync("git", ["check-ignore", `code/apps/desktop/${name}/fixture`]);
   }
 });
-test("local configuration uses explicit non-release identity, version and external helper", () => {
+test("preview configuration uses stable identity, version and external helper", () => {
   for (const arch of ["arm64", "x64"]) {
     const config = builderConfiguration(arch);
-    assert.equal(config.appId, "dev.docnest.local"); assert.equal(config.productName, "DocNest");
+    assert.equal(config.appId, "io.github.setthawutdev.docnest"); assert.equal(config.productName, "DocNest");
     assert.ok(config.artifactName.includes(require("../../code/apps/desktop/package.json").version));
     assert.ok(config.extraResources[0].from.includes(`/native/${arch}/`));
     assert.equal(config.extraResources[0].to, "native/docnest-safe-filesystem");
@@ -31,7 +31,8 @@ test("local configuration uses explicit non-release identity, version and extern
     assert.ok(config.files.includes("apps/cli/src/*.cjs"));
     assert.equal(config.mac.minimumSystemVersion, minimumMacOSVersion);
     assert.equal(typeof config.afterPack, "function");
-    assert.equal(config.mac.identity, null); assert.equal(config.mac.notarize, false); assert.equal(config.publish, null);
+    assert.equal(config.mac.identity, "-"); assert.equal(config.mac.strictVerify, true);
+    assert.equal(config.mac.hardenedRuntime, false); assert.equal(config.mac.notarize, false); assert.equal(config.publish, null);
     assert.deepEqual(config.mac.binaries, ["Contents/Resources/native/docnest-safe-filesystem"]);
   }
   assert.throws(() => targetArchitecture("universal"));
@@ -43,6 +44,30 @@ test("helpers are executable thin binaries built for both requested architecture
     assert.equal(execFileSync("/usr/bin/lipo", ["-archs", helper], { encoding: "utf8" }).trim(), architectures[arch]);
     assert.equal(/\bminos\s+(\S+)/.exec(execFileSync("/usr/bin/otool", ["-l", helper], { encoding: "utf8" }))?.[1], minimumMacOSVersion);
   }
+});
+test("bundle verification rejects missing seals and tampered resources or native helpers", async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-signature-regression-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const app = path.join(root, "Signature Fixture.app"), resources = path.join(app, "Contents/Resources");
+  await fs.mkdir(path.join(app, "Contents/MacOS"), { recursive: true });
+  await fs.mkdir(path.join(resources, "native"), { recursive: true });
+  await fs.writeFile(path.join(app, "Contents/Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
+    <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.github.setthawutdev.docnest.signature-fixture</string>
+    <key>CFBundleExecutable</key><string>DocNest</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`);
+  const original = await buildHelper(process.arch), helper = path.join(resources, "native/docnest-safe-filesystem");
+  await fs.copyFile(original, path.join(app, "Contents/MacOS/DocNest"));
+  await fs.copyFile(original, helper);
+  const resource = path.join(resources, "fixture.txt");
+  await fs.writeFile(resource, "preserved resource\n");
+  await assert.rejects(verifySignatures(app), { code: "ENOENT" });
+  for (const target of [helper, app]) execFileSync("/usr/bin/codesign", ["--force", "--sign", "-", target]);
+  await verifySignatures(app);
+  await fs.writeFile(resource, "tampered resource\n");
+  await assert.rejects(verifySignatures(app));
+  await fs.writeFile(resource, "preserved resource\n");
+  await verifySignatures(app);
+  await fs.writeFile(helper, "invalid native helper");
+  await assert.rejects(verifySignatures(app));
 });
 test("CLI stage verification rejects absent dynamically selected services and missing CLI modules", async (t) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-cli-stage-"));

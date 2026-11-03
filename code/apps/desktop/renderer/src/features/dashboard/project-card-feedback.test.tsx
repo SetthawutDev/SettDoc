@@ -17,7 +17,7 @@ async function setup() {
   })) };
   const service: DashboardService = { getSnapshot: async () => snapshot, subscribe: () => () => {}, perform: vi.fn(() => gate.promise) };
   const view = renderWithFoundation(<DashboardController service={service} />);
-  await act(async () => {});
+  await act(async () => vi.advanceTimersByTime(450));
   const card = screen.getByRole("region", { name: "A" });
   return { ...view, card, gate, service, timers: vi.getTimerCount() };
 }

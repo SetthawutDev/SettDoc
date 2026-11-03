@@ -4,7 +4,7 @@ export type SettingsConnectionStatus = "connected" | "disconnected" | "validatin
 export type SettingsConnectionValidation = "idle" | "invalidReplacement";
 export type SettingsStorageStatus = "available" | "unavailable";
 export type SettingsBackgroundStatus = "running" | "paused" | "unableToStart";
-export type SettingsUpdateStatus = "upToDate" | "available" | "failed";
+export type SettingsUpdateStatus = "notChecked" | "checking" | "upToDate" | "available" | "failed";
 
 export interface SettingsSnapshot {
   connection: {
@@ -25,6 +25,8 @@ export interface SettingsSnapshot {
     status: SettingsUpdateStatus;
     currentVersion: string;
     availableVersion?: string;
+    releaseUrl?: string;
+    downloadAvailable?: boolean;
   };
 }
 
@@ -35,7 +37,9 @@ export type SettingsIntent =
   | { type: "setStartAtLogin"; enabled: boolean }
   | { type: "pauseAll" }
   | { type: "resumeAll" }
-  | { type: "reviewUpdate" };
+  | { type: "reviewUpdate" }
+  | { type: "checkForUpdates" }
+  | { type: "downloadUpdate" };
 
 export type SettingsEvent = SnapshotChangedEvent<SettingsSnapshot>;
 
@@ -43,4 +47,4 @@ export type SettingsService = FrontendService<
   SettingsSnapshot,
   SettingsIntent,
   SettingsEvent
->;
+> & { peekSnapshot?: () => SettingsSnapshot | null; refreshSnapshot?: () => Promise<SettingsSnapshot> };

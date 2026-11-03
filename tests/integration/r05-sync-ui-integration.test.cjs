@@ -6,7 +6,7 @@ const { SCHEDULER_INTERVALS: I } = require("../../code/packages/sync-core/src/sy
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
 const NOW = Date.parse("2026-10-01T12:00:00Z");
 const iso = at => new Date(at).toISOString();
-const committed = (at = NOW) => ({ lastSuccessfulSyncAt: iso(at), lastHierarchyDiscovery: { completedAt: iso(at) }, lastFullReconciliationAt: iso(at) });
+const committed = (at = NOW) => ({ lastSuccessfulSyncAt: iso(at), lastHierarchyDiscovery: { complete: true, completedAt: iso(at) }, lastFullReconciliationAt: iso(at) });
 function gate() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
 function harness(count = 1) {
   const settings = { connection: { status: "connected" }, mainFolder: "/synthetic/mirror", globallyPaused: false,
@@ -29,7 +29,7 @@ function harness(count = 1) {
         if (outcome === "success") {
           const prior = states.get(input.projectKey) ?? {};
           states.set(input.projectKey, { ...prior, lastSuccessfulSyncAt: iso(now),
-            ...(mode !== "incremental" ? { lastHierarchyDiscovery: { completedAt: iso(now) } } : {}),
+            ...(mode !== "incremental" ? { lastHierarchyDiscovery: { complete: true, completedAt: iso(now) } } : {}),
             ...(mode === "full" ? { lastFullReconciliationAt: iso(now) } : {}) });
         }
         return { mode, outcome, removalCandidates: [] };
@@ -47,7 +47,7 @@ for (const mode of ["incremental", "refresh_hierarchy", "full"]) {
     const h = harness(); const hold = gate(); h.gates.set("p0", hold);
     assert.equal((await h.c.getScheduleSnapshot()).nextMode, "incremental");
     const run = h.c.runProject({ projectKey: "p0", mode });
-    await Promise.resolve();
+    await new Promise(setImmediate);
     assert.equal((await h.c.getScheduleSnapshot()).activeMode, mode);
     assert.equal(h.c.getProjectState("p0").activeMode, mode);
     h.advance(60000); hold.resolve(); await run;
@@ -59,7 +59,7 @@ for (const mode of ["incremental", "refresh_hierarchy", "full"]) {
 for (const mode of ["incremental", "refresh_hierarchy"]) {
   test(`runtime ${mode} upgrade to Full agrees across active state, schedule and history`, async () => {
     const h = harness(), hold = gate(); h.gates.set("p0", hold); h.upgrade();
-    const run = h.c.runProject({ projectKey: "p0", mode }); await Promise.resolve();
+    const run = h.c.runProject({ projectKey: "p0", mode }); await new Promise(setImmediate);
     assert.equal(h.c.getProjectState("p0").activeMode, "full");
     assert.equal((await h.c.getScheduleSnapshot()).activeMode, "full");
     h.advance(60000); hold.resolve(); await run;
@@ -70,14 +70,14 @@ for (const mode of ["incremental", "refresh_hierarchy"]) {
 test("Auto policy reservation never claims Incremental before mode selection completes", async () => {
   const h = harness(); const hold = gate(); let reads = 0;
   h.runtime.getCommittedState = async () => { if (++reads === 1) await hold.promise; return {}; };
-  const run = h.c.requestSync("p0"); await Promise.resolve();
+  const run = h.c.requestSync("p0"); await new Promise(setImmediate);
   const state = h.c.getProjectState("p0");
   assert.equal(state.activity, "syncing");
   assert.equal(state.activeMode, null);
-  await h.c.evaluate(); // An automatic Full joins the still-determining writer.
+  await h.c.evaluate(); // An automatic Full waits behind the still-determining writer.
   const schedule = await h.c.getScheduleSnapshot();
   assert.equal(schedule.activeMode, null);
-  assert.ok(schedule.schedules.every(row => row.status === "blocked"));
+  assert.deepEqual(schedule.schedules.map(row => row.status), ["blocked", "blocked", "queued"]);
   assert.equal(h.calls.length, 0);
   hold.resolve(); assert.equal((await run).mode, "full"); await h.c.whenIdle();
 });
@@ -98,20 +98,20 @@ test("two simultaneous automatic deadlines leave queued work behind one schedule
   await h.c.evaluate();
   const snapshot = await h.c.getScheduleSnapshot();
   assert.equal(snapshot.activeMode, "full"); assert.equal(snapshot.schedules[2].status, "queued");
-  assert.equal(h.c.getProjectState("p1").activity, "idle", "queue is not an active run");
+  assert.equal(h.c.getProjectState("p1").activity, "queued", "waiting work is distinct from a running operation");
   assert.equal(h.calls.length, 1);
   await h.c.getScheduleSnapshot(); assert.equal(h.calls.length, 1);
   hold.resolve(); await h.c.whenIdle(); assert.equal(h.calls.length, 2);
 });
-test("explicit Full on a queued project joins its existing writer when scheduler reaches it", async () => {
+test("explicit Full on a queued project retains separate manual and automatic operations", async () => {
   const h = harness(2), a = gate(), b = gate(); h.gates.set("p0", a); h.gates.set("p1", b);
   h.states.set("p0", {}); h.states.set("p1", {});
   await h.c.evaluate();
-  const run = h.c.runProject({ projectKey: "p1", mode: "full" }); await Promise.resolve();
-  a.resolve(); await Promise.resolve(); await Promise.resolve();
+  const run = h.c.runProject({ projectKey: "p1", mode: "full" }); await new Promise(setImmediate);
+  a.resolve(); await new Promise(setImmediate); await new Promise(setImmediate);
   assert.equal((await h.c.getScheduleSnapshot()).activeMode, "full");
   b.resolve(); await run; await h.c.whenIdle();
-  assert.equal(h.calls.filter(x => x.projectKey === "p1").length, 1);
+  assert.equal(h.calls.filter(x => x.projectKey === "p1").length, 2);
 });
 for (const outcome of ["failed", "partial_success", "canceled"]) {
   test(`automatic ${outcome} keeps committed deadlines and applies retry restriction`, async () => {
@@ -128,7 +128,7 @@ test("manual failure, Retry and Cancel preserve coordinator state without fabric
   await h.c.runProject({ projectKey: "p0", mode: "incremental" });
   assert.equal((await h.c.getScheduleSnapshot()).schedules[0].status, "due");
   h.outcomes.delete("p0"); const hold = gate(); h.gates.set("p0", hold);
-  const retry = h.c.retryProject("p0"); await Promise.resolve();
+  const retry = h.c.retryProject("p0"); await new Promise(setImmediate);
   h.c.cancelProject("p0");
   assert.equal(h.c.getProjectState("p0").activity, "canceling");
   hold.resolve(); await retry;

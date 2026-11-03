@@ -42,7 +42,8 @@ test("shutdown blocks new work, cancels automatic and manual work, stops timer, 
   ]) await assert.rejects(operation(), { code: "APP_STOPPING" });
   let done = false; shutdown.then(() => { done = true; });
   writer.resolve({ outcome: "success", mode: "full", removalCandidates: [{ pageId: "obsolete" }] });
-  await duplicate;
+  assert.equal((await duplicate).outcome, "canceled");
+  await h.coordinator.whenIdle();
   assert.equal(h.coordinator.getProjectState("a").latestResult.outcome, "canceled");
   assert.equal(h.calls.includes("removal"), false); assert.equal(done, false);
   drain.resolve(); await shutdown;

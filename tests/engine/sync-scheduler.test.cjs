@@ -384,7 +384,7 @@ test("manual request waits and does not interrupt an active run", async () => {
   assert.deepEqual(context.calls.map((call) => call.mode), [SYNC_MODES.INCREMENTAL, SYNC_MODES.FULL]);
 });
 
-test("equivalent pending automatic work is upgraded to one manual job", async () => {
+test("equivalent pending automatic work survives a separate manual request", async () => {
   const blocker = deferred();
   const projects = [project("blocker"), project("target")];
   const states = new Map([
@@ -408,10 +408,10 @@ test("equivalent pending automatic work is upgraded to one manual job", async ()
   await context.scheduler.evaluate();
   const job = await context.scheduler.requestManual("target", SYNC_MODES.INCREMENTAL);
   assert.equal(job.source, JOB_SOURCES.MANUAL);
-  assert.equal(context.scheduler.getProjectState("target").queuedJobs.length, 1);
+  assert.equal(context.scheduler.getProjectState("target").queuedJobs.length, 2);
   blocker.resolve(successful(SYNC_MODES.FULL));
   await settle(context.scheduler);
-  assert.equal(context.calls.filter((call) => call.projectId === "target").length, 1);
+  assert.equal(context.calls.filter((call) => call.projectId === "target").length, 2);
 });
 
 test("manual bursts are bounded so automatic work is not starved", async () => {

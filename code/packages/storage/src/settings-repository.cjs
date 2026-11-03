@@ -266,6 +266,26 @@ function validateSettings(value, options = {}) {
   };
 }
 
+// Read compatibility for retained V1 profiles only. Do not rewrite the original
+// document at startup or relax the canonical schema used for new mutations.
+function normalizeLegacySettings(value) {
+  if (!isRecord(value) || value.schemaVersion !== SETTINGS_SCHEMA_VERSION) return value;
+  const normalized = { ...value };
+  if (Object.hasOwn(normalized, "storageIdentity") && normalized.storageIdentity === null) {
+    delete normalized.storageIdentity;
+  }
+  if (isRecord(value.connection) && Object.hasOwn(value.connection, "workspaceName")
+    && (value.connection.workspaceName === null || typeof value.connection.workspaceName === "string")) {
+    normalized.connection = { ...value.connection };
+    delete normalized.connection.workspaceName;
+  }
+  return normalized;
+}
+
+function validateStoredSettings(value, options = {}) {
+  return validateSettings(normalizeLegacySettings(value), options);
+}
+
 function sameSettings(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -482,7 +502,7 @@ class SettingsRepository {
         { operation: "load_settings", cause: error },
       );
     }
-    return validateSettings(parsed, { operation: "load_settings" });
+    return validateStoredSettings(parsed, { operation: "load_settings" });
   }
 
   async writeSettings(settings, operation) {
@@ -534,4 +554,5 @@ module.exports = {
   SettingsRepositoryError,
   defaultSettings,
   validateSettings,
+  validateStoredSettings,
 };

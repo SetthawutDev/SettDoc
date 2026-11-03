@@ -45,7 +45,11 @@ const lifecycle = installApplicationLifecycle({ electron, qaMode: profile.qa, as
   await storageChange.recoverStartup();
   await syncCoordinator.initialize();
   registerStorageChangeIpc({ service: storageChange });
-  registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode: profile.qa });
+  const { createUpdateChecker } = require("./update-checker.cjs");
+  const updateChecker = createUpdateChecker({ currentVersion: app.getVersion(), openExternal: url => electron.shell.openExternal(url) });
+  registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode: profile.qa, updateChecker });
+  updateChecker.start();
+  app.once("will-quit", () => updateChecker.stop());
   registerAddProjectIpc({ syncCoordinator, credentialStore });
   registerDashboardIpc({ syncCoordinator, runtime });
   registerProjectDetailsIpc({ syncCoordinator, runtime });

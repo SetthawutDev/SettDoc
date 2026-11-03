@@ -161,16 +161,16 @@ it("navigates immediately with fresh Settings after external pause changes and c
   window.docnest = { dashboard: { getSnapshot: vi.fn(async () => ({ connection: "connected", storage: "available", background: global ? "paused" : "running", projects: [] })), perform: vi.fn() },
     sync: { getSnapshot: vi.fn(), perform: vi.fn() }, settings: settingsApi } as unknown as NonNullable<Window["docnest"]>;
   const { container } = renderWithFoundation(<DocNestApp />);
-  await act(async () => {});
+  await act(async () => vi.advanceTimersByTime(450));
   fireEvent.click(screen.getByRole("button", { name: "Settings" })); await act(async () => {});
   fireEvent.change(screen.getByLabelText("Replacement token"), { target: { value: "synthetic-unsaved" } });
   expect(screen.getByText("Automatic work is enabled")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: /Back/ })); await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: /Back/ })); await act(async () => vi.advanceTimersByTime(450));
   global = true;
   fireEvent.click(screen.getByRole("button", { name: "Settings" })); await act(async () => {});
   expect(screen.getByText("Automatic work is paused")).toBeVisible();
   expect(screen.getByLabelText("Replacement token")).toHaveValue("");
-  expect(settingsApi.getSnapshot).toHaveBeenCalledTimes(2);
+  expect(settingsApi.getSnapshot).toHaveBeenCalledTimes(3);
   expect(container.querySelector(".dn-settings-skeleton")).toBeNull();
   expect(screen.queryByText("Reading settings…")).toBeNull();
   expect(vi.getTimerCount()).toBe(0);

@@ -1,3 +1,4 @@
+const { automaticSchedule, nextAutomaticSchedule } = require("./sync-scheduling-policy.cjs");
 const { SYNC_MODES } = require("./sync-engine.cjs");
 
 const JOB_SOURCES = Object.freeze({
@@ -47,25 +48,6 @@ function clockValue(clock) {
 
 function completedAt(timestamp) {
   return new Date(timestamp).toISOString();
-}
-
-function timestamp(value) {
-  if (typeof value !== "string" || !value) return null;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function committedDue(now, committedAt, interval) {
-  const committed = timestamp(committedAt);
-  return committed === null || now - committed >= interval;
-}
-
-function attemptReady(now, notBefore) {
-  return notBefore === null || now >= notBefore;
-}
-
-function due(now, committedAt, interval, notBefore) {
-  return committedDue(now, committedAt, interval) && attemptReady(now, notBefore);
 }
 
 function frozenJob(job) {
@@ -164,6 +146,7 @@ class SyncScheduler {
     this.projectAutomaticPaused = new Map();
     this.projects = new Map();
     this.pending = [];
+    this.manualAdmissions = new Set();
     this.active = new Map();
     this.latestRuns = new Map();
     this.automaticNotBefore = new Map();
@@ -247,68 +230,52 @@ class SyncScheduler {
     return projectId;
   }
 
+  automaticSchedule(projectId, state, now) {
+    return automaticSchedule(state, this.intervals, this.automaticNotBefore.get(projectId) || {}, now);
+  }
+
+  nextAutomaticSchedule(rows, now) {
+    return nextAutomaticSchedule(rows, now);
+  }
+
   enqueueDueWork(project, state, now) {
     const projectId = project.projectId;
-    const notBefore = this.automaticNotBefore.get(projectId) || {};
-    const fullRequired = committedDue(
-      now,
-      state.lastFullReconciliationAt,
-      this.intervals.fullMs,
-    );
-    if (fullRequired) {
-      this.removeCoveredAutomaticJobs(projectId);
-      if (attemptReady(now, notBefore[SYNC_MODES.FULL] ?? null)
-        && !this.hasEquivalentJob(projectId, SYNC_MODES.FULL)) {
-        this.enqueue(project, SYNC_MODES.FULL, JOB_SOURCES.AUTOMATIC, now);
-      }
-      return;
-    }
     if (this.hasCoveringFull(projectId)) return;
-
-    if (due(
-      now,
-      state.lastSuccessfulSyncAt,
-      this.intervals.incrementalMs,
-      notBefore[SYNC_MODES.INCREMENTAL] ?? null,
-    ) && !this.hasEquivalentJob(projectId, SYNC_MODES.INCREMENTAL)) {
-      this.enqueue(project, SYNC_MODES.INCREMENTAL, JOB_SOURCES.AUTOMATIC, now);
-    }
-    if (due(
-      now,
-      state.lastHierarchyDiscovery?.completedAt,
-      this.intervals.hierarchyMs,
-      notBefore[SYNC_MODES.REFRESH_HIERARCHY] ?? null,
-    ) && !this.hasEquivalentJob(projectId, SYNC_MODES.REFRESH_HIERARCHY)) {
-      this.enqueue(project, SYNC_MODES.REFRESH_HIERARCHY, JOB_SOURCES.INTERNAL, now);
+    for (const row of this.automaticSchedule(projectId, state, now)) {
+      if (row.status !== "due" || this.hasEquivalentJob(projectId, row.mode)) continue;
+      this.enqueue(project, row.mode, row.mode === SYNC_MODES.REFRESH_HIERARCHY
+        ? JOB_SOURCES.INTERNAL : JOB_SOURCES.AUTOMATIC, now);
     }
   }
 
-  async requestManual(projectId, mode) {
+  async requestManual(projectId, mode, { waitForCompletion = false, routine = false } = {}) {
     requireIdentity(projectId, "projectId");
     if (!MODE_VALUES.has(mode)) {
       throw new TypeError("mode must be incremental, refresh_hierarchy, or full.");
     }
-    const projects = await this.projectProvider.listProjects();
-    if (!Array.isArray(projects)) throw new TypeError("listProjects() must return an array.");
-    let project = null;
-    for (const candidate of projects) {
-      const candidateId = this.rememberProject(candidate);
-      if (candidateId === projectId) project = this.projects.get(candidateId);
-    }
-    if (!project) throw new TypeError("The requested project is not configured.");
+    const admission = { projectId, canceled: this.quiescing };
+    this.manualAdmissions.add(admission);
+    try {
+      const projects = await this.projectProvider.listProjects({ manual: true });
+      if (admission.canceled || this.quiescing) return waitForCompletion
+        ? { engineResult: { mode, outcome: "canceled" } } : null;
+      if (!Array.isArray(projects)) throw new TypeError("listProjects() must return an array.");
+      let project = null;
+      for (const candidate of projects) {
+        const candidateId = this.rememberProject(candidate);
+        if (candidateId === projectId) project = this.projects.get(candidateId);
+      }
+      if (!project) throw Object.assign(new TypeError("The requested project is not configured."), { code: "PROJECT_NOT_FOUND" });
 
-    if (mode === SYNC_MODES.FULL) this.removeCoveredAutomaticJobs(projectId);
-    const automatic = this.pending.find((job) => job.projectId === projectId
-      && job.mode === mode && job.source !== JOB_SOURCES.MANUAL);
-    if (automatic) {
-      automatic.source = JOB_SOURCES.MANUAL;
-      automatic.priority = 0;
+      const job = this.enqueue(project, mode, JOB_SOURCES.MANUAL, clockValue(this.clock));
+      job.routine = routine;
+      const completion = waitForCompletion ? new Promise((resolve) => { job.complete = resolve; }) : null;
       this.dispatch();
-      return frozenJob(automatic);
+      return completion ?? frozenJob(job);
+    } finally {
+      this.manualAdmissions.delete(admission);
+      this.resolveIdle();
     }
-    const job = this.enqueue(project, mode, JOB_SOURCES.MANUAL, clockValue(this.clock));
-    this.dispatch();
-    return frozenJob(job);
   }
 
   async setGlobalAutomaticPaused(paused) {
@@ -353,10 +320,24 @@ class SyncScheduler {
     return paused;
   }
 
-  cancel(projectId) {
+  discardPending(matches) {
+    this.pending = this.pending.filter((job) => {
+      if (!matches(job)) return true;
+      job.complete?.({ engineResult: { mode: job.mode, outcome: "canceled" } });
+      return false;
+    });
+    this.resolveIdle();
+  }
+
+  cancel(projectId, { includePending = false } = {}) {
     requireIdentity(projectId, "projectId");
+    let waiting = includePending && this.pending.some((job) => job.projectId === projectId);
+    for (const admission of this.manualAdmissions) {
+      if (admission.projectId === projectId) { admission.canceled = true; waiting = true; }
+    }
+    if (includePending) this.discardPending((job) => job.projectId === projectId);
     const active = this.active.get(projectId);
-    if (!active) return false;
+    if (!active) return waiting;
     active.cancelRequested = true;
     active.controller.abort();
     return true;
@@ -387,7 +368,7 @@ class SyncScheduler {
   }
 
   whenIdle() {
-    if (this.active.size === 0 && this.pending.length === 0) return Promise.resolve();
+    if (this.manualAdmissions.size === 0 && this.active.size === 0 && this.pending.length === 0) return Promise.resolve();
     return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
@@ -407,23 +388,22 @@ class SyncScheduler {
   }
 
   hasEquivalentJob(projectId, mode) {
-    return this.active.get(projectId)?.mode === mode
-      || this.pending.some((job) => job.projectId === projectId && job.mode === mode);
+    return (this.active.get(projectId)?.source !== JOB_SOURCES.MANUAL && this.active.get(projectId)?.mode === mode)
+      || this.pending.some((job) => job.projectId === projectId && job.mode === mode && job.source !== JOB_SOURCES.MANUAL);
   }
 
   hasCoveringFull(projectId) {
-    return this.active.get(projectId)?.mode === SYNC_MODES.FULL
-      || this.pending.some((job) => job.projectId === projectId && job.mode === SYNC_MODES.FULL);
-  }
-
-  removeCoveredAutomaticJobs(projectId) {
-    this.pending = this.pending.filter((job) => job.projectId !== projectId
-      || job.source === JOB_SOURCES.MANUAL
-      || job.mode === SYNC_MODES.FULL);
+    return (this.active.get(projectId)?.source !== JOB_SOURCES.MANUAL && this.active.get(projectId)?.mode === SYNC_MODES.FULL)
+      || this.pending.some((job) => job.projectId === projectId && job.mode === SYNC_MODES.FULL && job.source !== JOB_SOURCES.MANUAL);
   }
 
   nextRunnableJob() {
     const runnable = this.pending.filter((job) => !this.active.has(job.projectId));
+    if (runnable.length === 0) return null;
+    return this.selectNextJob(runnable);
+  }
+
+  selectNextJob(runnable) {
     if (runnable.length === 0) return null;
     const automatic = runnable.filter((job) => job.source !== JOB_SOURCES.MANUAL);
     const manual = runnable.filter((job) => job.source === JOB_SOURCES.MANUAL);
@@ -438,7 +418,8 @@ class SyncScheduler {
   beginQuiescence() {
     if (this.quiescing) throw new Error("Scheduler is already quiescing.");
     this.quiescing = true;
-    this.pending = [];
+    for (const admission of this.manualAdmissions) admission.canceled = true;
+    this.discardPending(() => true);
     for (const job of this.active.values()) {
       job.cancelRequested = true;
       job.controller.abort();
@@ -446,7 +427,7 @@ class SyncScheduler {
     return {
       wait: async () => {
         await this.evaluationInFlight?.catch(() => {});
-        this.pending = [];
+        this.discardPending(() => true);
         this.resolveIdle();
         await this.whenIdle();
       },
@@ -482,6 +463,7 @@ class SyncScheduler {
     let engineResult;
     let outcome;
     let schedulerFailure = null;
+    let runError;
     const removalResults = [];
     try {
       engineResult = await this.syncRunner.run({
@@ -490,6 +472,7 @@ class SyncScheduler {
         storageRoot: job.project.storageRoot,
         mode: job.mode,
         signal: job.controller.signal,
+        routine: job.routine === true,
       });
       outcome = COMPLETED_OUTCOMES.has(engineResult?.outcome) ? engineResult.outcome : "failed";
       if (!COMPLETED_OUTCOMES.has(engineResult?.outcome)) {
@@ -511,6 +494,7 @@ class SyncScheduler {
         }
       }
     } catch (error) {
+      runError = job.controller.signal.aborted ? null : error;
       outcome = job.controller.signal.aborted ? "canceled" : "failed";
       schedulerFailure = Object.freeze({
         stage: "sync_engine",
@@ -534,11 +518,12 @@ class SyncScheduler {
       notBefore[job.mode] = clockValue(this.clock) + this.intervals.failureRetryMs;
       this.automaticNotBefore.set(job.projectId, notBefore);
     }
+    job.complete?.({ engineResult: engineResult ?? { mode: job.mode, outcome }, error: runError });
     this.dispatch();
   }
 
   resolveIdle() {
-    if (this.active.size !== 0 || this.pending.length !== 0) return;
+    if (this.manualAdmissions.size !== 0 || this.active.size !== 0 || this.pending.length !== 0) return;
     const waiters = this.idleWaiters.splice(0);
     for (const resolve of waiters) resolve();
   }

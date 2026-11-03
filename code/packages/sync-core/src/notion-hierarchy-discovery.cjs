@@ -3,6 +3,7 @@ const {
   NotionReaderError,
 } = require("./notion-reader.cjs");
 const { createProjectHierarchy } = require("./hierarchy-path-planner.cjs");
+const { apiFailureEvidence } = require("./api-failure-evidence.cjs");
 
 function malformed(message, stage) {
   return new NotionReaderError("malformed_response", message, { stage });
@@ -59,6 +60,7 @@ function failureFrom(error, context) {
     : malformed("Hierarchy discovery encountered malformed data.", context.stage);
   return Object.freeze({
     code: readerError.code,
+    ...apiFailureEvidence(readerError),
     pageId: context.pageId,
     parentPageId: context.parentPageId,
     stage: context.stage,

@@ -364,6 +364,20 @@ function createSyncRuntime(options = {}) {
 
   }
 
+  // Display/eligibility reads observe only the atomically published manifest.
+  // Recovery remains a startup/write responsibility; blocked projects stay unavailable.
+  async function getSchedulingState(projectKey) {
+    if (!startupRecoveryComplete || storageChanging || removingProjects.has(projectKey) || recoveryBlockedProjects.has(projectKey)) {
+      throw runtimeError("STORAGE_UNAVAILABLE", "Scheduling state is unavailable.");
+    }
+    const { storageRoot, storage, project } = await prepareProjectStorage(projectKey, false, false);
+    const state = await storage.readSchedulingState({ storageRoot, projectId: projectKey, rootPageId: project.rootPageId });
+    if (!startupRecoveryComplete || storageChanging || removingProjects.has(projectKey) || recoveryBlockedProjects.has(projectKey)) {
+      throw runtimeError("STORAGE_UNAVAILABLE", "Scheduling state is unavailable.");
+    }
+    return state;
+  }
+
   async function getCommittedStateWork(projectKey) {
     const { project, storageRoot, storage } = await prepareProjectStorage(projectKey);
     const snapshot = await storage.load({
@@ -479,6 +493,7 @@ function createSyncRuntime(options = {}) {
   }
 
   const recoveryBlockedProjects = new Set();
+  let startupRecoveryComplete = false;
   async function recoverStartup() {
     const settings = await repository.load();
     for (const project of settings.projects) {
@@ -494,6 +509,7 @@ function createSyncRuntime(options = {}) {
         await getCommittedStateWork(project.rootPageId);
       } catch { recoveryBlockedProjects.add(project.rootPageId); }
     }
+    startupRecoveryComplete = true;
   }
   let storageChanging = false;
   const removingProjects = new Set();
@@ -558,7 +574,7 @@ function createSyncRuntime(options = {}) {
     const helperExecutable = await ensureNativeHelper();
     return new MacOSSafeFilesystem({ rootPath, helperExecutable, executor: createSafeFilesystemCommandExecutor(helperExecutable) });
   }
-  return { recoverStartup, beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
+  return { recoverStartup, beginStorageChange, createMigrationFilesystem, runProject, getCommittedState, getSchedulingState, applyRemovalCandidate: applyRemoval, getConflictSnapshot,
     ...(options.notionAuthoritative !== false ? {
       getCleanupStatus: (projectKey) => trackProjectOperation(projectKey, () => getCleanupStatusWork(projectKey)),
       finishCleanup: (projectKey, signal) => trackProjectOperation(projectKey, () => finishCleanupWork(projectKey, signal)),

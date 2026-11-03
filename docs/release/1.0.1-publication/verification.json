@@ -1,0 +1,53 @@
+{
+  "checkedAtUTC": "2026-11-03T20:29:48.906597+00:00",
+  "status": "READY_FOR_OWNER_REVIEW_ONLY",
+  "installer": {
+    "name": "DocNest-1.0.1-arm64-local.dmg",
+    "bytes": 110078622,
+    "sha256": "77d70f4b8108f6ec862ad84fd4a06e9f16399453dad78c8aa6fbefed0829b226",
+    "expectedHashMatches": true,
+    "versionedChecksumVerified": true,
+    "publicChecksumIdentical": true,
+    "rebuiltOrModified": false
+  },
+  "source": {
+    "initialProvenanceFileMatches": 476,
+    "initialProvenanceMismatches": 0,
+    "stagedRuntimeFilesMatch": 84,
+    "unpackedRuntimeMatchesStage": true,
+    "sourceImplementationUnchanged": true,
+    "excludedFilesPreserved": 9,
+    "documentationFilesEdited": [
+      "docs/implementation/in-app-update-checking.md",
+      "docs/release/1.0.1-notes.md",
+      "docs/release/1.0.1-report.md",
+      "docs/release/macos-packaging.md"
+    ]
+  },
+  "focusedChecks": {
+    "backendPassed": 77,
+    "backendFailed": 0,
+    "backendSkipped": 0,
+    "rendererSettingsPassed": 28,
+    "rendererSettingsFailed": 0,
+    "typecheck": "PASS",
+    "readmePatchAppliesAndMatchesDraft": true
+  },
+  "publicRepository": {
+    "v101ReleaseAbsent": true,
+    "v101TagAbsent": true,
+    "v100ReleaseAndAssetsUnchanged": true,
+    "v100TagUnchanged": true,
+    "v100ReleaseId": 431867033,
+    "v100TagCommit": "2132ec1e0783e6a32d1feac0d5b6cd75d91bcf08",
+    "v100InstallerSha256": "sha256:933d3dc4b8bb8e36cc50bc5d6e790a3854382c4b196ff2e225fe1bfc63dec7f3",
+    "publicMain": "5617c8d4052222a4caf213ed38f0be239cea58ed",
+    "readmeBlob": "6088d6ccff55c2d97cc5f6ffc724d611f3bad532",
+    "readmeUnchanged": true
+  },
+  "limitations": [
+    "Clean-account quarantined browser-download installation acceptance remains unperformed.",
+    "Publication requires explicit owner approval."
+  ],
+  "prohibitedActionsPerformed": []
+}

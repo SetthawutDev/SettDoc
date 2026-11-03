@@ -8,6 +8,7 @@ import {
   ActionFeedback,
   Button,
   MainWindowShell,
+  LoadFeedback,
   Panel,
   PathRow,
   ProgressBlock,
@@ -73,6 +74,9 @@ function LatestRunPanel({ snapshot }: { snapshot: ProjectDetailsSnapshot }) {
 }
 
 export interface ProjectDetailsProps {
+  loadingDetails?: boolean;
+  loadError?: boolean;
+  onRetry?: () => void;
   onOpenSettings?: () => void;
   feedback?: ActionFeedbackState | null;
   pending?: ReadonlySet<string>;
@@ -81,7 +85,7 @@ export interface ProjectDetailsProps {
   onIntent: (intent: ProjectDetailsIntent) => void | Promise<boolean | void>;
 }
 
-export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent, onOpenSettings }: ProjectDetailsProps) {
+export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack, onIntent, onOpenSettings, loadingDetails = false, loadError = false, onRetry = () => {} }: ProjectDetailsProps) {
   const isActive = snapshot.activity === "queued" || snapshot.activity === "syncing";
   const isCanceling = snapshot.activity === "canceling";
   const busy = (type: string) => pending.has(interactionKey({ type }));
@@ -125,10 +129,10 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
             </div>
             <ProjectSyncStatus snapshot={snapshot} />
           </div>
-          <div className="dn-project-details__source">
+          {!loadingDetails ? <div className="dn-project-details__source">
             <span>Notion root URL</span>
             <code className="dn-type-data">{snapshot.notionRootUrl}</code>
-          </div>
+          </div> : null}
           <PathRow
             label={`${snapshot.title} local path`}
             path={snapshot.localPath}
@@ -151,11 +155,11 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
 
         <div className="dn-project-details-layout">
           <Panel className="dn-project-details-tree-panel" title="Local mirror">
-            <ProjectTree
+            {loadingDetails ? <LoadFeedback label="Local mirror" error={loadError} retry={onRetry} /> : <ProjectTree
               nodes={snapshot.tree}
               pending={pending}
               onReveal={(nodeKey) => onIntent({ type: "revealFile", nodeKey })}
-            />
+            />}
           </Panel>
 
           <aside className="dn-project-details-sidebar" aria-label="Synchronization details">

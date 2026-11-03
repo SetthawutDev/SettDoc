@@ -10,7 +10,7 @@ async function readSyncSchedule(scheduler, activeRuns = new Map()) {
     mode, intervalMs: scheduler.intervals[INTERVAL_KEYS[index]],
     eligibleAt: null, status: "unavailable",
   }));
-  const unavailable = () => ({ status: "unavailable", activeMode: null, nextMode: null, schedules: rows });
+  const unavailable = () => ({ status: "unavailable", activeMode: null, nextMode: null, schedules: rows, projects: [] });
   try {
     const projects = await scheduler.projectProvider.listProjects();
     if (!projects.length || scheduler.quiescing) return unavailable();
@@ -25,6 +25,7 @@ async function readSyncSchedule(scheduler, activeRuns = new Map()) {
     const now = clock instanceof Date ? clock.getTime() : typeof clock === "string" ? Date.parse(clock) : clock;
     if (!Number.isFinite(now)) return unavailable();
     let activeMode = null;
+    const projectSchedules = [];
     const candidates = MODES.map(() => []);
     for (const { project, paused, state, unavailable: failed } of states) {
       const id = project.projectId;
@@ -35,27 +36,32 @@ async function readSyncSchedule(scheduler, activeRuns = new Map()) {
       const busy = activeRuns.has(id) || scheduler.active.has(id);
       if (MODES.includes(active)) activeMode ??= active;
       const pending = scheduler.pending.filter((job) => job.projectId === id && (!paused || job.source === "manual"));
-      const committed = [state?.lastSuccessfulSyncAt, state?.lastHierarchyDiscovery?.completedAt, state?.lastFullReconciliationAt];
-      const dueAt = committed.map((value, index) => {
-        const at = typeof value === "string" ? Date.parse(value) : NaN;
-        return Number.isFinite(at) ? at + rows[index].intervalMs : now;
-      });
+      const policyRows = scheduler.automaticSchedule(id, state || {}, now);
       const coveringFull = active === "full" || pending.some((job) => job.mode === "full");
+      const projectRows = [];
       MODES.forEach((mode, index) => {
         let status, eligibleAt = null;
         if (active === mode) status = "syncing";
         else if (pending.some((job) => job.mode === mode)) { status = "queued"; eligibleAt = now; }
         else if (paused) status = "paused";
         else if (failed) status = "unavailable";
-        else if (busy || (mode !== "full" && (coveringFull || dueAt[2] <= now))) status = "blocked";
+        else if (busy || (mode !== "full" && coveringFull)) status = "blocked";
         else {
-          eligibleAt = Math.max(dueAt[index], scheduler.automaticNotBefore.get(id)?.[mode] ?? -Infinity);
-          // A Full that becomes due first suppresses smaller jobs even while
-          // its retry restriction is in force. Its next commit is unknown.
-          if (mode !== "full" && dueAt[2] <= eligibleAt) { status = "blocked"; eligibleAt = null; }
-          else status = eligibleAt <= now ? "due" : "scheduled";
+          ({ eligibleAt, status } = policyRows[index]);
         }
         candidates[index].push({ status, eligibleAt });
+        projectRows.push({ mode, status, eligibleAt });
+      });
+      const nextQueuedJob = scheduler.selectNextJob(pending);
+      const queued = projectRows.find((row) => row.mode === nextQueuedJob?.mode);
+      const next = queued ?? scheduler.nextAutomaticSchedule(projectRows, now);
+      projectSchedules.push({
+        projectKey: id,
+        status: busy ? "running" : queued ? "waiting" : paused ? "paused" : failed ? "unavailable" : next?.status ?? "unavailable",
+        activeMode: active ?? null,
+        activeSource: busy ? (scheduler.active.get(id)?.source === "manual" ? "manual" : "automatic") : null,
+        nextMode: next?.mode ?? null,
+        eligibleAt: next?.eligibleAt ?? null,
       });
     }
     rows.forEach((row, index) => {
@@ -66,11 +72,11 @@ async function readSyncSchedule(scheduler, activeRuns = new Map()) {
         ?? candidates[index].find((candidate) => candidate.status === "blocked") ?? candidates[index][0];
       Object.assign(row, selected);
     });
-    const next = rows.filter((row) => row.eligibleAt !== null).sort((a, b) => a.eligibleAt - b.eligibleAt)[0];
+    const next = scheduler.nextAutomaticSchedule(rows, now);
     return {
       status: globalPaused ? "paused"
         : states.every((item) => item.unavailable || item.paused) && states.some((item) => item.unavailable) ? "unavailable" : "running",
-      activeMode, nextMode: next?.mode ?? null, schedules: rows,
+      activeMode, nextMode: next?.mode ?? null, schedules: rows, projects: projectSchedules,
     };
   } catch { return unavailable(); }
 }

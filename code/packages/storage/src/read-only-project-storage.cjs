@@ -2,7 +2,7 @@
 
 const { TextDecoder } = require("node:util");
 const { createReadOnlyFiles, ReadOnlyStorageError } = require("../../platform-macos/src/read-only-files.cjs");
-const { validateSettings, SETTINGS_FILE } = require("./settings-repository.cjs");
+const { validateStoredSettings, SETTINGS_FILE } = require("./settings-repository.cjs");
 const { validateManifest } = require("./safe-page-commit.cjs");
 const { validateMigration } = require("./storage-migration-repository.cjs");
 const { validateSafeFilesystemRelativePath } = require("../../platform-macos/src/safe-filesystem.cjs");
@@ -94,7 +94,7 @@ function createReadOnlyProjectStorage(options) {
     let observation;
     try { observation = await reader.readFile(SETTINGS_FILE, { maxBytes: APPLICATION_JSON_LIMIT }); }
     catch (error) { if (error.code === "FILE_NOT_FOUND") fail("SETTINGS_NOT_FOUND"); throw error; }
-    const value = parse(observation, validateSettings, "INVALID_SETTINGS");
+    const value = parse(observation, validateStoredSettings, "INVALID_SETTINGS");
     uniqueIdentities(value.projects.map((project) => project.rootPageId));
     const folders = new Set();
     for (const project of value.projects) {

@@ -8,6 +8,7 @@ const stage = path.join(desktop, "package-stage");
 const metadata = require("../package.json");
 const architectures = { arm64: "arm64", x64: "x86_64" };
 const minimumMacOSVersion = "15.0";
+const applicationId = "io.github.setthawutdev.docnest";
 const cliModules = ["arguments.cjs", "main.cjs", "output.cjs", "runtime-context.cjs"];
 function targetArchitecture(value = process.arch) {
   if (!Object.hasOwn(architectures, value)) throw new Error("Only arm64 and x64 macOS builds are supported.");
@@ -29,7 +30,7 @@ async function prepareStage() {
   await fs.mkdir(stage, { recursive: true });
   await fs.writeFile(path.join(stage, "package.json"), JSON.stringify({
     name: "docnest", productName: "DocNest", version: metadata.version,
-    description: "DocNest local development packaging — not public-release certified",
+    description: "DocNest — one-way Notion to local Markdown synchronization",
     private: true, main: "apps/desktop/main/src/main.cjs",
   }, null, 2) + "\n");
   for (const area of ["main/src", "preload/src"]) {
@@ -60,7 +61,7 @@ async function buildHelper(arch) {
 function builderConfiguration(arch) {
   targetArchitecture(arch);
   return {
-    appId: "dev.docnest.local", productName: "DocNest", asar: false,
+    appId: applicationId, productName: "DocNest", asar: false,
     directories: { app: stage, output: path.join(desktop, "release") },
     files: ["package.json", "apps/cli/src/*.cjs", "apps/desktop/main/**/*", "apps/desktop/preload/**/*", "apps/desktop/renderer/dist/**/*", "packages/*/src/*.cjs"],
     extraResources: [{ from: path.join(desktop, "build/native", arch, "docnest-safe-filesystem"), to: "native/docnest-safe-filesystem" },
@@ -73,7 +74,8 @@ function builderConfiguration(arch) {
     },
     artifactName: `DocNest-${metadata.version}-${arch}-local.\${ext}`,
     npmRebuild: false, publish: null,
-    mac: { category: "public.app-category.productivity", identity: null, notarize: false,
+    // Seal the final bundle and nested code without claiming Developer ID trust.
+    mac: { category: "public.app-category.productivity", identity: "-", strictVerify: true, notarize: false,
       hardenedRuntime: false, minimumSystemVersion: minimumMacOSVersion, binaries: ["Contents/Resources/native/docnest-safe-filesystem"] },
     dmg: { sign: false, contents: [{ x: 130, y: 180, type: "file" }, { x: 410, y: 180, type: "link", path: "/Applications" }] },
   };
@@ -91,5 +93,5 @@ async function main() {
       targets: Platform.MAC.createTarget(mode === "dir" ? "dir" : "dmg", arch === "arm64" ? Arch.arm64 : Arch.x64), publish: "never" });
   }
 }
-module.exports = { desktop, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture, prepareStage, buildHelper, builderConfiguration };
+module.exports = { desktop, stage, architectures, minimumMacOSVersion, applicationId, cliModules, targetArchitecture, prepareStage, buildHelper, builderConfiguration };
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,50 @@
+{
+  "status": "PREPARED_ONLY_OWNER_PUBLICATION_APPROVAL_REQUIRED",
+  "repository": "SetthawutDev/DocNest-Releases",
+  "tag": "v1.0.1",
+  "title": "DocNest v1.0.1",
+  "draft": false,
+  "prerelease": false,
+  "releaseNotes": "docs/release/1.0.1-notes.md",
+  "assets": [
+    {
+      "path": "code/apps/desktop/release/DocNest-1.0.1-arm64-local.dmg",
+      "name": "DocNest-1.0.1-arm64-local.dmg",
+      "sizeBytes": 110078622,
+      "sha256": "77d70f4b8108f6ec862ad84fd4a06e9f16399453dad78c8aa6fbefed0829b226"
+    },
+    {
+      "path": "docs/release/1.0.1-publication/SHA256SUMS.txt",
+      "name": "SHA256SUMS.txt"
+    }
+  ],
+  "publicReadme": {
+    "path": "README.md",
+    "preparedFile": "docs/release/1.0.1-publication/README.md",
+    "patch": "docs/release/1.0.1-publication/README.patch",
+    "baseBranch": "main",
+    "baseCommit": "5617c8d4052222a4caf213ed38f0be239cea58ed",
+    "baseBlob": "6088d6ccff55c2d97cc5f6ffc724d611f3bad532"
+  },
+  "targetCommitish": "The approved public repository main commit; never the private source commit SHA.",
+  "requirements": {
+    "minimumMacOS": "15.0",
+    "architecture": "arm64",
+    "signing": "ad-hoc",
+    "notarized": false,
+    "manualInstallation": true
+  },
+  "publicationState": {
+    "v101ReleaseExists": false,
+    "v101TagExists": false,
+    "v100Preserved": true
+  },
+  "authorization": {
+    "localPreparation": true,
+    "localSourceCommit": true,
+    "push": false,
+    "tagCreation": false,
+    "releaseCreation": false,
+    "assetUpload": false
+  }
+}

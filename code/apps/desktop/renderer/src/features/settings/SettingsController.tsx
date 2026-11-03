@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions } from "../../services";
 import { Settings } from "./Settings";
 import type { SettingsIntent, SettingsService } from "./settings.types";
@@ -9,7 +10,8 @@ export interface SettingsControllerProps {
 }
 
 export function SettingsController({ onBack, service, onStorageSelected }: SettingsControllerProps) {
-  const { snapshot, error, retry } = useFrontendState(service);
+  const reader = useMemo(() => ({ ...service, getSnapshot: () => service.refreshSnapshot?.() ?? service.getSnapshot() }), [service]);
+  const { snapshot, error, retry } = useFrontendState(reader, service.peekSnapshot?.() ?? null);
   const actions = useInteraction();
 
   const handleIntent = async (intent: SettingsIntent) => {

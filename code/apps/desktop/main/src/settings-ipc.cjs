@@ -3,7 +3,7 @@
 const { constants: fsConstants } = require("node:fs");
 const fs = require("node:fs/promises");
 const { createNotionRequest } = require("./sync-runtime.cjs");
-const { app, clipboard, ipcMain } = require("electron");
+const { app, clipboard, ipcMain, BrowserWindow } = require("electron");
 const {
   SETTINGS_IPC_CHANNELS,
   validateSettingsCommand,
@@ -55,7 +55,7 @@ async function validateNotionConnection(token) {
   }
 }
 
-function registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode = false } = {}) {
+function registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, qaMode = false, updateChecker } = {}) {
   if (registered) return;
   registered = true;
 
@@ -78,16 +78,30 @@ function registerSettingsIpc({ syncCoordinator, storageChange, credentialStore, 
       globallyPaused: settings.globallyPaused,
       startAtLogin: settings.startAtLogin,
       appVersion: app.getVersion(),
+      updates: updateChecker?.getSnapshot() ?? { status: "notChecked", currentVersion: app.getVersion(), downloadAvailable: false },
       connectionStatus: settings.connection.status,
       workspaceName,
       connectionValidation,
     };
   }
 
+  updateChecker?.subscribe(updates => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.webContents.isDestroyed()) window.webContents.send(SETTINGS_IPC_CHANNELS.updatesChanged, updates);
+    }
+  });
   ipcMain.handle(SETTINGS_IPC_CHANNELS.get, () => getSnapshot());
-  ipcMain.handle(SETTINGS_IPC_CHANNELS.perform, async (_event, input) => {
+  ipcMain.handle(SETTINGS_IPC_CHANNELS.perform, async (event, input) => {
     const command = validateSettingsCommand(input);
 
+    if (["checkForUpdates", "downloadUpdate", "openReleaseNotes"].includes(command.type)) {
+      if (!event?.sender || !BrowserWindow.fromWebContents(event.sender)
+        || event.senderFrame !== event.sender.mainFrame) throw new Error("Unavailable settings surface.");
+      if (!updateChecker) throw new Error("Update checker unavailable.");
+      if (command.type === "checkForUpdates") await updateChecker.check();
+      else await updateChecker.openRelease({ download: command.type === "downloadUpdate" });
+      return getSnapshot();
+    }
     switch (command.type) {
       case "validateNotionToken": {
         const validation = await validateNotionConnection(command.token);

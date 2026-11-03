@@ -1,3 +1,4 @@
+import { useSyncSchedule } from "../../services/useSyncSchedule";
 import { projectPausedSyncReason } from "../projects/manual-sync-reason";
 import { canManuallySyncDashboard, canManuallySyncProject } from "./manual-sync";
 import type { ActionFeedbackState } from "../../components";
@@ -12,7 +13,7 @@ import {
   SyncAction,
 } from "../../components";
 import { ProjectCard } from "./ProjectCard";
-import { DashboardSyncSchedule } from "../../components/SyncScheduleCountdown";
+import { GlobalSyncControl } from "../../components/SyncScheduleCountdown";
 import type {
   DashboardBackground,
   DashboardIntent,
@@ -37,6 +38,7 @@ export interface DashboardProps {
 }
 
 export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }: DashboardProps) {
+  const schedule = useSyncSchedule(window.docnest?.syncSchedule, snapshot);
   const projects = [...snapshot.projects].sort((left, right) =>
     left.title.localeCompare(right.title),
   );
@@ -60,7 +62,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
       surface="Dashboard"
       actions={
         <>
-          <DashboardSyncSchedule refreshKey={snapshot} onOpenSettings={() => onIntent({ type: "openSettings" })} />
+          <GlobalSyncControl snapshot={schedule.snapshot} refresh={schedule.refresh} onOpenSettings={() => onIntent({ type: "openSettings" })} />
           <Button onClick={() => onIntent({ type: "addProject" })}>Add Project</Button>
           <SyncAction
             label="Sync All"
@@ -88,11 +90,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
           </span>
           <span>{snapshot.storage === "available" ? "Storage Available" : "Storage Unavailable"}</span>
         </div>
-        {snapshot.connection === "disconnected" || snapshot.background === "unableToStart" ? (
-          <Button size="compact" onClick={() => onIntent({ type: "openSettings" })}>
-            Open Settings
-          </Button>
-        ) : null}
+
       </section>
 
       <main className="dn-dashboard-content dn-page-reveal">
@@ -122,7 +120,7 @@ export function Dashboard({ pending = new Set(), feedback, snapshot, onIntent }:
         ) : (
           <section className="dn-dashboard-projects" aria-label="Projects">
             {projects.map((project) => (
-              <ProjectCard key={project.key} project={project} pending={pending} globalAutoSyncPaused={snapshot.background === "paused"} onIntent={onIntent} />
+              <ProjectCard schedule={schedule.snapshot?.projects?.find((row) => row.projectKey === project.key)} key={project.key} project={project} pending={pending} globalAutoSyncPaused={snapshot.background === "paused"} onIntent={onIntent} />
             ))}
           </section>
         )}

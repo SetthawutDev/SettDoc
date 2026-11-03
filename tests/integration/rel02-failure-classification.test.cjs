@@ -203,3 +203,26 @@ for (const followup of ["blocked", "preflight", "page"]) test(`deferred publicat
     assert.equal(run.pages.find((page) => page.pageId === "new").status, "pending");
   } else assert.equal(c.getProjectState("root").maintenance, null);
 });
+
+test("V1.0.1 coordinator retains sanitized API diagnostics after successful Refresh without stale Attention", async (t) => {
+  const { SyncDiagnosticRepository } = require("../../code/packages/storage/src/sync-diagnostic-repository.cjs");
+  const f = await fixture(t);
+  f.runtime.runProject = async () => ({ mode: "incremental", outcome: "failed",
+    summary: { ...summary, inaccessible: 1 }, failures: [{ pageId: "page", stage: "page_metadata",
+      category: "inaccessible", httpStatus: 404, notionCode: "object_not_found", token: "ntn_PRIVATE",
+      message: "PRIVATE PAGE CONTENT", headers: { authorization: "PRIVATE" } }], removalCandidates: [] });
+  const c = f.create();
+  await c.runProject({ projectKey: "root", mode: "incremental" });
+  f.runtime.runProject = async () => ({ mode: "refresh_hierarchy", outcome: "success",
+    summary: { ...summary }, failures: [], removalCandidates: [] });
+  await c.runProject({ projectKey: "root", mode: "refresh_hierarchy" });
+  const stored = await new SyncDiagnosticRepository({ stateDirectory: f.stateDirectory }).load();
+  assert.equal(stored.entries.length, 1);
+  assert.equal(stored.entries[0].httpStatus, 404);
+  assert.equal(stored.entries[0].notionCode, "object_not_found");
+  assert.doesNotMatch(JSON.stringify(stored), /PRIVATE|authorization|token/);
+  assert.equal(c.getProjectState("root").latestResult.outcome, "success");
+  const snapshot = ipc(c)();
+  assert.equal(snapshot.latestRun.outcome, "success");
+  assert.deepEqual(snapshot.latestRun.issues, []);
+});

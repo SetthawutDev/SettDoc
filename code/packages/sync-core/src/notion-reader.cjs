@@ -1,4 +1,5 @@
 const { createNormalizedPage } = require("./normalized-page.cjs");
+const { apiFailureEvidence } = require("./api-failure-evidence.cjs");
 
 const RETRYABLE_CODES = new Set([
   "rate_limited",
@@ -30,6 +31,7 @@ class NotionReaderError extends Error {
     this.retryable = options.retryable === true;
     this.incomplete = options.incomplete === true;
     this.stage = options.stage || null;
+    Object.assign(this, apiFailureEvidence(options));
   }
 }
 
@@ -75,17 +77,20 @@ function classifyUpstreamError(error, stage) {
   }
   const status = Number.isInteger(error?.status) ? error.status : null;
   const code = typeof error?.code === "string" ? error.code : null;
+  const evidence = apiFailureEvidence(error);
   if (status === 401 || code === "unauthorized") {
-    return new NotionReaderError("authentication_required", "The Notion connection needs authentication.", { stage });
+    return new NotionReaderError("authentication_required", "The Notion connection needs authentication.", { stage, ...evidence });
   }
   if (status === 429 || status === 529 || code === "rate_limited") {
     return new NotionReaderError("rate_limited", "Notion rate limited the request.", {
       retryable: !(error instanceof TypeError) && error.retryHandled !== true,
+      ...evidence,
       stage,
     });
   }
   if ([403, 404].includes(status) || INACCESSIBLE_CODES.has(code)) {
     return new NotionReaderError("inaccessible", "The requested Notion content is inaccessible.", {
+      ...evidence,
       stage,
     });
   }
@@ -95,10 +100,12 @@ function classifyUpstreamError(error, stage) {
     || RETRYABLE_CODES.has(error?.cause?.code));
   if (NETWORK_CODES.has(code) || NETWORK_CODES.has(error?.cause?.code)) {
     return new NotionReaderError("network_failure", "The Notion connection was interrupted.", {
+      ...evidence,
       retryable: retryable && error?.retryHandled !== true, stage,
     });
   }
   return new NotionReaderError("upstream_failure", "A Notion read request failed.", {
+    ...evidence,
     retryable: retryable && error?.retryHandled !== true,
     stage,
   });
@@ -107,6 +114,7 @@ function classifyUpstreamError(error, stage) {
 function asIncomplete(error, stage) {
   const classified = classifyUpstreamError(error, stage);
   return new NotionReaderError(classified.code, classified.message, {
+    ...apiFailureEvidence(classified),
     retryable: classified.retryable,
     incomplete: true,
     stage,
@@ -412,12 +420,16 @@ class NotionReader {
     }
   }
 
-  retrievePage(pageId, signal) {
-    return this.request(
+  async retrievePage(pageId, signal) {
+    const page = await this.request(
       () => this.api.retrievePage({ pageId, signal }),
       signal,
       "page_metadata",
     );
+    if (page?.archived === true || page?.in_trash === true) {
+      throw new NotionReaderError("inaccessible", "The requested Notion page is archived or trashed.", { stage: "page_metadata" });
+    }
+    return page;
   }
 
   async *iterateBlockChildren(blockId, signal) {
@@ -474,7 +486,7 @@ class NotionReader {
     return results;
   }
 
-  async readBlock(rawBlock, signal, seenBlockIds) {
+  async readBlock(rawBlock, signal, seenBlockIds, childPageIds) {
     assertNotCanceled(signal, "block_traversal");
     const block = requireObject(rawBlock, "block");
     const id = requireNonEmptyString(block.id, "block.id");
@@ -497,10 +509,12 @@ class NotionReader {
       const rawChildren = await this.listAllChildren(id, signal);
       for (const child of rawChildren) {
         assertNotCanceled(signal, "block_traversal");
-        children.push(await this.readBlock(child, signal, seenBlockIds));
+        children.push(await this.readBlock(child, signal, seenBlockIds, childPageIds));
       }
     }
-    return normalizeBlock(block, children);
+    const normalized = normalizeBlock(block, children);
+    if (type === "child_page") childPageIds?.add(id);
+    return normalized;
   }
 
   async readPage(pageId, options = {}) {
@@ -520,14 +534,19 @@ class NotionReader {
       stage = "block_traversal";
       const rawBlocks = await this.listAllChildren(returnedPageId, signal);
       const seenBlockIds = new Set();
+      const childPageIds = new Set();
       const blocks = [];
       for (const rawBlock of rawBlocks) {
         assertNotCanceled(signal, stage);
-        blocks.push(await this.readBlock(rawBlock, signal, seenBlockIds));
+        blocks.push(await this.readBlock(rawBlock, signal, seenBlockIds, childPageIds));
       }
 
       stage = "normalization";
-      return createNormalizedPage({ pageId: returnedPageId, title, blocks });
+      const normalized = createNormalizedPage({ pageId: returnedPageId, title, blocks });
+      // Report only actual child_page blocks, after complete retrieval succeeds.
+      // link_to_page references deliberately do not participate in discovery.
+      for (const childPageId of childPageIds) options.onChildPage?.(childPageId);
+      return normalized;
     } catch (error) {
       throw asIncomplete(error, stage);
     }

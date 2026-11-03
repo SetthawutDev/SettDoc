@@ -1,0 +1,3764 @@
+{
+  "incremental": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664060000
+      },
+      {
+        "event": "countdown_zero",
+        "mode": "incremental",
+        "at": 1793664090000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664120000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664120000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664122000
+      }
+    ],
+    "samples": {
+      "scheduled": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "oneSecond": {
+        "at": 1793664089000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "due": {
+        "at": 1793664090000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664090000,
+              "status": "due"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "incremental",
+          "nextMode": null,
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "syncing"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "blocked"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "incremental",
+              "activeSource": "automatic",
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664422000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664422000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "projectId": "p0",
+      "rootPageId": "p0",
+      "lastSuccessfulSyncAt": "2026-11-03T00:02:02.000Z",
+      "lastHierarchyDiscovery": {
+        "complete": true,
+        "completedAt": "2026-11-03T00:00:00.000Z"
+      },
+      "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+    }
+  },
+  "refresh_hierarchy": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664060000
+      },
+      {
+        "event": "countdown_zero",
+        "mode": "refresh_hierarchy",
+        "at": 1793664090000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664120000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664120000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664122000
+      }
+    ],
+    "samples": {
+      "scheduled": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "refresh_hierarchy",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "oneSecond": {
+        "at": 1793664089000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "refresh_hierarchy",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "due": {
+        "at": 1793664090000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "refresh_hierarchy",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664090000,
+              "status": "due"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "refresh_hierarchy",
+          "nextMode": null,
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "syncing"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "blocked"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "refresh_hierarchy",
+              "activeSource": "automatic",
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793665022000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "projectId": "p0",
+      "rootPageId": "p0",
+      "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+      "lastHierarchyDiscovery": {
+        "completedAt": "2026-11-03T00:02:02.000Z",
+        "complete": true
+      },
+      "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+    }
+  },
+  "full": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664060000
+      },
+      {
+        "event": "countdown_zero",
+        "mode": "full",
+        "at": 1793664090000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664120000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664120000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664122000
+      }
+    ],
+    "samples": {
+      "scheduled": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "full",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "full",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "oneSecond": {
+        "at": 1793664089000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "full",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "full",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "due": {
+        "at": 1793664090000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "full",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664090000,
+              "status": "due"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "full",
+              "eligibleAt": 1793664090000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": null,
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "syncing"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "automatic",
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664122000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664422000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793665022000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750522000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664422000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "projectId": "p0",
+      "rootPageId": "p0",
+      "lastSuccessfulSyncAt": "2026-11-03T00:02:02.000Z",
+      "lastHierarchyDiscovery": {
+        "completedAt": "2026-11-03T00:02:02.000Z",
+        "complete": true
+      },
+      "lastFullReconciliationAt": "2026-11-03T00:02:02.000Z"
+    }
+  },
+  "incremental_and_hierarchy": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664000000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000,
+        "id": "sync-job-3"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664002000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664002000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664004000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664004000
+      }
+    ],
+    "samples": {
+      "due": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664000000,
+              "status": "due"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664000000,
+              "status": "due"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664000000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664004000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664302000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664904000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664302000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "all_modes": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664000000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664002000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664002000
+      }
+    ],
+    "samples": {
+      "due": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "full",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664000000,
+              "status": "due"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "full",
+              "eligibleAt": 1793664000000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664002000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664302000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664902000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750402000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664302000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "manual_incremental": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664000000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664062000
+      }
+    ],
+    "samples": {
+      "before": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "incremental",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "incremental",
+              "activeSource": "manual",
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664062000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664362000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "manual_refresh_hierarchy": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664000000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664062000
+      }
+    ],
+    "samples": {
+      "before": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "refresh_hierarchy",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "refresh_hierarchy",
+              "activeSource": "manual",
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664062000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "manual_full": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664000000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664062000
+      }
+    ],
+    "samples": {
+      "before": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "running": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "manual",
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664062000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664362000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "overlap": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664000000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664000000
+      },
+      {
+        "event": "countdown_zero",
+        "mode": "incremental",
+        "at": 1793664090000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664120000,
+        "id": "sync-job-5"
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664182000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664182000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664184000
+      }
+    ],
+    "samples": {
+      "before": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664090000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664090000
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "manualRunning": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": null,
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "syncing"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "manual",
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "queuedDuringManual": {
+        "at": 1793664120000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664120000,
+              "status": "queued"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "blocked"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "syncing"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "manual",
+              "nextMode": "incremental",
+              "eligibleAt": 1793664120000
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664184000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664484000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793665082000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750582000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664484000
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  "three_projects": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664060000
+      },
+      {
+        "event": "queue",
+        "project": "p2",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664060000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p2",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664060000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664120000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664120000,
+        "id": "sync-job-5"
+      },
+      {
+        "event": "complete",
+        "project": "p2",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664122000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664122000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664124000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664240000
+      },
+      {
+        "event": "queue",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664240000,
+        "id": "sync-job-6"
+      },
+      {
+        "event": "start",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664240000
+      },
+      {
+        "event": "complete",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664242000
+      }
+    ],
+    "samples": {
+      "scheduled": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "full",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664120000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664240000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664060000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664120000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664240000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "full",
+              "eligibleAt": 1793664060000
+            }
+          ]
+        }
+      },
+      "waiting": {
+        "at": 1793664120000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664120000,
+              "status": "queued"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664240000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "waiting",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664120000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664240000
+            },
+            {
+              "projectKey": "p2",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "automatic",
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664242000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664424000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664422000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "failure_isolation": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664001000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664001000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "failed",
+        "summary": {
+          "examined": 1,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 1,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664003000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664003000,
+        "id": "sync-job-5"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "manual",
+        "at": 1793664003000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "canceled",
+        "summary": {
+          "examined": 0,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664005000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664300000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000,
+        "id": "sync-job-6"
+      },
+      {
+        "event": "queue",
+        "project": "p1",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000,
+        "id": "sync-job-7"
+      },
+      {
+        "event": "queue",
+        "project": "p2",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000,
+        "id": "sync-job-8"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "failed",
+        "summary": {
+          "examined": 1,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 1,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664302000
+      },
+      {
+        "event": "start",
+        "project": "p1",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000
+      },
+      {
+        "event": "complete",
+        "project": "p1",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664304000
+      },
+      {
+        "event": "start",
+        "project": "p2",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664304000
+      },
+      {
+        "event": "complete",
+        "project": "p2",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664306000
+      }
+    ],
+    "samples": {
+      "completed": {
+        "at": 1793664306000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664602000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664602000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664604000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664606000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "performance_safety": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664300000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664300000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664300000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664302000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664302000
+      },
+      {
+        "event": "queue",
+        "project": "p1",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000,
+        "id": "sync-job-5"
+      },
+      {
+        "event": "queue",
+        "project": "p2",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000,
+        "id": "sync-job-6"
+      },
+      {
+        "event": "start",
+        "project": "p1",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000
+      },
+      {
+        "event": "complete",
+        "project": "p1",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664304000
+      },
+      {
+        "event": "start",
+        "project": "p2",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664304000
+      },
+      {
+        "event": "complete",
+        "project": "p2",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664306000
+      }
+    ],
+    "samples": {
+      "paused": {
+        "at": 1793664300000,
+        "snapshot": {
+          "status": "paused",
+          "activeMode": null,
+          "nextMode": null,
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": null,
+              "status": "paused"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": null,
+              "status": "paused"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": null,
+              "status": "paused"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "invalid": {
+        "at": 1793664300000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "due"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            },
+            {
+              "projectKey": "p1",
+              "status": "paused",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            },
+            {
+              "projectKey": "p2",
+              "status": "unavailable",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      }
+    },
+    "metrics": {
+      "helperCalls": 72,
+      "pageInspections": 0,
+      "snapshotReads": 12,
+      "projects": 3,
+      "elapsedMs": 48.373959000004106,
+      "nodeCpuMicros": {
+        "user": 37844,
+        "system": 16944
+      }
+    }
+  },
+  "manual_failure_refresh_hierarchy": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664001000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664001000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "failed",
+        "summary": {
+          "examined": 1,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 1,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664003000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664003000,
+        "id": "sync-job-3"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "manual",
+        "at": 1793664003000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "canceled",
+        "summary": {
+          "examined": 0,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664005000
+      }
+    ],
+    "samples": {
+      "failed": {
+        "at": 1793664003000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664903000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "canceled": {
+        "at": 1793664005000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664905000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "before": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:00.000Z",
+          "complete": true
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      },
+      "afterFailure": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:03.000Z",
+          "complete": false
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      },
+      "afterCancel": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:05.000Z",
+          "complete": false
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      }
+    }
+  },
+  "manual_failure_full": {
+    "events": [
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664001000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664001000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "failed",
+        "summary": {
+          "examined": 1,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 1,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664003000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664003000,
+        "id": "sync-job-3"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664003000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "full",
+        "outcome": "canceled",
+        "summary": {
+          "examined": 0,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664005000
+      }
+    ],
+    "samples": {
+      "failed": {
+        "at": 1793664003000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664903000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "canceled": {
+        "at": 1793664005000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664905000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "before": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:00.000Z",
+          "complete": true
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      },
+      "afterFailure": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:03.000Z",
+          "complete": false
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      },
+      "afterCancel": {
+        "projectId": "p0",
+        "rootPageId": "p0",
+        "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+        "lastHierarchyDiscovery": {
+          "completedAt": "2026-11-03T00:00:05.000Z",
+          "complete": false
+        },
+        "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+      }
+    }
+  },
+  "manual_priority": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p2",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664000000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p2",
+        "mode": "full",
+        "source": "automatic",
+        "at": 1793664000000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664060000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664060000,
+        "id": "sync-job-5"
+      },
+      {
+        "event": "queue",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664060000,
+        "id": "sync-job-6"
+      },
+      {
+        "event": "queue",
+        "project": "p1",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664060000,
+        "id": "sync-job-7"
+      },
+      {
+        "event": "complete",
+        "project": "p2",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664122000
+      },
+      {
+        "event": "start",
+        "project": "p1",
+        "mode": "full",
+        "source": "manual",
+        "at": 1793664122000
+      },
+      {
+        "event": "complete",
+        "project": "p1",
+        "mode": "full",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664124000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664124000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664126000
+      },
+      {
+        "event": "start",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664126000
+      },
+      {
+        "event": "complete",
+        "project": "p1",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664128000
+      }
+    ],
+    "samples": {
+      "waiting": {
+        "at": 1793664060000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": "full",
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664060000,
+              "status": "queued"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664060000,
+              "status": "queued"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793664060000,
+              "status": "queued"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "waiting",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664060000
+            },
+            {
+              "projectKey": "p1",
+              "status": "waiting",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "refresh_hierarchy",
+              "eligibleAt": 1793664060000
+            },
+            {
+              "projectKey": "p2",
+              "status": "running",
+              "activeMode": "full",
+              "activeSource": "automatic",
+              "nextMode": null,
+              "eligibleAt": null
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664128000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664422000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664900000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664426000
+            },
+            {
+              "projectKey": "p1",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664424000
+            },
+            {
+              "projectKey": "p2",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664422000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "failed_hierarchy_retry": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "failed",
+        "summary": {
+          "examined": 1,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 1,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664002000
+      },
+      {
+        "event": "evaluation",
+        "at": 1793664302000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000,
+        "id": "sync-job-3"
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664302000,
+        "id": "sync-job-4"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664302000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664304000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664304000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664306000
+      }
+    ],
+    "samples": {
+      "afterFailure": {
+        "at": 1793664002000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664302000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      },
+      "atRetry": {
+        "at": 1793664306000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664604000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793665206000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664604000
+            }
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "projectId": "p0",
+      "rootPageId": "p0",
+      "lastSuccessfulSyncAt": "2026-11-03T00:00:00.000Z",
+      "lastHierarchyDiscovery": {
+        "completedAt": "2026-11-03T00:00:02.000Z",
+        "complete": false,
+        "successfulCompletedAt": "2026-11-02T23:45:00.000Z"
+      },
+      "lastFullReconciliationAt": "2026-11-03T00:00:00.000Z"
+    },
+    "expectedRetry": 1793664302000,
+    "actualHierarchyEligibility": 1793664302000
+  },
+  "overdue_display_order": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664000000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000,
+        "id": "sync-job-3"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "incremental",
+        "source": "automatic",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "incremental",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664002000
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664002000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "success",
+        "summary": {
+          "examined": 1,
+          "unchanged": 1,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664004000
+      }
+    ],
+    "samples": {
+      "beforeEvaluation": {
+        "at": 1793664000000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793663999000,
+              "status": "due"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793663880000,
+              "status": "due"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "due",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793663999000
+            }
+          ]
+        }
+      },
+      "completed": {
+        "at": 1793664004000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664302000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664904000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664302000
+            }
+          ]
+        }
+      }
+    },
+    "displayedMode": "incremental",
+    "actualFirstMode": "incremental"
+  },
+  "canceled_hierarchy_retry": {
+    "events": [
+      {
+        "event": "evaluation",
+        "at": 1793664000000
+      },
+      {
+        "event": "queue",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000,
+        "id": "sync-job-2"
+      },
+      {
+        "event": "start",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "source": "internal",
+        "at": 1793664000000
+      },
+      {
+        "event": "complete",
+        "project": "p0",
+        "mode": "refresh_hierarchy",
+        "outcome": "canceled",
+        "summary": {
+          "examined": 0,
+          "unchanged": 0,
+          "committed": 0,
+          "relocated": 0,
+          "conflicted": 0,
+          "failed": 0,
+          "inaccessible": 0,
+          "removalCandidates": 0
+        },
+        "at": 1793664002000
+      }
+    ],
+    "samples": {
+      "canceled": {
+        "at": 1793664002000,
+        "snapshot": {
+          "status": "running",
+          "activeMode": null,
+          "nextMode": "incremental",
+          "schedules": [
+            {
+              "mode": "incremental",
+              "intervalMs": 300000,
+              "eligibleAt": 1793664300000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "refresh_hierarchy",
+              "intervalMs": 900000,
+              "eligibleAt": 1793664302000,
+              "status": "scheduled"
+            },
+            {
+              "mode": "full",
+              "intervalMs": 86400000,
+              "eligibleAt": 1793750400000,
+              "status": "scheduled"
+            }
+          ],
+          "projects": [
+            {
+              "projectKey": "p0",
+              "status": "scheduled",
+              "activeMode": null,
+              "activeSource": null,
+              "nextMode": "incremental",
+              "eligibleAt": 1793664300000
+            }
+          ]
+        }
+      }
+    }
+  }
+}

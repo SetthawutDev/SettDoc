@@ -32,7 +32,7 @@ it("changing schedule API clears old deadlines before the new source resolves", 
   const oldApi = { getSnapshot: vi.fn().mockResolvedValue(snapshot()) };
   window.docnest = { syncSchedule: oldApi } as unknown as Window["docnest"];
   const view = render(<DashboardSyncSchedule refreshKey={1} />); await act(async () => {});
-  expect(screen.getByRole("button")).toHaveAccessibleName(/Next Sync/);
+  expect(screen.getByRole("button")).toHaveAccessibleName(/Auto-Sync Enabled/);
   let finish!: (value: null) => void;
   const nextApi = { getSnapshot: vi.fn(() => new Promise<null>(resolve => { finish = resolve; })) };
   window.docnest = { syncSchedule: nextApi } as unknown as Window["docnest"];
@@ -46,7 +46,7 @@ it("visibility refresh and navigation cleanup discard late reads and close both 
   window.docnest = { syncSchedule: { getSnapshot } } as unknown as Window["docnest"];
   const data = { ...dashboardMockSnapshot, projects: [{ ...dashboardMockSnapshot.projects[0], activity: "idle" as const }] };
   const view = render(<Dashboard snapshot={data} onIntent={vi.fn()} />); await act(async () => {});
-  await user.click(screen.getByRole("button", { name: /Next Sync/ }));
+  await user.click(screen.getByRole("button", { name: /Auto-Sync Enabled/ }));
   expect(screen.getByRole("dialog", { name: "Sync Schedule" })).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Choose sync mode" }));
   expect(screen.queryByRole("dialog")).toBeNull(); expect(screen.getByRole("menu")).toBeVisible();

@@ -52,6 +52,6 @@ it.each(["move", "fresh"])("live %s disables duplicate submission and returns to
   expect(f.perform).toHaveBeenCalledExactlyOnceWith({ type: action === "move" ? "moveExistingMirrors" : "createFreshMirrors" });
   f.finish();
   await screen.findByRole("button", { name: "Change Storage Location" });
-  expect(screen.getByText("/new")).toBeVisible();
+  expect(await screen.findByText("/new")).toBeVisible();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

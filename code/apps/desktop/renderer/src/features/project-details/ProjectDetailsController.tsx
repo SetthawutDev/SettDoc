@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions, type Interaction } from "../../services";
 import { syncFeedbackAttempt } from "../../services/sync-feedback";
-import { LoadingSurface } from "../../components";
+import { Button, LoadFeedback, MainWindowShell } from "../../components";
 import { ProjectDetails } from "./ProjectDetails";
-import type { ProjectDetailsService } from "./project-details.types";
+import type { ProjectDetailsSnapshot, ProjectDetailsService } from "./project-details.types";
 
 export function ProjectDetailsController({
   onBack,
@@ -12,27 +12,37 @@ export function ProjectDetailsController({
   onViewProgress,
   onOpenSettings,
   interaction,
+  initialSnapshot = null,
 }: {
   onBack: () => void;
   service: ProjectDetailsService;
+  initialSnapshot?: ProjectDetailsSnapshot | null;
   onRemoveProject?: (projectKey: string) => void;
   onViewProgress?: (projectKey: string) => void;
   onOpenSettings?: () => void;
   interaction?: Interaction;
 }) {
-  const { snapshot, error, retry, loading } = useFrontendState(service);
+  const { snapshot, error, retry, loading } = useFrontendState(service, initialSnapshot);
   const localActions = useInteraction();
   const actions = interaction ?? localActions;
   useEffect(() => {
     if (snapshot) actions.reconcileSync([snapshot]);
   }, [snapshot, actions.reconcileSync, actions.feedback]);
 
-  if (!snapshot || loading) return <LoadingSurface title="Project Details" error={error} retry={retry} onBack={onBack} />;
+  if (!snapshot || loading) return <MainWindowShell className="dn-project-details-shell" surface="Project Details"
+    navigation={<Button size="compact" variant="utility" onClick={onBack}>← Back</Button>}>
+    <main className="dn-project-details-content" aria-busy={!error}>
+      <LoadFeedback label="Project Details" error={error} retry={retry} />
+    </main>
+  </MainWindowShell>;
   const prefix = `${snapshot.projectKey}/`;
 
   return (
     <ProjectDetails
       snapshot={snapshot}
+      loadingDetails={snapshot === initialSnapshot}
+      loadError={error}
+      onRetry={retry}
       pending={new Set([...actions.pending].filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)))}
       feedback={actions.feedbackOwner?.startsWith(prefix) ? actions.feedback : null}
       onBack={onBack}
