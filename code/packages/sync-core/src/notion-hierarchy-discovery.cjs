@@ -214,9 +214,10 @@ class NotionHierarchyDiscovery {
       }
 
       let metadata;
+      let rawMetadata;
       try {
         metadata = pageMetadata(
-          await this.reader.retrievePage(next.pageId, signal),
+          rawMetadata = await this.reader.retrievePage(next.pageId, signal),
           next.pageId,
         );
       } catch (error) {
@@ -236,7 +237,14 @@ class NotionHierarchyDiscovery {
       }));
 
       try {
-        await this.scanContainer(metadata.pageId, metadata.pageId, state, signal);
+        const scan = async () => {
+          const failures = state.failures.length;
+          await this.scanContainer(metadata.pageId, metadata.pageId, state, signal);
+          return failures === state.failures.length;
+        };
+        if (typeof this.reader.captureDiscoveryPage === "function") {
+          await this.reader.captureDiscoveryPage(metadata.pageId, rawMetadata, scan);
+        } else await scan();
       } catch (error) {
         state.failures.push(failureFrom(error, {
           pageId: metadata.pageId,

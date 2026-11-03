@@ -1,3 +1,4 @@
+const { withJournalReadCache } = require("./journal-read-cache.cjs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
@@ -717,7 +718,7 @@ class SafePageCommitter {
       const recovery = await this.recoverLocked(root);
       if (recovery.status === "conflict") return recovery;
       if (this.safeSinglePageCommitter) {
-        return this.safeSinglePageCommitter.commitBundle({ storageRoot: root, bundle: proposed, ownershipEvidence });
+        return this.safeSinglePageCommitter.commitBundleAfterRecovery({ storageRoot: root, bundle: proposed, ownershipEvidence });
       }
       return this.commitBundleLocked(root, proposed);
     });
@@ -882,7 +883,7 @@ class SafePageCommitter {
     const lockPath = this.statePath(root, RUN_LOCK_FILE);
     await this.acquireLock(lockPath);
     try {
-      return await operation(root);
+      return await withJournalReadCache(root, () => operation(root));
     } finally {
       await this.fs.rm(lockPath, { force: true });
     }

@@ -1,3 +1,4 @@
+const { AsyncLocalStorage } = require("node:async_hooks");
 const { createNormalizedPage } = require("./normalized-page.cjs");
 const { apiFailureEvidence } = require("./api-failure-evidence.cjs");
 
@@ -399,6 +400,39 @@ class NotionReader {
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30_000;
     this.maxPaginationPages = options.maxPaginationPages ?? 10_000;
     this.sleep = options.sleep || defaultSleep;
+    this.readRuns = new AsyncLocalStorage();
+  }
+
+  withRunCache(operation) {
+    const run = { pages: new Map(), metadata: new Map(), containers: new Set(), bytes: 0 };
+    return this.readRuns.run(run, async () => {
+      try { return await operation(); }
+      finally {
+        for (const containers of run.containers) containers.clear();
+        run.containers.clear();
+        run.pages.clear();
+        run.metadata.clear();
+      }
+    });
+  }
+
+  async captureDiscoveryPage(pageId, metadata, operation) {
+    const run = this.readRuns.getStore();
+    if (!run || run.pages.size >= 4096 || typeof metadata?.last_edited_time !== "string") return operation();
+    const capture = { containers: new Map(), bytes: 0, complete: true };
+    let retained = false;
+    try {
+      const complete = await this.readRuns.run({ ...run, capture }, operation);
+      if (complete && capture.complete && run.bytes + capture.bytes <= 32 * 1024 * 1024) {
+        run.pages.set(pageId, { revision: metadata.last_edited_time, containers: capture.containers });
+        run.containers.add(capture.containers);
+        run.bytes += capture.bytes;
+        retained = true;
+      }
+      return complete;
+    } finally {
+      if (!retained) capture.containers.clear();
+    }
   }
 
   async request(operation, signal, stage) {
@@ -429,10 +463,26 @@ class NotionReader {
     if (page?.archived === true || page?.in_trash === true) {
       throw new NotionReaderError("inaccessible", "The requested Notion page is archived or trashed.", { stage: "page_metadata" });
     }
+    const run = this.readRuns.getStore();
+    if (run) {
+      run.metadata.clear();
+      run.metadata.set(pageId, page);
+    }
     return page;
   }
 
   async *iterateBlockChildren(blockId, signal) {
+    const run = this.readRuns.getStore();
+    const reused = run?.reuse?.get(blockId);
+    if (reused) {
+      for (const block of reused) {
+        assertNotCanceled(signal, "block_children");
+        yield structuredClone(block);
+      }
+      return;
+    }
+    const collected = [];
+    const capture = run?.capture;
     const seenCursors = new Set();
     let startCursor;
     let pageCount = 0;
@@ -464,8 +514,21 @@ class NotionReader {
           { stage: "block_children" },
         );
       }
-      for (const result of response.results) yield result;
-      if (!response.has_more) return;
+      for (const result of response.results) {
+        if (capture?.complete) {
+          capture.bytes += Buffer.byteLength(JSON.stringify(result), "utf8");
+          if (capture.bytes + run.bytes > 32 * 1024 * 1024) {
+            capture.complete = false;
+            capture.containers.clear();
+            collected.length = 0;
+          } else collected.push(structuredClone(result));
+        }
+        yield result;
+      }
+      if (!response.has_more) {
+        if (capture?.complete) capture.containers.set(blockId, collected);
+        return;
+      }
 
       const nextCursor = requireNonEmptyString(response.next_cursor, "pagination next_cursor");
       if (nextCursor === startCursor || seenCursors.has(nextCursor)) {
@@ -526,27 +589,39 @@ class NotionReader {
 
     try {
       assertNotCanceled(signal, stage);
-      const rawPage = await this.retrievePage(pageId, signal);
+      const run = this.readRuns.getStore();
+      // Only metadata just returned by this reader in this run may be supplied
+      // by the engine. Standalone/Incremental reads retain their original path.
+      const rawPage = run && options.metadata && run.metadata.get(pageId) === options.metadata
+        ? options.metadata : await this.retrievePage(pageId, signal);
       const page = requireObject(rawPage, "page response");
       const returnedPageId = requireNonEmptyString(page.id, "page.id");
       const title = titleFromPage(page);
+      const saved = run?.pages.get(pageId);
+      const reuse = returnedPageId === pageId && typeof page.last_edited_time === "string"
+        && saved?.revision === page.last_edited_time ? saved.containers : null;
+      run?.metadata.delete(pageId);
+      run?.pages.delete(pageId);
 
-      stage = "block_traversal";
-      const rawBlocks = await this.listAllChildren(returnedPageId, signal);
-      const seenBlockIds = new Set();
-      const childPageIds = new Set();
-      const blocks = [];
-      for (const rawBlock of rawBlocks) {
-        assertNotCanceled(signal, stage);
-        blocks.push(await this.readBlock(rawBlock, signal, seenBlockIds, childPageIds));
-      }
+      const convert = async () => {
+        stage = "block_traversal";
+        const rawBlocks = await this.listAllChildren(returnedPageId, signal);
+        const seenBlockIds = new Set();
+        const childPageIds = new Set();
+        const blocks = [];
+        for (const rawBlock of rawBlocks) {
+          assertNotCanceled(signal, stage);
+          blocks.push(await this.readBlock(rawBlock, signal, seenBlockIds, childPageIds));
+        }
 
-      stage = "normalization";
-      const normalized = createNormalizedPage({ pageId: returnedPageId, title, blocks });
-      // Report only actual child_page blocks, after complete retrieval succeeds.
-      // link_to_page references deliberately do not participate in discovery.
-      for (const childPageId of childPageIds) options.onChildPage?.(childPageId);
-      return normalized;
+        stage = "normalization";
+        const normalized = createNormalizedPage({ pageId: returnedPageId, title, blocks });
+        // Report only actual child_page blocks, after complete retrieval succeeds.
+        // link_to_page references deliberately do not participate in discovery.
+        for (const childPageId of childPageIds) options.onChildPage?.(childPageId);
+        return normalized;
+      };
+      return run ? await this.readRuns.run({ ...run, capture: null, reuse }, convert) : await convert();
     } catch (error) {
       throw asIncomplete(error, stage);
     }

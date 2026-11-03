@@ -298,14 +298,17 @@ class SyncEngine {
     }
 
     try {
-      return await this.storage.runExclusive(input.storageRoot, () => this.runExclusive({
+      const synchronize = () => this.runExclusive({
         projectId,
         rootPageId,
         storageRoot: input.storageRoot,
         mode: input.mode,
         signal: input.signal,
         onProgress: input.onProgress,
-      }));
+      });
+      return await this.storage.runExclusive(input.storageRoot, () =>
+        input.mode === SYNC_MODES.FULL && typeof this.reader.withRunCache === "function"
+          ? this.reader.withRunCache(synchronize) : synchronize());
     } catch (error) {
       const summary = initialSummary();
       return frozenResult({
@@ -552,11 +555,12 @@ class SyncEngine {
         continue;
       }
       let revision;
+      let freshMetadata;
       try {
         const cached = metadataCache.get(pageId);
         if (cached?.error) throw cached.error;
         revision = cached ? cached.revision
-          : metadataRevision(await this.reader.retrievePage(pageId, signal), pageId);
+          : metadataRevision(freshMetadata = await this.reader.retrievePage(pageId, signal), pageId);
         if (signal?.aborted) {
           canceled = true;
           break;
@@ -660,7 +664,7 @@ class SyncEngine {
       try {
         const cached = contentCache.get(pageId);
         if (cached?.error) throw cached.error;
-        const page = cached ? cached.page : await this.reader.readPage(pageId, { signal });
+        const page = cached ? cached.page : await this.reader.readPage(pageId, { signal, metadata: freshMetadata });
         if (page?.pageId !== pageId || page.complete === false) {
           throw Object.assign(new Error("Page retrieval is incomplete or has a different identity."), { code: "invalid_response" });
         }

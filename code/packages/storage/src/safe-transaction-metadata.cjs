@@ -1,3 +1,5 @@
+const { readJournalObservation, rememberJournalObservation } = require("./journal-read-cache.cjs");
+const { withJournalRead } = require("./journal-read-cache.cjs");
 const { constants } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -481,6 +483,8 @@ class SafeTransactionMetadataStore {
 
   async observeFile(root, relativePath, safeFilesystem) {
     const canonical = requireStorageRelativePath(relativePath, { internal: true });
+    const cached = await readJournalObservation(root, canonical, this.fs);
+    if (cached) return cached;
     const before = await safeFilesystem.inspectEntry(canonical);
     if (!before.exists) return null;
     if (before.type !== "file") {
@@ -506,11 +510,13 @@ class SafeTransactionMetadataStore {
       if (!sameIdentity(identityFromInspection(after), inspectedIdentity)) {
         throw new Error("identity changed");
       }
-      return Object.freeze({
+      const observation = Object.freeze({
         sha256: sha256(bytes),
         identity: inspectedIdentity,
         bytes,
       });
+      rememberJournalObservation(root, canonical, observation);
+      return observation;
     } catch (error) {
       if (error instanceof SafeTransactionMetadataError) throw error;
       throw new SafeTransactionMetadataError(
@@ -964,6 +970,11 @@ class SafeTransactionMetadataStore {
   }
 
   async readTransactionRecords(root, transactionId, safeFilesystem) {
+    return withJournalRead(root, this.transactionDirectory(transactionId), safeFilesystem,
+      () => this.readTransactionRecordsUncached(root, transactionId, safeFilesystem));
+  }
+
+  async readTransactionRecordsUncached(root, transactionId, safeFilesystem) {
     const directory = this.transactionDirectory(transactionId);
     const names = await this.fs.readdir(this.absolutePath(root, directory));
     const records = [];
