@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFrontendState, useInteraction, interactionKey, actionLabels, actionSuccess, actionFeedbackOptions, type Interaction } from "../../services";
 import { syncFeedbackAttempt } from "../../services/sync-feedback";
 import { canManuallySyncProject } from "./manual-sync";
@@ -22,13 +22,25 @@ export function DashboardController({
   onViewProgress?: (projectKey: string) => void;
 }) {
   const { snapshot, error, retry, loading } = useFrontendState(service);
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState<{ service: DashboardService; attempt: number } | null>(null);
+  // Only Dashboard holds its skeleton for a minimum duration; data may take longer.
+  useEffect(() => {
+    const timer = setTimeout(() => setReady({ service, attempt }), 450);
+    return () => clearTimeout(timer);
+  }, [service, attempt]);
+  const retryLoading = () => {
+    setAttempt(value => value + 1);
+    retry();
+  };
+  const minimumElapsed = ready?.service === service && ready.attempt === attempt;
   const localActions = useInteraction();
   const actions = interaction ?? localActions;
   useEffect(() => {
     if (snapshot) actions.reconcileSync(snapshot.projects.map(project => ({ ...project, projectKey: project.key })));
   }, [snapshot, actions.reconcileSync, actions.feedback]);
 
-  if (!snapshot || loading) return <DashboardLoading error={error} retry={retry} />;
+  if (!snapshot || loading || !minimumElapsed) return <DashboardLoading error={error} retry={retryLoading} />;
 
   const handleIntent = async (intent: Parameters<typeof service.perform>[0]) => {
     if (intent.type === "viewProgress") {

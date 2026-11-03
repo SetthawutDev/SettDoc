@@ -93,7 +93,16 @@ declare global {
         firstSync: "syncNow" | "syncLater";
       };
 
+  interface DocNestDesktopUpdates {
+    status: "notChecked" | "checking" | "upToDate" | "available" | "failed";
+    currentVersion: string;
+    availableVersion?: string;
+    releaseUrl?: string;
+    downloadAvailable: boolean;
+  }
+
   interface DocNestDesktopSettingsSnapshot {
+    updates?: DocNestDesktopUpdates;
     mainFolderPath: string | null;
     storageAvailable: boolean;
     globallyPaused: boolean;
@@ -105,6 +114,9 @@ declare global {
   }
 
   type DocNestDesktopSettingsCommand =
+    | { type: "checkForUpdates" }
+    | { type: "downloadUpdate" }
+    | { type: "openReleaseNotes" }
     | { type: "validateNotionToken"; token: string }
     | { type: "setStartAtLogin"; enabled: boolean }
     | { type: "setGlobalPause"; paused: boolean }
@@ -197,6 +209,7 @@ declare global {
         ): Promise<DocNestDesktopProjectDetailsSnapshot>;
       };
       settings: {
+        subscribeUpdates?(listener: (updates: DocNestDesktopUpdates) => void): () => void;
         getSnapshot(): Promise<DocNestDesktopSettingsSnapshot>;
         perform(
           command: DocNestDesktopSettingsCommand,

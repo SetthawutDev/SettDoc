@@ -1,6 +1,7 @@
 "use strict";
 const { AtomicAppState, exact, identity } = require("./atomic-app-state.cjs");
 const { safeIssues, issuesFromResult } = require("../../shared-contracts/src/sync-issues.cjs");
+const { SyncDiagnosticRepository } = require("./sync-diagnostic-repository.cjs");
 const COUNTS = ["committed", "relocated", "unchanged", "failed", "inaccessible", "conflicted"];
 function validateLatestRuns(value) {
   exact(value, ["schemaVersion", "runs"]);
@@ -33,7 +34,10 @@ function safeLatestRun(projectKey, result) {
   return run;
 }
 class LatestRunRepository extends AtomicAppState {
-  constructor(options) { super({ ...options, fileName: "latest-runs.json", validate: validateLatestRuns, empty: () => ({ schemaVersion: 1, runs: [] }) }); }
+  constructor(options) {
+    super({ ...options, fileName: "latest-runs.json", validate: validateLatestRuns, empty: () => ({ schemaVersion: 1, runs: [] }) });
+    this.diagnostics = new SyncDiagnosticRepository(options);
+  }
   async load() {
     try { return await super.load(); }
     catch (error) {
@@ -41,10 +45,12 @@ class LatestRunRepository extends AtomicAppState {
       return { schemaVersion: 1, runs: [] };
     }
   }
-  set(projectKey, result) {
+  async set(projectKey, result) {
     const run = safeLatestRun(projectKey, result);
     // Malformed non-safety history can be replaced only after a real terminal run.
-    return this.mutate((value) => ({ schemaVersion: 1, runs: [...value.runs.filter((item) => item.projectKey !== projectKey), run] }));
+    const saved = await this.mutate((value) => ({ schemaVersion: 1, runs: [...value.runs.filter((item) => item.projectKey !== projectKey), run] }));
+    await this.diagnostics.append(projectKey, result);
+    return saved;
   }
   remove(projectKey) { return this.mutate((value) => ({ schemaVersion: 1, runs: value.runs.filter((run) => run.projectKey !== projectKey) })); }
   retain(projectKeys) { return this.mutate((value) => ({ schemaVersion: 1, runs: value.runs.filter((run) => projectKeys.has(run.projectKey)) })); }

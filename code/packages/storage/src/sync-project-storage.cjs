@@ -38,6 +38,7 @@ function normalizeProjectState(input) {
 
 class SyncProjectStorage {
   constructor(options = {}) {
+    this.safeFilesystemFactory = options.safeFilesystemFactory;
     this.committer = options.committer || new SafePageCommitter(options);
     this.notionAuthoritative = options.notionAuthoritative === true;
     if (this.notionAuthoritative) {
@@ -52,6 +53,35 @@ class SyncProjectStorage {
 
   runExclusive(storageRoot, operation) {
     return this.committer.withSyncRunLock(storageRoot, operation);
+  }
+
+  async readSchedulingState({ storageRoot, projectId, rootPageId }) {
+    const { createReadOnlyFiles } = require("../../platform-macos/src/read-only-files.cjs");
+    const { validateManifest } = require("./safe-page-commit.cjs");
+    const reader = await createReadOnlyFiles({ rootPath: storageRoot,
+      safeFilesystemFactory: this.safeFilesystemFactory });
+    let observation;
+    try { observation = await reader.readFile(".docnest/manifest.json", { maxBytes: 64 * 1024 * 1024 }); }
+    catch (error) {
+      // A registered project may not have completed its first synchronization.
+      // Match load(): no committed manifest means no successful coverage.
+      if (error.code === "FILE_NOT_FOUND") return normalizeProjectState({ projectId, rootPageId });
+      throw error;
+    }
+    const manifest = JSON.parse(observation.bytes.toString("utf8"));
+    if (manifest.version !== 1 || !Array.isArray(manifest.pages) || (manifest.projects !== undefined && !Array.isArray(manifest.projects))) {
+      throw new Error("Committed scheduling metadata is unavailable.");
+    }
+    // Validate committed metadata consistency without inspecting page files.
+    const projects = (manifest.projects ?? []).filter((item) => item.projectId === projectId);
+    validateManifest({ version: 1, pages: manifest.pages, projects });
+    if (projects.length > 1 || (projects[0] && projects[0].rootPageId !== rootPageId)) {
+      throw new Error("Committed scheduling identity is unavailable.");
+    }
+    const state = projects[0] ?? normalizeProjectState({ projectId, rootPageId });
+    return { projectId, rootPageId, lastSuccessfulSyncAt: state.lastSuccessfulSyncAt,
+      lastHierarchyDiscovery: state.lastHierarchyDiscovery,
+      lastFullReconciliationAt: state.lastFullReconciliationAt };
   }
 
   async load({ storageRoot, projectId, rootPageId }) {

@@ -125,14 +125,14 @@ for (const scope of ["global", "project"]) {
   });
 }
 
-test("concurrent manual and automatic execution shares one writer and reports final state", async () => {
+test("concurrent manual and automatic requests execute separately with exact modes", async () => {
   const gate = deferred();
   const result = { mode: "full", outcome: "success", summary: { committed: 2 }, removalCandidates: [] };
-  const h = harness({ run: () => gate.promise });
+  const h = harness({ run: async (input) => ({ ...await gate.promise, mode: input.mode }) });
   assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: null, maintenance: null });
   const first = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
   const second = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
-  assert.equal(first, second);
+  assert.notEqual(first, second);
   await h.coordinator.evaluate();
   assert.equal(h.calls.length, 1);
   assert.equal(h.coordinator.getProjectState("root-a").activity, "syncing");
@@ -140,8 +140,10 @@ test("concurrent manual and automatic execution shares one writer and reports fi
   gate.resolve(result);
   const final = await first;
   assert.deepEqual({ ...final, startedAt: undefined, completedAt: undefined }, { ...result, startedAt: undefined, completedAt: undefined });
+  assert.equal((await second).mode, "incremental");
   await h.coordinator.whenIdle();
-  assert.deepEqual(h.coordinator.getProjectState("root-a"), { activity: "idle", activeMode: null, startedAt: null, progress: null, latestResult: final, maintenance: null });
+  assert.deepEqual(h.calls.map((call) => call.mode), ["full", "incremental", "full"]);
+  assert.equal(h.coordinator.getProjectState("root-a").activity, "idle");
 });
 
 test("successful automatic Full applies each removal once and clears candidates", async () => {
@@ -179,7 +181,7 @@ test("cancelProject aborts the active runtime signal and clears the active write
   }) });
   assert.equal(h.coordinator.cancelProject("root-a"), false);
   const running = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
-  await Promise.resolve();
+  await new Promise(setImmediate);
   assert.equal(h.coordinator.cancelProject("root-a"), true);
   assert.equal(h.calls[0].signal.aborted, true);
   assert.equal(h.coordinator.getProjectState("root-a").activity, "canceling");
@@ -217,12 +219,12 @@ test("retry rejects missing or invalid previous modes without guessing", async (
   assert.equal(h.calls.length, 1);
 });
 
-test("retry while active shares the active promise", async () => {
+test("retry without previous completion rejects while another request is active", async () => {
   const gate = deferred();
   const h = harness({ run: () => gate.promise });
   const running = h.coordinator.runProject({ projectKey: "root-a", mode: "refresh_hierarchy" });
-  assert.equal(h.coordinator.retryProject("root-a"), running);
-  await Promise.resolve();
+  await assert.rejects(h.coordinator.retryProject("root-a"), { code: "NO_RETRY_AVAILABLE" });
+  await new Promise(setImmediate);
   assert.equal(h.calls.length, 1);
   gate.resolve({ mode: "refresh_hierarchy", outcome: "success", removalCandidates: [] });
   await running;
@@ -247,7 +249,7 @@ test("coordinator exposes only active progress and start metadata", async () => 
   let report;
   const h = harness({ run(input) { report = input.onProgress; return gate.promise; } });
   const pending = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
-  await Promise.resolve();
+  await new Promise(setImmediate);
   const initial = h.coordinator.getProjectState("root-a");
   assert.ok(Number.isFinite(Date.parse(initial.startedAt)));
   assert.deepEqual(initial.progress, { stage: "Discovering pages…" });
@@ -271,7 +273,7 @@ test("coordinator exposes only active progress and start metadata", async () => 
      return gate.promise;
    } });
    const pending = h.coordinator.runProject({ projectKey: "root-a", mode: "incremental" });
-   await Promise.resolve();
+   await new Promise(setImmediate);
    assert.equal(h.coordinator.getProjectState("root-a").activeMode, "full");
    gate.resolve({ mode: "full", outcome: "success", removalCandidates: [] });
    await pending;
@@ -301,18 +303,19 @@ for (const [name, age, mode] of [
   });
 }
 
-test("routine first Sync deduplicates before committed-state reads and bootstraps full", async () => {
+test("routine requests serialize committed-state selection and bootstrap full", async () => {
   const gate = deferred();
   const h = harness({ state: () => gate.promise });
   const one = h.coordinator.requestSync("root-a");
   const two = h.coordinator.requestSync("root-a");
-  assert.equal(one, two);
-  await Promise.resolve();
+  assert.notEqual(one, two);
+  await new Promise(setImmediate);
   assert.deepEqual(h.stateCalls, ["root-a"]);
   assert.deepEqual(h.calls, []);
   gate.resolve({});
   assert.equal((await one).mode, "full");
-  assert.equal(h.calls.length, 1);
+  assert.equal((await two).mode, "full");
+  assert.equal(h.calls.length, 2);
 });
 
 test("scheduled Full waits for a weaker manual writer and executes reconciliation once", async () => {
@@ -333,7 +336,7 @@ test("scheduled Full waits for a weaker manual writer and executes reconciliatio
   assert.equal(h.coordinator.getProjectState("root-a").latestResult.mode, "full");
 });
 
-test("routine Sync and automatic Full share one full writer and cleanup executor", async () => {
+test("routine Sync preserves queued automatic Full after successful completion", async () => {
   const gate = deferred();
   const h = harness({ run: async (input) => {
     await gate.promise;
@@ -344,15 +347,15 @@ test("routine Sync and automatic Full share one full writer and cleanup executor
   gate.resolve();
   await manual;
   await h.coordinator.whenIdle();
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.removals.length, 1);
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.removals.length, 2);
 });
 
 test("cancellation during routine selection preserves cancellation and permits recovery", async () => {
   const gate = deferred();
   const h = harness({ state: () => gate.promise });
   const manual = h.coordinator.requestSync("root-a");
-  await Promise.resolve();
+  await new Promise(setImmediate);
   h.coordinator.cancelProject("root-a");
   gate.resolve({});
   assert.equal((await manual).outcome, "canceled");
@@ -379,12 +382,12 @@ for (const barrier of ["storage", "removal", "shutdown"]) {
     const h = harness({ state: () => gate.promise });
     h.runtime.beginStorageChange = h.runtime.beginProjectRemoval = () => ({ wait: async () => {}, release() {} });
     const manual = h.coordinator.requestSync("root-a");
-    await Promise.resolve();
+    await new Promise(setImmediate);
     let reached = false;
     const operation = async () => { reached = true; };
     const blocking = barrier === "storage" ? h.coordinator.withStorageChange(operation)
       : barrier === "removal" ? h.coordinator.withProjectRemoval("root-a", operation) : h.coordinator.shutdown();
-    await Promise.resolve();
+    await new Promise(setImmediate);
     assert.equal(reached, false);
     const code = barrier === "storage" ? "STORAGE_BUSY" : barrier === "removal" ? "PROJECT_REMOVING" : "APP_STOPPING";
     await assert.rejects(h.coordinator.requestSync("root-a"), { code });
@@ -436,7 +439,7 @@ for (const outcome of ["success", "partial_success", "failed", "canceled", "clea
   });
 }
 
-test("canceling a weaker joined writer does not start scheduled Full until retry cooldown", async () => {
+test("canceling Manual Incremental preserves already waiting Automatic Full", async () => {
   const gate = deferred();
   const h = harness({ run: async (input) => {
     if (input.mode === "incremental") await gate.promise;
@@ -450,9 +453,26 @@ test("canceling a weaker joined writer does not start scheduled Full until retry
   await h.coordinator.whenIdle();
   await h.coordinator.evaluate();
   await h.coordinator.whenIdle();
-  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental"]);
+  assert.deepEqual(h.calls.map((call) => call.mode), ["incremental", "full"]);
   h.clock.value += SCHEDULER_INTERVALS.failureRetryMs;
   await h.coordinator.evaluate();
   await h.coordinator.whenIdle();
   assert.deepEqual(h.calls.map((call) => call.mode), ["incremental", "full"]);
+});
+
+test("Manual Full behind running Automatic Incremental keeps its exact mode", async () => {
+  const gate = deferred();
+  const h = harness({ state: () => ({ ...committedState(), lastSuccessfulSyncAt: "2026-09-30T23:55:00.000Z" }), run: async input => {
+    if (input.mode === "incremental") await gate.promise;
+    return { mode: input.mode, outcome: "success", removalCandidates: [] };
+  } });
+  await h.coordinator.evaluate();
+  const manual = h.coordinator.runProject({ projectKey: "root-a", mode: "full" });
+  await new Promise(setImmediate);
+  assert.deepEqual(h.calls.map(input => input.mode), ["incremental"]);
+  assert.equal(h.calls[0].signal.aborted, false);
+  gate.resolve();
+  assert.equal((await manual).mode, "full");
+  await h.coordinator.whenIdle();
+  assert.deepEqual(h.calls.map(input => input.mode), ["incremental", "full"]);
 });

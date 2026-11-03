@@ -24,7 +24,7 @@ it.each(["Sync", "Sync All"])("keeps %s guarded during long-running progress upd
   const gate = deferred<DocNestDesktopSyncSnapshot>();
   const perform = vi.fn(() => gate.promise);
   const service = createDashboardLiveService({ getSnapshot: async () => dashboard, perform: vi.fn() }, { getSnapshot: async () => state, perform });
-  render(<DashboardController service={service} />); await act(async () => {});
+  render(<DashboardController service={service} />); await act(async () => vi.advanceTimersByTime(450));
   fireEvent.click(screen.getByRole("button", { name: label }));
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent(label === "Sync" ? "Start sync…" : "Sync all…");

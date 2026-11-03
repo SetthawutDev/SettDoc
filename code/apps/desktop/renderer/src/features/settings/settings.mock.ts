@@ -25,6 +25,8 @@ export const settingsMockSnapshot: SettingsSnapshot = {
     status: "available",
     currentVersion: "1.4.0",
     availableVersion: "1.5.0",
+    downloadAvailable: true,
+    releaseUrl: "https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.5.0",
   },
 };
 

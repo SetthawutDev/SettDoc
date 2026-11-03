@@ -1,3 +1,5 @@
+import { ProjectCountdown } from "../../components/ProjectCountdown";
+import type { ProjectSchedule } from "../../services/sync-schedule.types";
 import { manualSyncUnavailableReason } from "../projects/manual-sync-reason";
 import { syncModeLabel } from "../projects/sync-mode";
 import { ProjectSyncStatus, presentRunOutcome } from "../projects";
@@ -24,9 +26,10 @@ function CardIcon({ name }: { name: "folder" | "copy" | "open" | "sync" | "pause
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === "pending" ? 3 : 1.6} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
 
-export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused = false, onIntent }: {
+export function ProjectCard({ pending = new Set(), project, schedule, globalAutoSyncPaused = false, onIntent }: {
   pending?: ReadonlySet<string>;
   project: DashboardProject;
+  schedule?: ProjectSchedule;
   globalAutoSyncPaused?: boolean;
   onIntent: (intent: DashboardIntent) => void | Promise<boolean | void>;
 }) {
@@ -69,9 +72,7 @@ export function ProjectCard({ pending = new Set(), project, globalAutoSyncPaused
               </div>
             </div>}
         </div>
-        {!paused && !unavailable ? <span className="dn-dashboard-card__auto">
-          <span aria-hidden="true" />Auto Sync active
-        </span> : null}
+        <ProjectCountdown activity={project.activity} activeMode={project.activeMode} schedule={schedule} paused={paused} unavailable={unavailable} />
       </div>
       <SyncRecovery condition={project.condition} run={project.latestRun} maintenance={project.maintenance} compact historical collapseHistory={active}
         onOpenSettings={() => void onIntent({ type: "openSettings" })} onOpenFolder={() => void send("openFolder")} />

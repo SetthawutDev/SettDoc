@@ -11,6 +11,7 @@ const routineActions = new Set([
   "syncProject", "syncAll", "retryProject", "retryRun", "cancelRun",
   "pauseProject", "resumeProject", "pauseAll", "resumeAll", "setStartAtLogin",
   "copyPath", "copyStoragePath", "openFolder", "revealFile",
+  "checkForUpdates", "downloadUpdate", "reviewUpdate",
 ]);
 
 export function actionFeedbackOptions(intent: { type: string }): FeedbackOptions {
@@ -83,6 +84,7 @@ export function interactionKey(intent: { type: string; projectKey?: string; node
 }
 
 export const actionLabels: Record<string, string> = {
+  checkForUpdates: "Check for updates", downloadUpdate: "Open download page", reviewUpdate: "Open release notes",
   copyPath: "Copy path", copyStoragePath: "Copy path", openFolder: "Open folder",
   revealFile: "Reveal file", pauseProject: "Pause project", resumeProject: "Resume project",
   syncProject: "Start sync", syncAll: "Sync all", retryProject: "Retry sync",

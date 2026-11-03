@@ -123,14 +123,15 @@ test("fresh commits once, preserves old files, starts one Full per project, reta
 test("global barrier cancels/drains runs and conflict writes, blocks manual/retry/automatic/removal, preserves pause states", async (t) => {
   const f = await fixture(t);
   let release; const drain = new Promise((resolve) => { release = resolve; });
+  let started; const admitted = new Promise(resolve => { started = resolve; });
   let signal; let barrierReleased = false;
   const runtime = {
-    runProject: async (input) => { signal = input.signal; await drain; return { outcome: "canceled" }; },
+    runProject: async (input) => { signal = input.signal; started(); await drain; return { outcome: "canceled" }; },
     getCommittedState: async () => ({}),
     beginStorageChange: () => ({ wait: () => drain, release: () => { barrierReleased = true; } }),
   };
   const coordinator = createDesktopSyncCoordinator({ stateDirectory: path.join(f.root, "state"), repository: f.repository, runtime });
-  const active = coordinator.runProject({ projectKey: "one", mode: "full" }); await new Promise(setImmediate);
+  const active = coordinator.runProject({ projectKey: "one", mode: "full" }); await admitted;
   let entered = false;
   const migration = coordinator.withStorageChange(async () => { entered = true; throw new Error("Migration failed"); });
   await new Promise(setImmediate);

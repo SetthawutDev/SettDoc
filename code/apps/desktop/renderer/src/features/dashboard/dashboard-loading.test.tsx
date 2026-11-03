@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithFoundation } from "../../test/render";
@@ -49,13 +49,17 @@ describe("Dashboard loading shell", () => {
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
   });
 
-  it("shows ready data immediately and retains the calibrated content reveal", async () => {
+  it("holds fast data until 450 ms and retains the calibrated content reveal", async () => {
     vi.useFakeTimers();
     const pending = deferred<DashboardSnapshot>();
     const getSnapshot = vi.fn(() => pending.promise);
     const { container } = renderWithFoundation(<DashboardController service={service(getSnapshot)} />);
     expectLoading();
     await act(async () => pending.resolve(dashboardMockSnapshot));
+    await act(async () => vi.advanceTimersByTime(449));
+    expectLoading();
+    expect(screen.queryByRole("heading", { name: "Core Engineering Handbook" })).not.toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTime(1));
     expect(screen.getByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
     expect(screen.queryByText("Loading projects…")).not.toBeInTheDocument();
     expect(container.querySelector(".dn-dashboard-skeleton")).toBeNull();
@@ -77,11 +81,11 @@ describe("Dashboard loading shell", () => {
     expect(screen.queryByText("Loading projects…")).not.toBeInTheDocument();
   });
 
-  it("does not schedule a readiness timer when leaving Dashboard", () => {
+  it("cleans up its minimum-duration timer when leaving Dashboard", () => {
     vi.useFakeTimers();
     const pending = deferred<DashboardSnapshot>();
     const { unmount } = renderWithFoundation(<DashboardController service={service(() => pending.promise)} />);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -148,7 +152,7 @@ describe("Dashboard loading shell", () => {
       subscribe: callback => { listener = callback; return () => { listener = undefined; }; },
     };
     renderWithFoundation(<DashboardController service={live} />);
-    await act(async () => {});
+    await act(async () => vi.advanceTimersByTime(450));
     const content = screen.getByRole("main");
     const header = screen.getByText("Dashboard").closest("header")!;
     for (const activity of ["syncing", "idle"] as const) {
@@ -164,5 +168,72 @@ describe("Dashboard loading shell", () => {
     expect(live.perform).toHaveBeenCalledWith({ type: "copyPath", projectKey: "design-operations" }, expect.any(Function));
     expect(screen.getByRole("main")).toBe(content);
     expect(content).toHaveClass("dn-page-reveal");
+  });
+
+  it("starts a fresh minimum on Retry and service replacement without leaking old data", async () => {
+    vi.useFakeTimers();
+    const getSnapshot = vi.fn().mockRejectedValueOnce(new Error("private")).mockResolvedValue(dashboardMockSnapshot);
+    const first = service(getSnapshot);
+    const { rerender } = renderWithFoundation(<DashboardController service={first} />);
+    await act(async () => vi.advanceTimersByTime(600));
+    expect(screen.getByRole("alert")).toHaveTextContent("Dashboard could not be loaded");
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await act(async () => vi.advanceTimersByTime(449));
+    expectLoading();
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(screen.getByRole("heading", { name: "Core Engineering Handbook" })).toBeVisible();
+    rerender(<DashboardController service={service(async () => ({ ...dashboardMockSnapshot, projects: [] }))} />);
+    await act(async () => vi.advanceTimersByTime(449));
+    expectLoading();
+    expect(screen.queryByRole("heading", { name: "Core Engineering Handbook" })).toBeNull();
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(screen.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  });
+
+  it("keeps Dashboard content mounted while opening and closing Add Project", async () => {
+    vi.useFakeTimers();
+    const { container } = renderWithFoundation(<DocNestApp />);
+    await act(async () => vi.advanceTimersByTime(450));
+    const main = screen.getByRole("main");
+    const header = screen.getByText("Dashboard").closest("header");
+    for (let visit = 0; visit < 2; visit++) {
+      fireEvent.click(screen.getByRole("button", { name: "Add Project" }));
+      await act(async () => {});
+      expect(screen.getByRole("dialog", { name: "Add Project" })).toBeVisible();
+      expect(screen.getByRole("main")).toBe(main);
+      expect(screen.getByText("Dashboard").closest("header")).toBe(header);
+      expect(container.querySelector(".dn-dashboard-skeleton")).toBeNull();
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Add Project" })).getByRole("button", { name: "Cancel" }));
+      await act(async () => {});
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("main")).toBe(main);
+      expect(container.querySelector(".dn-dashboard-skeleton")).toBeNull();
+    }
+  });
+
+  it("still reads fresh Dashboard data after a project is successfully added", async () => {
+    vi.useFakeTimers();
+    let projects: DocNestDesktopDashboardSnapshot["projects"] = [];
+    const getSnapshot = vi.fn(async () => ({ connection: "connected", background: "running", storage: "available", projects }));
+    window.docnest = {
+      dashboard: { getSnapshot, perform: vi.fn() },
+      sync: { getSnapshot: vi.fn(async () => ({ projectKey: "new", activity: "idle", activeMode: null, latestRun: null })), perform: vi.fn() },
+    } as unknown as NonNullable<Window["docnest"]>;
+    renderWithFoundation(<DocNestApp />);
+    await act(async () => vi.advanceTimersByTime(450));
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Add Project" }));
+    await act(async () => {});
+    const dialog = screen.getByRole("dialog", { name: "Add Project" });
+    fireEvent.change(within(dialog).getByLabelText("Notion root page URL"), { target: { value: "https://www.notion.so/11111111111141118111111111111111" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await act(async () => {});
+    projects = [{ projectKey: "new", title: "New Project", localPath: "/synthetic/new", paused: false }];
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add Project" }));
+    await act(async () => {});
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expectLoading();
+    await act(async () => vi.advanceTimersByTime(450));
+    expect(screen.getByRole("heading", { name: "New Project" })).toBeVisible();
+    expect(getSnapshot).toHaveBeenCalledTimes(2);
   });
 });

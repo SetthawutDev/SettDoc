@@ -41,7 +41,7 @@ describe("live Settings service", () => {
         startAtLogin: true,
       },
       updates: {
-        status: "upToDate",
+        status: "notChecked",
         currentVersion: "2.3.4",
       },
     });
@@ -238,14 +238,14 @@ describe("live Settings service", () => {
     });
   });
 
-  it("keeps reviewUpdate as a no-op", async () => {
+  it("opens release notes through the desktop boundary", async () => {
     const api = createDesktopApi();
     const service = createSettingsLiveService(api);
 
     await service.perform({ type: "reviewUpdate" });
 
     expect(api.getSnapshot).not.toHaveBeenCalled();
-    expect(api.perform).not.toHaveBeenCalled();
+    expect(api.perform).toHaveBeenCalledWith({ type: "openReleaseNotes" });
   });
 });
 

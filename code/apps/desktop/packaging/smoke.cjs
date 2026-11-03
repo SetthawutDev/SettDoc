@@ -10,15 +10,18 @@ const { once } = require("node:events");
 const WebSocket = require("ws");
 const { verify } = require("./verify.cjs");
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function smoke(arch = process.arch) {
-  const application = await verify(arch, false);
+async function smoke(arch = process.arch, options = {}) {
+  const application = options.application ?? await verify(arch, false);
+  const expectedVersion = options.expectedVersion ?? require("../package.json").version;
   const executable = path.join(application, "Contents/MacOS/DocNest");
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-package-launch-"));
-  const profile = path.join(temporary, "profile");
-  await fs.mkdir(profile);
+  const profile = options.profile ?? path.join(temporary, "profile");
   // Synthetic empty state lets the installed CLI query the live desktop profile.
   const { defaultSettings } = require(path.join(application, "Contents/Resources/app/packages/storage/src/settings-repository.cjs"));
-  await fs.writeFile(path.join(profile, "settings.json"), JSON.stringify(defaultSettings()));
+  if (!options.profile) {
+    await fs.mkdir(profile);
+    await fs.writeFile(path.join(profile, "settings.json"), JSON.stringify(defaultSettings()));
+  }
   let child, socket;
   try {
     const server = net.createServer(); server.listen(0, "127.0.0.1"); await once(server, "listening");
@@ -58,8 +61,11 @@ async function smoke(arch = process.arch) {
     await call("Debugger.enable"); await call("Runtime.runIfWaitingForDebugger");
     const frame = (await Promise.race([pause, delay(10000).then(() => { throw new Error("Startup did not pause"); })])).callFrames[0].callFrameId;
     const setup = await call("Debugger.evaluateOnCallFrame", { callFrameId: frame,
-      expression: `require('electron').app.setPath('userData', ${JSON.stringify(profile)})` });
+      expression: `(() => { const app = require('electron').app;
+        const defaultProfileMatches = app.getPath('userData') === require('node:path').join(app.getPath('appData'), 'DocNest');
+        app.setPath('userData', ${JSON.stringify(profile)}); return defaultProfileMatches; })()` });
     assert.ok(!setup.exceptionDetails, "Isolated profile configured before app startup");
+    assert.equal(setup.result.value, true, "Packaged default profile remains appData/DocNest");
     await call("Debugger.resume");
     async function evaluate(expression) {
       // Poll retained state rather than asking the inspector to await a cross-
@@ -93,23 +99,42 @@ async function smoke(arch = process.arch) {
       const renderer = await window.webContents.executeJavaScript("({preload: typeof window.docnest?.settings?.getSnapshot === 'function', node: typeof require, shell: document.getElementById('root').children.length > 0})");
       return {packaged:app.isPackaged, version:app.getVersion(), state:app.getPath('userData'), url:window.webContents.getURL(), isolation:preferences.contextIsolation, sandbox:preferences.sandbox, nodeIntegration:preferences.nodeIntegration, renderer};
     })()`);
-    assert.equal(result.packaged, true); assert.equal(result.version, require("../package.json").version);
-    assert.equal(result.state, path.join(temporary, "profile"));
+    assert.equal(result.packaged, true); assert.equal(result.version, expectedVersion);
+    assert.equal(result.state, profile);
     assert.ok(result.url.includes("/Contents/Resources/app/apps/desktop/renderer/dist/index.html"));
     assert.deepEqual([result.isolation, result.sandbox, result.nodeIntegration], [true, true, false]);
     assert.deepEqual(result.renderer, { preload: true, node: "undefined", shell: true });
+    // Exercise real navigation and live version metadata using only the isolated profile.
+    const renderer = (script) => evaluate(`process.mainModule.require('electron').BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(${JSON.stringify(script)})`);
+    async function waitForRenderer(script, label) {
+      for (let i = 0; i < 100; i++) {
+        if (await renderer(script)) return;
+        await delay(100);
+      }
+      throw new Error(`Packaged renderer did not load ${label}`);
+    }
+    await waitForRenderer("!!document.querySelector('button[aria-label=\"Settings\"]')", "Dashboard");
+    await renderer("document.querySelector('button[aria-label=\"Settings\"]').click(); true");
+    await waitForRenderer(`Array.from(document.querySelectorAll('dt')).some(node => node.textContent === 'Current version' && node.nextElementSibling?.textContent === ${JSON.stringify(expectedVersion)})`, "Settings and application version");
     const settingsBefore = await fs.readFile(path.join(profile, "settings.json"));
     const windowsBefore = await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows().map(window => window.id)");
     const query = spawnSync(path.join(application, "Contents/Resources/bin/docnest"), ["--state-dir", profile, "projects", "--json"], { env, cwd: temporary, timeout: 30000, killSignal: "SIGKILL" });
     assert.ifError(query.error); assert.equal(query.status, 0, query.stderr?.toString());
     assert.equal(query.stderr.length, 0, query.stderr.toString());
     const envelope = JSON.parse(query.stdout);
-    assert.equal(envelope.ok, true); assert.deepEqual(envelope.data.projects, []);
+    assert.equal(envelope.ok, true);
+    assert.deepEqual(envelope.data.projects.map(project => project.projectId), options.expectedProjectIds ?? []);
     assert.deepEqual(envelope.profile, { selection: "explicit", stateDirectory: await fs.realpath(profile) });
     assert.deepEqual(await fs.readFile(path.join(profile, "settings.json")), settingsBefore);
     assert.deepEqual(await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows().map(window => window.id)"), windowsBefore);
-    await evaluate("process.mainModule.require('electron').app.exit(0)").catch(() => {});
-    console.log("PASS packaged shell, renderer, preload and isolated external state; CLI query coexists with running desktop without extra windows or settings writes");
+    const exited = once(child, "exit");
+    await evaluate("(() => { process.mainModule.require('electron').app.quit(); return true; })()");
+    await renderer("window.docnest.lifecycle.perform({type:'quitAndStopSyncing'}); true").catch(() => {});
+    // Node waits for an attached inspector to disconnect during normal shutdown.
+    socket.close();
+    const [code, signal] = await Promise.race([exited, delay(15000).then(() => { throw new Error("Packaged normal quit did not finish"); })]);
+    assert.equal(code, 0); assert.equal(signal, null);
+    console.log("PASS packaged Dashboard, Settings/version, preload, isolated external state and normal quit; CLI query coexists with running desktop without extra windows or settings writes");
     return "PASS";
   } finally {
     socket?.terminate();
@@ -122,4 +147,5 @@ async function smoke(arch = process.arch) {
     await fs.rm(temporary, { recursive: true, force: true });
   }
 }
-smoke(process.argv[2]).catch((error) => { console.error(error); process.exitCode = 1; });
+module.exports = { smoke };
+if (require.main === module) smoke(process.argv[2]).catch((error) => { console.error(error); process.exitCode = 1; });

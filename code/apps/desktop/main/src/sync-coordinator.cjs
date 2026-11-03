@@ -225,17 +225,21 @@ function createDesktopSyncCoordinator(options = {}) {
 
   const scheduler = new SyncScheduler({
     projectProvider: {
-      async listProjects() {
+      async listProjects({ manual = false } = {}) {
         const settings = await repository.load();
         if (storageChanging) return [];
-        if (settings.connection.status !== "connected" || settings.mainFolder === null) return [];
+        if (settings.mainFolder === null) {
+          if (manual) throw Object.assign(new Error("Storage is unavailable."), { code: "STORAGE_UNAVAILABLE" });
+          return [];
+        }
+        if (!manual && settings.connection.status !== "connected") return [];
         return settings.projects.filter((project) => !removalBarriers.has(project.rootPageId)).map((project) => ({
           projectId: project.rootPageId,
           rootPageId: project.rootPageId,
           storageRoot: path.join(settings.mainFolder, project.relativeMirrorFolder),
         }));
       },
-      getCommittedState: (project) => runtime.getCommittedState(project.projectId),
+      getCommittedState: (project) => (runtime.getSchedulingState ?? runtime.getCommittedState)(project.projectId),
     },
     pauseStateProvider: {
       getGlobalAutomaticPaused: async () => (await repository.load()).globallyPaused,
@@ -248,20 +252,25 @@ function createDesktopSyncCoordinator(options = {}) {
     },
     syncRunner: {
       async run(input) {
-        let result = await executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal });
-        const rank = { incremental: 0, refresh_hierarchy: 1, full: 2 };
-        // Joining a weaker manual writer must not consume scheduled reconciliation.
-        while (!input.signal.aborted && result.outcome !== "canceled" && rank[result.mode] < rank[input.mode]) {
-          result = await executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal });
-        }
-        return result;
+        return executeProject({ projectKey: input.projectId, mode: input.mode, signal: input.signal, routine: input.routine });
       },
     },
     removalExecutor: {
       applyRemovalCandidate: ({ candidate }) => runtime.applyRemovalCandidate(candidate.projectId, candidate),
     },
     ...options.schedulerOptions,
+    maxConcurrentProjects: 1,
   });
+
+  function requestManual(projectKey, mode, routine = false) {
+    if (shuttingDown) return Promise.reject(shutdownError());
+    if (storageChanging) return Promise.reject(storageError());
+    if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
+    return scheduler.requestManual(projectKey, mode, { waitForCompletion: true, routine }).then(({ engineResult, error }) => {
+      if (error) throw error;
+      return engineResult;
+    });
+  }
 
   const coordinator = {
     initialize() {
@@ -327,27 +336,25 @@ function createDesktopSyncCoordinator(options = {}) {
       await scheduler.whenIdle();
       await Promise.allSettled([...activeRuns.values()].map((run) => run.promise));
     },
-    // Reserve the existing writer before any asynchronous policy reads.
-    requestSync: (projectKey) => executeProject({ projectKey, mode: "incremental", routine: true }),
-    runProject: ({ projectKey, mode }) => executeProject({ projectKey, mode }),
+    // All requests reserve the shared queue; explicit modes are never reselected.
+    requestSync: (projectKey) => requestManual(projectKey, "incremental", true),
+    runProject: ({ projectKey, mode }) => requestManual(projectKey, mode),
     retryProject(projectKey) {
       if (shuttingDown) return Promise.reject(shutdownError());
       if (storageChanging) return Promise.reject(storageError());
       if (removalBarriers.has(projectKey)) return Promise.reject(removingError());
-      const active = activeRuns.get(projectKey);
-      if (active) return active.promise;
       const latestResult = latestRuns.get(projectKey);
       if (!latestResult || !["incremental", "refresh_hierarchy", "full"].includes(latestResult.mode)) {
         const error = new Error("No previous sync is available to retry.");
         error.code = "NO_RETRY_AVAILABLE";
         return Promise.reject(error);
       }
-      return executeProject({ projectKey, mode: latestResult.mode });
+      return requestManual(projectKey, latestResult.mode);
     },
     getProjectState(projectKey) {
       const active = activeRuns.get(projectKey);
       return {
-        activity: active ? (active.cancelRequested ? "canceling" : "syncing") : "idle",
+        activity: active ? (active.cancelRequested ? "canceling" : "syncing") : scheduler.pending.some((job) => job.projectId === projectKey) ? "queued" : "idle",
         activeMode: active?.mode ?? null,
         startedAt: active?.startedAt ?? null,
         progress: active ? { ...active.progress, ...(active.cancelRequested ? { stage: "Canceling…" } : {}) } : null,
@@ -357,10 +364,8 @@ function createDesktopSyncCoordinator(options = {}) {
     },
     cancelProject(projectKey) {
       const active = activeRuns.get(projectKey);
-      if (!active) return false;
-      active.cancelRequested = true;
-      active.controller.abort();
-      return true;
+      if (active) active.cancelRequested = true;
+      return scheduler.cancel(projectKey);
     },
     withProjectRegistration(operation, projectKey) {
       if (shuttingDown) return Promise.reject(shutdownError());
@@ -424,6 +429,7 @@ function createDesktopSyncCoordinator(options = {}) {
         if (!project) throw Object.assign(new Error("The project is not registered."), { code: "PROJECT_NOT_FOUND" });
         previousPaused = project.paused;
         await scheduler.setProjectAutomaticPaused(projectKey, true);
+        scheduler.cancel(projectKey, { includePending: true });
         const active = activeRuns.get(projectKey);
         if (active) {
           active.cancelRequested = true;

@@ -5,6 +5,7 @@ import {
   Button,
   Callout,
   MainWindowShell,
+  LoadFeedback,
   Panel,
   PathRow,
   StatusBadge,
@@ -43,9 +44,11 @@ const backgroundPresentation: Record<SettingsBackgroundStatus, StatusPresentatio
 };
 
 const updatePresentation: Record<SettingsUpdateStatus, StatusPresentation> = {
-  upToDate: { label: "No Update Available", tone: "neutral" },
-  available: { label: "Update Available", tone: "attention" },
-  failed: { label: "Update Check Failed", tone: "error" },
+  notChecked: { label: "Not checked", tone: "neutral" },
+  checking: { label: "Checking", tone: "neutral" },
+  upToDate: { label: "Up to date", tone: "neutral" },
+  available: { label: "Update available", tone: "attention" },
+  failed: { label: "Unable to check", tone: "error" },
 };
 
 export interface SettingsProps {
@@ -67,6 +70,7 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
         <div><p className="dn-settings-eyebrow">Preferences</p><h1 className="dn-type-title-large">Settings</h1></div>
         <p>Manage each part of DocNest independently.</p>
       </header>
+      {snapshot && loadError ? <LoadFeedback label="Settings" error retry={onRetry ?? (() => {})} /> : null}
       {snapshot ? <SettingsFields snapshot={snapshot} pending={pending} feedback={feedback} onIntent={onIntent} />
         : loadError ? <div role="alert"><p>Settings could not be loaded. Try again.</p><Button onClick={onRetry}>Try Again</Button></div>
         : <p role="status">Reading settings…</p>}
@@ -251,10 +255,10 @@ function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: O
           <Panel
             className="dn-settings-group"
             title="Updates"
-            actions={<StatusBadge tone={updates.tone}>{updates.label}</StatusBadge>}
+            actions={<span aria-live="polite"><StatusBadge tone={updates.tone}>{updates.label}</StatusBadge></span>}
           >
             <p className="dn-settings-description">
-              Review an available DocNest update before installing it.
+              Download updates from GitHub and install them manually.
             </p>
             <dl className="dn-settings-values dn-settings-values--versions">
               <div>
@@ -263,17 +267,23 @@ function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: O
               </div>
               {snapshot.updates.availableVersion ? (
                 <div>
-                  <dt>Available version</dt>
+                  <dt>Latest version</dt>
                   <dd className="dn-type-data">{snapshot.updates.availableVersion}</dd>
                 </div>
               ) : null}
             </dl>
-            {snapshot.updates.status === "available" ? (
-              <div className="dn-settings-actions">
-                <Button variant="primary" onClick={() => onIntent({ type: "reviewUpdate" })}>
-                  Review Update
-                </Button>
-              </div>
+            <div className="dn-settings-actions" aria-live="polite">
+              <Button disabled={snapshot.updates.status === "checking" || pending?.has(":checkForUpdates")}
+                onClick={() => onIntent({ type: "checkForUpdates" })}>Check for Updates</Button>
+              {snapshot.updates.status === "available" && snapshot.updates.downloadAvailable ? (
+                <Button variant="primary" onClick={() => onIntent({ type: "downloadUpdate" })}>Download Update</Button>
+              ) : null}
+              {snapshot.updates.releaseUrl ? (
+                <Button onClick={() => onIntent({ type: "reviewUpdate" })}>Release Notes</Button>
+              ) : null}
+            </div>
+            {snapshot.updates.status === "available" && !snapshot.updates.downloadAvailable ? (
+              <p className="dn-settings-description">No compatible macOS ARM64 installer is available for this release.</p>
             ) : null}
             {snapshot.updates.status === "failed" ? (
               <Callout title="Could Not Check for Updates" tone="error">

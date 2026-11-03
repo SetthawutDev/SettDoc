@@ -28,64 +28,19 @@ describe("Automatic Sync Countdown", () => {
     expect(formatScheduleCountdown(NOW - 300000, NOW)).toBe("Due");
   });
 
-  it("ticks locally using elapsed time, never resets, and highlights the next eligible mode", () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
-    render(<SyncScheduleCountdown snapshot={schedule()} />);
-    const trigger = screen.getByRole("button", { name: "Next Sync · Incremental · 03:42" });
-    act(() => { vi.advanceTimersByTime(220000); });
-    expect(trigger).toHaveAccessibleName("Next Sync · Incremental · 00:02");
-    act(() => { vi.advanceTimersByTime(2000); });
-    expect(trigger).toHaveAccessibleName("Next Sync · Incremental · Due");
-    act(() => { vi.advanceTimersByTime(300000); });
-    expect(trigger).toHaveAccessibleName("Next Sync · Incremental · Due");
-    fireEvent.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Sync Schedule" });
-    expect(within(dialog).getByText("Incremental").closest("li")).toHaveAttribute("aria-current", "true");
-    expect(within(dialog).getByTitle("Every 15 minutes")).toBeVisible();
-    expect(within(dialog).getByTitle("Every 24 hours")).toBeVisible();
-    expect(dialog).toHaveTextContent("start time may vary");
-  });
-
-  it("uses wall time after app sleep rather than counting timer callbacks", () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
-    render(<SyncScheduleCountdown snapshot={schedule()} />);
-    vi.setSystemTime(NOW + 100000);
-    act(() => { vi.advanceTimersByTime(1000); });
-    expect(screen.getByRole("button")).toHaveAccessibleName("Next Sync · Incremental · 02:01");
-  });
-
-  it.each(["incremental", "refresh_hierarchy", "full"] as const)("shows the real next %s mode", (mode) => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
-    const snapshot = schedule(); snapshot.nextMode = mode;
-    render(<SyncScheduleCountdown snapshot={snapshot} />);
-    const names = { incremental: "Incremental · 03:42", refresh_hierarchy: "Refresh Hierarchy · 15:00", full: "Full Sync · 24h 0m" };
-    expect(screen.getByRole("button")).toHaveAccessibleName(`Next Sync · ${names[mode]}`);
-  });
-
-  it("renders Paused, Syncing, Queued, Due and Unavailable without fabricated times", () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
-    const snapshot = schedule();
-    const { rerender } = render(<SyncScheduleCountdown snapshot={{ ...snapshot, status: "paused", nextMode: null, schedules: snapshot.schedules.map((row) => ({ ...row, status: "paused", eligibleAt: null })) }} />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Auto-Sync Paused");
-    rerender(<SyncScheduleCountdown snapshot={{ ...snapshot, status: "paused", activeMode: "full" }} />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Syncing · Full Sync");
-    snapshot.schedules[0] = { ...snapshot.schedules[0], status: "queued", eligibleAt: NOW };
-    rerender(<SyncScheduleCountdown snapshot={snapshot} />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Next Sync · Incremental · Queued");
-    snapshot.schedules[0] = { ...snapshot.schedules[0], status: "due" };
-    rerender(<SyncScheduleCountdown snapshot={snapshot} />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Next Sync · Incremental · Due");
-    rerender(<SyncScheduleCountdown snapshot={null} />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Schedule Unavailable");
+  it("keeps all project deadlines out of the navbar and global controls", () => {
+    render(<SyncScheduleCountdown snapshot={schedule()} onSetPaused={vi.fn()} />);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Auto-Sync Enabled");
     fireEvent.click(screen.getByRole("button"));
-    expect(screen.getAllByText("Unavailable")).toHaveLength(1);
-    expect(within(screen.getByRole("dialog")).getAllByText("—")).toHaveLength(3);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/03:42|15:00|24h/)).toBeNull();
+    expect(screen.getByRole("switch")).toBeEnabled();
   });
 
   it("supports Enter, Space, ArrowDown, Escape, outside clicks and tab dismissal", async () => {
     const user = userEvent.setup();
     render(<><SyncScheduleCountdown snapshot={schedule()} /><button>Outside</button></>);
-    const trigger = screen.getByRole("button", { name: /Next Sync/ });
+    const trigger = screen.getByRole("button", { name: /Auto-Sync Enabled/ });
     await user.tab(); expect(trigger).toHaveFocus();
     await user.keyboard("{Enter}");
     let dialog = screen.getByRole("dialog", { name: "Sync Schedule" });
@@ -105,7 +60,7 @@ describe("Automatic Sync Countdown", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("inserts the countdown before Add Project and preserves Dashboard navbar actions", () => {
+  it("keeps global automatic controls before Add Project and preserves Dashboard navbar actions", () => {
     render(<Dashboard snapshot={dashboardMockSnapshot} onIntent={vi.fn()} />);
     const toolbar = screen.getByRole("button", { name: "Schedule Unavailable" }).closest("header")!;
     expect(within(toolbar).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
@@ -120,7 +75,7 @@ describe("Automatic Sync Countdown", () => {
     window.docnest = { syncSchedule: { getSnapshot } } as unknown as Window["docnest"];
     const { rerender, unmount } = render(<DashboardSyncSchedule refreshKey={1} />);
     await act(async () => {});
-    expect(screen.getByRole("button")).toHaveAccessibleName("Next Sync · Incremental · 03:42");
+    expect(screen.getByRole("button")).toHaveAccessibleName("Auto-Sync Enabled");
     expect(getSnapshot).toHaveBeenCalledTimes(1);
     await act(async () => { vi.advanceTimersByTime(4000); });
     expect(getSnapshot).toHaveBeenCalledTimes(1);
@@ -176,7 +131,7 @@ describe("Global automatic sync control", () => {
     expect(api.perform).toHaveBeenCalledExactlyOnceWith({ type: "setGlobalPause", paused: !paused });
     expect(api.getSnapshot).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("switch", { name: label })).toHaveAttribute("aria-checked", String(paused));
-    expect(screen.getByRole("button", { name: paused ? "Next Sync · Incremental · 03:42" : "Auto-Sync Paused" })).toBeVisible();
+    expect(screen.getByRole("button", { name: paused ? "Auto-Sync Enabled" : "Auto-Sync Paused" })).toBeVisible();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -196,7 +151,7 @@ describe("Global automatic sync control", () => {
     const fresh = schedule(); fresh.schedules[0].eligibleAt = NOW + 42000;
     api.setSnapshot(fresh);
     await act(async () => { confirm({ globallyPaused: false }); });
-    expect(screen.getByRole("button", { name: "Next Sync · Incremental · 00:42" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Auto-Sync Enabled" })).toBeVisible();
     expect(screen.getByRole("switch", { name: "Auto-Sync" })).toBeEnabled();
   });
 
@@ -235,16 +190,16 @@ describe("Global automatic sync control", () => {
     const api = install(false);
     api.setSnapshot({ ...schedule(), status: "paused", activeMode: "full" });
     const { unmount } = render(<DashboardSyncSchedule refreshKey={1} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Syncing · Full Sync" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Syncing · Auto-Sync Paused" }));
     expect(screen.getByRole("switch", { name: "Auto-Sync" })).toBeEnabled();
     expect(screen.getByRole("switch")).not.toBeChecked();
     expect(within(screen.getByRole("dialog")).getByText("Paused")).toBeVisible();
     unmount();
     api.setSnapshot({ ...schedule(), nextMode: null, schedules: schedule().schedules.map((row) => ({ ...row, eligibleAt: null, status: "paused" })) });
     render(<DashboardSyncSchedule refreshKey={2} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-Sync Running" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Auto-Sync Enabled" }));
     expect(screen.getByRole("switch")).toBeChecked();
-    expect(screen.getAllByText("On Hold")).toHaveLength(3);
+    expect(screen.queryByText("On Hold")).toBeNull();
     expect(screen.getByRole("switch", { name: "Auto-Sync" })).toBeEnabled();
   });
 
@@ -257,7 +212,7 @@ describe("Global automatic sync control", () => {
     expect(screen.getByRole("button", { name: "Auto-Sync Paused" })).toBeVisible();
     first.unmount(); api.setSnapshot(schedule());
     render(<DashboardSyncSchedule refreshKey={1} />); await act(async () => {});
-    expect(screen.getByRole("button", { name: /Next Sync/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Auto-Sync Enabled/ })).toBeVisible();
   });
 
   it("disables control for unavailable snapshots", async () => {
@@ -294,57 +249,14 @@ it("keeps the action pending until a fresh read following an in-flight poll comp
 });
 
 
-describe("Refined schedule presentation", () => {
-  it("shows one active badge, exact timestamps, interval hints and a single switch", () => {
-    vi.useFakeTimers(); vi.setSystemTime(NOW);
-    render(<SyncScheduleCountdown snapshot={schedule()} onSetPaused={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button"));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Active")).toBeVisible();
-    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(dialog).getByText("03:42")).toBeVisible();
-    expect(within(dialog).getByText("15:00")).toBeVisible();
-    expect(within(dialog).getByText("24h 0m")).toBeVisible();
-    expect(within(dialog).getByTitle("Every 5 minutes")).toBeVisible();
-    expect(within(dialog).getByRole("switch", { name: "Auto-Sync", checked: true })).toBeEnabled();
-    expect(within(dialog).queryByRole("button")).toBeNull();
-    expect(dialog).toHaveTextContent("Earliest eligible project");
-    expect(dialog).not.toHaveTextContent(/Tonight|battery|daemon|Next check in|v2.4/i);
-  });
-
-  it("shows paused rows as On Hold while preserving active and queued work", () => {
-    const snapshot = schedule();
-    snapshot.status = "paused"; snapshot.activeMode = "incremental";
-    snapshot.schedules[0] = { ...snapshot.schedules[0], status: "syncing", eligibleAt: null };
-    snapshot.schedules[1] = { ...snapshot.schedules[1], status: "queued", eligibleAt: NOW };
-    snapshot.schedules[2] = { ...snapshot.schedules[2], status: "paused", eligibleAt: null };
-    render(<SyncScheduleCountdown snapshot={snapshot} onSetPaused={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button"));
-    const dialog = screen.getByRole("dialog");
-    for (const value of ["Paused", "Syncing", "Queued", "On Hold"]) expect(within(dialog).getByText(value)).toBeVisible();
-    expect(within(dialog).getByRole("switch", { checked: false })).toBeEnabled();
-  });
-
-  it("uses dashes for missing values while retaining Due and blocked meanings", () => {
-    const snapshot = schedule();
-    snapshot.schedules[0] = { ...snapshot.schedules[0], status: "scheduled", eligibleAt: null };
-    snapshot.schedules[1] = { ...snapshot.schedules[1], status: "due", eligibleAt: null };
-    snapshot.schedules[2] = { ...snapshot.schedules[2], status: "blocked", eligibleAt: null };
-    render(<SyncScheduleCountdown snapshot={snapshot} onSetPaused={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button"));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByLabelText("Schedule value unavailable")).toHaveTextContent("—");
-    expect(within(dialog).getByText("Due")).toBeVisible();
-    expect(within(dialog).getByText("Waiting for sync")).toBeVisible();
-  });
-
+describe("Global status presentation", () => {
   it("consolidates unavailable status with a functional existing Settings route", async () => {
     const user = userEvent.setup(), onIntent = vi.fn();
     render(<Dashboard snapshot={dashboardMockSnapshot} onIntent={onIntent} />);
     await user.click(screen.getByRole("button", { name: "Schedule Unavailable" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByText("Unavailable")).toHaveLength(1);
-    expect(within(dialog).getAllByText("—")).toHaveLength(3);
+    expect(within(dialog).queryByRole("list")).toBeNull();
     expect(within(dialog).getByRole("switch", { checked: false })).toBeDisabled();
     expect(dialog).toHaveTextContent("Check Settings to restore automatic scheduling.");
     await user.tab(); expect(within(dialog).getByRole("button", { name: "Settings" })).toHaveFocus();

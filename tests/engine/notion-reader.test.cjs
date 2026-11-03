@@ -270,10 +270,14 @@ test("child-page and linked-page references preserve stable page IDs", async () 
     notionBlock("link-block-ID", "link_to_page", { type: "page_id", page_id: "target-page-ID" }),
   ];
   const responses = new Map([["page-1:first", pageOf(blocks)]]);
-  const page = await readerFor(fakeApi({ responses }).api).readPage("page-1");
+  const childPageIds = [];
+  const page = await readerFor(fakeApi({ responses }).api).readPage("page-1", {
+    onChildPage: (id) => childPageIds.push(id),
+  });
 
   assert.equal(page.blocks[0].targetPageId, "child-page-ID");
   assert.equal(page.blocks[1].targetPageId, "target-page-ID");
+  assert.deepEqual(childPageIds, ["child-page-ID"]);
 });
 
 test("unknown well-formed blocks use the deterministic converter fallback", async () => {

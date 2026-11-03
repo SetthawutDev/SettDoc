@@ -12,12 +12,14 @@ import {
 import {
   createDashboardLiveService,
   DashboardController,
+  type DashboardSnapshot,
   dashboardMockService,
 } from "../features/dashboard";
 import {
   createProjectDetailsLiveService,
   createProjectDetailsMockService,
   ProjectDetailsController,
+  type ProjectDetailsSnapshot,
 } from "../features/project-details";
 import {
   createSettingsLiveService,
@@ -45,7 +47,10 @@ export function DocNestApp() {
 }
 
 function DocNestContent() {
+  const dashboardSnapshot = useRef<DashboardSnapshot | null>(null);
+  const [initialDetails, setInitialDetails] = useState<ProjectDetailsSnapshot | null>(null);
   const [surface, setSurface] = useState<AppSurface>({ type: "dashboard" });
+  const [dashboardRevision, setDashboardRevision] = useState(0);
   const [progressProjectKey, setProgressProjectKey] = useState<string | null>(null);
   const progressOpener = useRef<HTMLElement | null>(null);
   const openProgress = (projectKey: string) => {
@@ -108,21 +113,25 @@ function DocNestContent() {
         ? createSettingsLiveService(window.docnest.settings)
         : settingsMockService
     ),
-    [surface.type],
-  );
-  const dashboardService = useMemo(
-    () =>
-      typeof window !== "undefined"
-        && window.docnest?.dashboard
-        && window.docnest.sync
-        ? createDashboardLiveService(
-            window.docnest.dashboard,
-            window.docnest.sync,
-          )
-        : dashboardMockService,
     [],
   );
+  const dashboardService = useMemo(() => {
+    const service = window.docnest?.dashboard && window.docnest.sync
+      ? createDashboardLiveService(window.docnest.dashboard, window.docnest.sync)
+      : dashboardMockService;
+    return { ...service,
+      async getSnapshot() {
+        const snapshot = await service.getSnapshot();
+        dashboardSnapshot.current = snapshot;
+        return snapshot;
+      },
+      subscribe(listener: Parameters<typeof service.subscribe>[0]) {
+        return service.subscribe(event => { dashboardSnapshot.current = event.snapshot; listener(event); });
+      },
+    };
+  }, []);
 
+  useEffect(() => { void settingsService.getSnapshot().catch(() => {}); }, [settingsService]);
 
   const renderSurface = () => {
   if (projectService) {
@@ -130,6 +139,7 @@ function DocNestContent() {
       <>
       <ProjectDetailsController
         service={projectService}
+        initialSnapshot={initialDetails?.projectKey === projectKey ? initialDetails : null}
         interaction={projectInteraction}
         onOpenSettings={() => setSurface({ type: "settings" })}
         onBack={() => setSurface({ type: "dashboard" })}
@@ -164,34 +174,32 @@ function DocNestContent() {
     );
   }
 
-  if (addProjectService) {
-    return (
-      <>
-        <DashboardController service={dashboardService}
-          interaction={dashboardInteraction}
-          onViewProgress={openProgress} />
-        <AddProjectController
-          service={addProjectService}
-          onAdded={() => setSurface({ type: "dashboard" })}
-          onCancel={() => setSurface({ type: "dashboard" })}
-          onOpenExistingProject={(projectKey) =>
-            setSurface({ type: "project", projectKey })
-          }
-          onOpenSettings={() => setSurface({ type: "settings" })}
-        />
-      </>
-    );
-  }
-
   return (
+    <>
     <DashboardController
+      key={dashboardRevision}
       service={dashboardService}
       interaction={dashboardInteraction}
       onAddProject={() => setSurface({ type: "addProject" })}
       onViewProgress={openProgress}
-      onOpenProject={(projectKey) => setSurface({ type: "project", projectKey })}
+      onOpenProject={(projectKey) => {
+        const project = dashboardSnapshot.current?.projects.find(value => value.key === projectKey);
+        setInitialDetails(project ? { ...project, projectKey, notionRootUrl: "", tree: [] } : null);
+        setSurface({ type: "project", projectKey });
+      }}
       onOpenSettings={() => setSurface({ type: "settings" })}
     />
+    {addProjectService ? <AddProjectController
+      service={addProjectService}
+      onAdded={() => {
+        setDashboardRevision(value => value + 1);
+        setSurface({ type: "dashboard" });
+      }}
+      onCancel={() => setSurface({ type: "dashboard" })}
+      onOpenExistingProject={(projectKey) => setSurface({ type: "project", projectKey })}
+      onOpenSettings={() => setSurface({ type: "settings" })}
+    /> : null}
+    </>
   );
   };
   return <>

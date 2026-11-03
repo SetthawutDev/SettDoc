@@ -48,7 +48,7 @@ test("all modes use committed coverage and exact scheduler intervals; reading ne
 test("earliest eligible time is chosen independently across multiple projects and pauses", async () => {
   const h = harness(3);
   h.states.set("p1", { ...committed(), lastSuccessfulSyncAt: iso(NOW - 120000) });
-  h.states.set("p2", { ...committed(), lastHierarchyDiscovery: { completedAt: iso(NOW - 600000) }, lastFullReconciliationAt: iso(NOW - 3600000) });
+  h.states.set("p2", { ...committed(), lastHierarchyDiscovery: { complete: true, completedAt: iso(NOW - 600000) }, lastFullReconciliationAt: iso(NOW - 3600000) });
   let result = await h.read();
   assert.deepEqual(result.schedules.map((row) => row.eligibleAt), [NOW + 180000, NOW + 300000, NOW + I.fullMs - 3600000]);
   h.pause.add("p1");
@@ -268,4 +268,55 @@ test("pausing during a real active run keeps it alive and leaves manual sync ava
   await h.scheduler.whenIdle();
   assert.equal(calls, 2);
   assert.equal((await h.read()).status, "paused");
+});
+
+test("countdowns and idle eligibility share lightweight committed metadata, including manual completion and failures", async () => {
+  const settings = { connection:{status:'connected'}, mainFolder:'/mirror', globallyPaused:false,
+    projects:[0,1,2].map(i=>({rootPageId:`p${i}`,relativeMirrorFolder:`p${i}`,paused:false})) };
+  let reads=0, outcome='success';
+  const states=new Map(settings.projects.map(p=>[p.rootPageId,committed()]));
+  const coordinator=createDesktopSyncCoordinator({stateDirectory:'/state',latestRunRepository:memoryLatestRuns(),
+    repository:{async load(){return settings;},async getProject(id){return settings.projects.find(p=>p.rootPageId===id);}},
+    runtime:{async getCommittedState(){throw Error('expensive mirror read');},
+      async getSchedulingState(id){reads++;return states.get(id);},
+      async runProject({projectKey,mode}){if(outcome==='success') states.set(projectKey,committed(NOW+1000));return {mode,outcome,removalCandidates:[]};}},
+    schedulerOptions:{clock:()=>NOW}});
+  for(let i=0;i<20;i++) assert.equal((await coordinator.getScheduleSnapshot()).status,'running');
+  assert.equal(reads,60);
+  await coordinator.evaluate(); assert.equal(reads,63);
+  await coordinator.runProject({projectKey:'p0',mode:'incremental'});
+  assert.equal(states.get('p0').lastSuccessfulSyncAt,iso(NOW+1000));
+  outcome='failed';
+  await coordinator.runProject({projectKey:'p1',mode:'full'});
+  assert.equal(states.get('p1').lastSuccessfulSyncAt,iso(NOW));
+  settings.globallyPaused=true;
+  const before=reads; assert.equal((await coordinator.getScheduleSnapshot()).status,'paused');
+  assert.equal(reads,before);
+  settings.globallyPaused=false;
+  assert.equal((await coordinator.getScheduleSnapshot()).schedules[0].eligibleAt,NOW+I.incrementalMs);
+});
+
+for (const marker of [
+  { complete: false, completedAt: iso(NOW) },
+  { complete: false, completedAt: iso(NOW), successfulCompletedAt: iso(NOW - I.hierarchyMs) },
+]) test("incomplete hierarchy evidence never advances successful scheduling coverage", async () => {
+  const h = harness();
+  h.states.set("p0", { ...committed(), lastHierarchyDiscovery: marker });
+  h.scheduler.automaticNotBefore.set("p0", { refresh_hierarchy: NOW + I.failureRetryMs });
+  const result = await h.read();
+  assert.equal(result.schedules[1].eligibleAt, NOW + I.failureRetryMs);
+  h.advance(I.failureRetryMs);
+  await h.scheduler.evaluate(); await h.scheduler.whenIdle();
+  assert.equal(h.scheduler.latestRuns.get("p0").job.mode, "refresh_hierarchy");
+});
+
+test("waiting project projection uses manual priority and existing fairness policy", async () => {
+  const h = harness();
+  h.scheduler.pending.push(
+    { id: "sync-job-1", projectId: "p0", mode: "incremental", source: "automatic" },
+    { id: "sync-job-2", projectId: "p0", mode: "full", source: "manual" },
+  );
+  assert.equal((await h.read()).projects[0].nextMode, "full");
+  h.scheduler.manualStartsSinceAutomatic = h.scheduler.manualBurstLimit;
+  assert.equal((await h.read()).projects[0].nextMode, "incremental");
 });

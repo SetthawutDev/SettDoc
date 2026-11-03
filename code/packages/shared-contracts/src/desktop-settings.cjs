@@ -2,6 +2,7 @@
 
 const SETTINGS_IPC_CHANNELS = Object.freeze({
   get: "docnest:settings:get",
+  updatesChanged: "docnest:settings:updates-changed",
   perform: "docnest:settings:perform",
 });
 
@@ -37,6 +38,9 @@ function validateSettingsCommand(command) {
         return command;
       }
       break;
+    case "checkForUpdates":
+    case "downloadUpdate":
+    case "openReleaseNotes":
     case "chooseMainFolder":
     case "copyMainFolderPath":
       if (hasExactKeys(command, ["type"])) return command;

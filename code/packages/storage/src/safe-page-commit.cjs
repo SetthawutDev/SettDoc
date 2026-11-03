@@ -140,11 +140,12 @@ function validateProjectState(project) {
   if (project.lastHierarchyDiscovery !== null && project.lastHierarchyDiscovery !== undefined) {
     const evidence = project.lastHierarchyDiscovery;
     if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)
-      || Object.keys(evidence).some((key) => key !== "completedAt" && key !== "complete")
+      || Object.keys(evidence).some((key) => key !== "completedAt" && key !== "complete" && key !== "successfulCompletedAt")
       || typeof evidence.completedAt !== "string" || !evidence.completedAt
       || typeof evidence.complete !== "boolean") {
       throw new SafePageCommitError("INVALID_MANIFEST", "Hierarchy discovery evidence is invalid.");
     }
+    validateOptionalTimestamp(evidence.successfulCompletedAt ?? null, "successfulCompletedAt");
   }
 
   const hierarchyIds = new Set();

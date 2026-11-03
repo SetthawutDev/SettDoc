@@ -1,6 +1,8 @@
+const { successfulHierarchyAt } = require("./sync-scheduling-policy.cjs");
 const path = require("node:path");
 const { storageIssueCode } = require("../../shared-contracts/src/sync-issues.cjs");
 const { planHierarchyPaths, createProjectHierarchy } = require("./hierarchy-path-planner.cjs");
+const { apiFailureEvidence } = require("./api-failure-evidence.cjs");
 const { planPageAssets } = require("./asset-planner.cjs");
 const { createReferenceResolutionContext, resolveReferenceTargets } = require("./reference-context.cjs");
 const { convertPageToCandidate } = require("./markdown-converter.cjs");
@@ -85,6 +87,7 @@ function safeFailure(error, stage, pageId) {
     ...(pageId ? { pageId } : {}),
     stage,
     category: isInaccessible(error) ? "inaccessible" : errorCode(error),
+    ...apiFailureEvidence(error),
     ...(recoveryCode ? { recoveryCode } : {}),
   });
 }
@@ -143,6 +146,18 @@ function contentMap(project) {
 function hierarchyPlan(nodes) {
   if (!Array.isArray(nodes) || nodes.length === 0) return null;
   return planHierarchyPaths(createProjectHierarchy({ pages: nodes }));
+}
+
+function verifiedMembership(project, projectId, rootPageId, now) {
+  const evidence = project.lastHierarchyDiscovery;
+  if (project.projectId !== projectId || project.rootPageId !== rootPageId
+    || evidence?.complete !== true || typeof evidence.completedAt !== "string") return false;
+  const timestamp = Date.parse(evidence.completedAt);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== evidence.completedAt
+    || timestamp > Date.parse(now)) return false;
+  try {
+    return createProjectHierarchy({ pages: project.authoritativeHierarchy }).rootPageId === rootPageId;
+  } catch { return false; }
 }
 
 function mergeIncompleteHierarchy(previous, positives) {
@@ -341,19 +356,115 @@ class SyncEngine {
     let plan = hierarchyPlan(workingHierarchy);
     let discovery = null;
     let hierarchyOperationCompleted = false;
+    // Only verified complete, project-bound membership may exclude historical
+    // managed entries. Missing/incomplete evidence retains the conservative union.
+    const membershipIsVerified = verifiedMembership(project, projectId, rootPageId, this.clock());
+    const incrementalIds = () => new Set([
+      ...(membershipIsVerified ? [] : entriesById.keys()),
+      ...workingHierarchy.map((page) => page.pageId),
+    ]);
+    const metadataCache = new Map();
+    const contentCache = new Map();
+    const unknownChildrenByParent = new Map();
+
+    const invalidateRemovalAuthority = async () => {
+      if (!this.storage.notionAuthoritative) return;
+      // New, possibly incomplete evidence must revoke older deletion authority.
+      const marker = { completedAt: this.clock(), complete: false,
+        successfulCompletedAt: successfulHierarchyAt(project.lastHierarchyDiscovery) };
+      const saved = await this.storage.saveProjectState({ storageRoot,
+        project: { ...project, lastHierarchyDiscovery: marker } });
+      if (saved.status !== "committed") {
+        throw Object.assign(new Error("Discovery authority could not be invalidated."), { code: "RECOVERY_REQUIRED" });
+      }
+      project.lastHierarchyDiscovery = marker;
+    };
+
+    if (!canceled && mode === SYNC_MODES.INCREMENTAL) {
+      // Read changed known pages once, before planning output. This lets new
+      // descendants and parent links share the same final path plan.
+      const knownIds = new Set(workingHierarchy.map((page) => page.pageId));
+      const absentIds = new Set(snapshot.confirmedAbsentPageIds || []);
+      const knownWork = incrementalIds();
+      for (const pageId of [...knownWork].sort()) {
+        if (signal?.aborted) { canceled = true; break; }
+        if (absentIds.has(pageId)) continue;
+        const existing = entriesById.get(pageId);
+        if (this.storage.notionAuthoritative && existing?.ownershipError) continue;
+        let revision;
+        try {
+          revision = metadataRevision(await this.reader.retrievePage(pageId, signal), pageId);
+          metadataCache.set(pageId, { revision });
+        } catch (error) {
+          metadataCache.set(pageId, { error });
+          if (isCanceled(error, signal)) { canceled = true; break; }
+          continue;
+        }
+        if (signal?.aborted) { canceled = true; break; }
+        if (existing?.entry.conflict) continue;
+        const prior = contentById.get(pageId);
+        if (existing?.valid && prior?.revision != null && revision !== null
+          && prior.revision === revision) continue;
+        try {
+          const unknown = new Set();
+          const page = await this.reader.readPage(pageId, { signal,
+            onChildPage: (childPageId) => {
+              if (!knownIds.has(childPageId)) unknown.add(childPageId);
+            } });
+          if (page?.pageId !== pageId || page.complete === false) {
+            throw Object.assign(new Error("Page retrieval is incomplete or has a different identity."), { code: "invalid_response" });
+          }
+          contentCache.set(pageId, { page });
+          if (unknown.size > 0) unknownChildrenByParent.set(pageId, unknown);
+        } catch (error) {
+          contentCache.set(pageId, { error });
+          if (isCanceled(error, signal)) { canceled = true; break; }
+        }
+      }
+
+      if (!canceled && unknownChildrenByParent.size > 0) {
+        reportProgress({ stage: "Discovering pages…" });
+        await invalidateRemovalAuthority();
+        try {
+          discovery = await this.hierarchyDiscovery.discover(rootPageId, { signal });
+          canceled = signal?.aborted === true
+            || discovery.failures.some((failure) => failure.code === "canceled");
+          if (!discovery.complete || discovery.rootPageId !== rootPageId) {
+            failures.push(...discovery.failures.map((failure) => ({
+              ...safeFailure(failure, `hierarchy_${failure.stage}`, failure.pageId),
+            })));
+            throw Object.assign(new Error("Child hierarchy discovery is incomplete."), { code: "invalid_response" });
+          }
+          // Validate the complete result before adopting only positive additions.
+          // Retain existing nodes' title/parent metadata; absence grants no removal.
+          planHierarchyPaths(discovery);
+          const discoveredById = new Map(discovery.nodes.map((node) => [node.pageId, node]));
+          for (const [parentId, childIds] of unknownChildrenByParent) {
+            for (const childId of childIds) {
+              if (discoveredById.get(childId)?.parentPageId !== parentId) {
+                throw Object.assign(new Error("Child membership could not be verified."), { code: "invalid_response" });
+              }
+            }
+          }
+          const additions = discovery.nodes.filter((node) => !knownIds.has(node.pageId));
+          const expanded = [...workingHierarchy, ...additions];
+          plan = hierarchyPlan(expanded);
+          workingHierarchy = expanded;
+          project.authoritativeHierarchy = expanded.map((node) => ({ ...node }));
+          hierarchyOperationCompleted = true;
+        } catch (error) {
+          canceled = canceled || isCanceled(error, signal);
+          runIssues += 1;
+          failures.push(safeFailure(error, "hierarchy_discovery", rootPageId));
+          // Keep triggering parents' revisions retryable, including when the
+          // missing child's metadata could not enter the discovered hierarchy.
+          for (const pageId of unknownChildrenByParent.keys()) contentCache.set(pageId, { error });
+        }
+      }
+    }
 
     if (!canceled && mode !== SYNC_MODES.INCREMENTAL) {
-      if (this.storage.notionAuthoritative) {
-        // Invalidate old deletion authority durably *before* discovering newer
-        // evidence. A failed/canceled/partial discovery must not leave an older
-        // pending removal eligible after a crash or a later Incremental run.
-        const invalidated = await this.storage.saveProjectState({ storageRoot,
-          project: { ...project, lastHierarchyDiscovery: { completedAt: this.clock(), complete: false } } });
-        if (invalidated.status !== "committed") {
-          throw Object.assign(new Error("Discovery authority could not be invalidated."), { code: "RECOVERY_REQUIRED" });
-        }
-        project.lastHierarchyDiscovery = { completedAt: this.clock(), complete: false };
-      }
+      await invalidateRemovalAuthority();
       try {
         discovery = await this.hierarchyDiscovery.discover(rootPageId, { signal });
         const discoveryCanceled = signal?.aborted === true
@@ -369,9 +480,7 @@ class SyncEngine {
           plan = hierarchyPlan(workingHierarchy);
           runIssues += 1;
           failures.push(...discovery.failures.map((failure) => Object.freeze({
-            pageId: failure.pageId,
-            stage: `hierarchy_${failure.stage}`,
-            category: errorCode(failure),
+            ...safeFailure(failure, `hierarchy_${failure.stage}`, failure.pageId),
           })));
         }
       } catch (error) {
@@ -405,11 +514,12 @@ class SyncEngine {
     const deferredPageIds = [];
     let pageIds;
     if (mode === SYNC_MODES.INCREMENTAL) {
-      pageIds = new Set([
-        ...entriesById.keys(),
-        ...workingHierarchy.map((page) => page.pageId),
-      ]);
-      for (const pageId of snapshot.confirmedAbsentPageIds || []) pageIds.delete(pageId);
+      pageIds = incrementalIds();
+      const rediscoveredIds = new Set(hierarchyOperationCompleted && discovery?.complete
+        ? discovery.nodes.map((page) => page.pageId) : []);
+      for (const pageId of snapshot.confirmedAbsentPageIds || []) {
+        if (!rediscoveredIds.has(pageId)) pageIds.delete(pageId);
+      }
     } else {
       pageIds = new Set((plan?.pages || []).map((page) => page.pageId));
     }
@@ -443,7 +553,10 @@ class SyncEngine {
       }
       let revision;
       try {
-        revision = metadataRevision(await this.reader.retrievePage(pageId, signal), pageId);
+        const cached = metadataCache.get(pageId);
+        if (cached?.error) throw cached.error;
+        revision = cached ? cached.revision
+          : metadataRevision(await this.reader.retrievePage(pageId, signal), pageId);
         if (signal?.aborted) {
           canceled = true;
           break;
@@ -545,7 +658,9 @@ class SyncEngine {
       const classification = existing === null ? "new" : pathChanged
         ? "relocated" : "content_update";
       try {
-        const page = await this.reader.readPage(pageId, { signal });
+        const cached = contentCache.get(pageId);
+        if (cached?.error) throw cached.error;
+        const page = cached ? cached.page : await this.reader.readPage(pageId, { signal });
         if (page?.pageId !== pageId || page.complete === false) {
           throw Object.assign(new Error("Page retrieval is incomplete or has a different identity."), { code: "invalid_response" });
         }
@@ -671,7 +786,6 @@ class SyncEngine {
       project.lastSuccessfulSyncAt = completedAt;
     }
     if (outcome === "success"
-      && (mode === SYNC_MODES.REFRESH_HIERARCHY || mode === SYNC_MODES.FULL)
       && discovery
       && hierarchyOperationCompleted) {
       project.lastHierarchyDiscovery = { completedAt, complete: discovery.complete === true };
