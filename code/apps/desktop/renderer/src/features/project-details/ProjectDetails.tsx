@@ -235,7 +235,7 @@ export function ProjectDetails({ pending = new Set(), feedback, snapshot, onBack
 
             <Panel className="dn-project-details-danger" title="Remove project">
               <p>
-                Stop managing this project in DocNest. Confirmation happens before removal.
+                Stop managing this project in SettDoc. Confirmation happens before removal.
               </p>
               <Button variant="destructive" onClick={() => onIntent({ type: "removeProject" })}>
                 Remove Project…

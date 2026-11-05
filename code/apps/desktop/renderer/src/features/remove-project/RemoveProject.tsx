@@ -83,9 +83,9 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending
         {isFirstStep ? (
           <div className="dn-remove-project__confirm-copy">
             <h3>Stop synchronizing this project?</h3>
-            <p>Removing {snapshot.projectName} detaches it from DocNest.</p>
+            <p>Removing {snapshot.projectName} detaches it from SettDoc.</p>
             <Callout title="Notion Content Is Unchanged" tone="neutral">
-              Removing this project only stops DocNest synchronization. Nothing is deleted from
+              Removing this project only stops SettDoc synchronization. Nothing is deleted from
               Notion.
             </Callout>
           </div>
@@ -113,7 +113,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending
                     <h3>Keep Local Files</h3>
                     <StatusBadge tone="active">Recommended</StatusBadge>
                   </header>
-                  <p>Remove the DocNest project configuration and leave the entire folder in place.</p>
+                  <p>Remove the SettDoc project configuration and leave the entire folder in place.</p>
                 </div>
               </label>
               <label className="dn-remove-project__choice dn-remove-project__destructive-choice">
@@ -132,7 +132,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending
                     <StatusBadge tone="error">Destructive Action</StatusBadge>
                   </header>
                   <p>
-                    Delete files managed by DocNest. Modified or unmanaged files remain protected.
+                    Delete files managed by SettDoc. Modified or unmanaged files remain protected.
                     This action cannot be undone.
                   </p>
                   {!deletionAvailable ? <p>Managed-file deletion is not available in this version.</p> : null}
@@ -144,7 +144,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending
         ) : null}
 
         {isDeleting ? (
-          <Callout title="Deleting DocNest Files…" tone="attention">
+          <Callout title="Deleting SettDoc Files…" tone="attention">
             The project configuration and eligible local files are being removed. Modified and
             unmanaged files remain protected.
           </Callout>
@@ -158,7 +158,7 @@ export function RemoveProject({ snapshot, onCancel, onIntent, onRemoved, pending
 
         {snapshot.phase === "deletedManagedFiles" ? (
           <Callout title="Removal Complete" tone="neutral">
-            DocNest-managed files were removed. Protected local files, if any, remain in the
+            SettDoc-managed files were removed. Protected local files, if any, remain in the
             project folder.
           </Callout>
         ) : null}

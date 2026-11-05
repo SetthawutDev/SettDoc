@@ -19,10 +19,10 @@ export function UpdateApproval({ snapshot, onIntent }: UpdateApprovalProps) {
       title={
         <>
           <span aria-hidden="true">Update Available</span>
-          <span className="dn-update-approval__accessible-title">DocNest Update Available</span>
+          <span className="dn-update-approval__accessible-title">SettDoc Update Available</span>
         </>
       }
-      description="A newer compatible version of DocNest is ready. Installation requires explicit approval."
+      description="A newer compatible version of SettDoc is ready. Installation requires explicit approval."
       onDismiss={isHandedOff ? undefined : later}
       actions={
         !isHandedOff ? (
@@ -70,7 +70,7 @@ export function UpdateApproval({ snapshot, onIntent }: UpdateApprovalProps) {
         <section className="dn-update-approval__assurance">
           <span aria-hidden="true">◇</span>
           <p>
-            Installation begins only after your approval. DocNest verifies readiness and waits
+            Installation begins only after your approval. SettDoc verifies readiness and waits
             for a safe point without interrupting active work.
           </p>
         </section>
@@ -101,14 +101,14 @@ export function UpdateApproval({ snapshot, onIntent }: UpdateApprovalProps) {
 
         {snapshot.phase === "failure" ? (
           <Callout title="Update Was Not Installed" tone="error">
-            DocNest {snapshot.installedVersion} and your data remain intact. Retry now or choose
+            SettDoc {snapshot.installedVersion} and your data remain intact. Retry now or choose
             Later.
           </Callout>
         ) : null}
 
         {snapshot.phase === "deferred" ? (
           <Callout title="Update Deferred" tone="neutral">
-            DocNest will continue using version {snapshot.installedVersion}.
+            SettDoc will continue using version {snapshot.installedVersion}.
           </Callout>
         ) : null}
 

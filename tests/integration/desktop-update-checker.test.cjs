@@ -2,11 +2,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createUpdateChecker, compareVersions, validateReleaseUrl, API_URL, PERIOD, COOLDOWN } = require("../../code/apps/desktop/main/src/update-checker.cjs");
-const root = "https://github.com/SetthawutDev/DocNest-Releases/releases";
+const root = "https://github.com/SetthawutDev/SettDoc-Releases/releases";
 function release(version = "1.0.1", overrides = {}) {
   return { tag_name: `v${version}`, html_url: `${root}/tag/v${version}`, draft: false, prerelease: false, published_at: "2026-11-03T00:00:00Z",
-    assets: [{ name: `DocNest-${version}-arm64-local.dmg`, state: "uploaded", size: 123,
-      browser_download_url: `${root}/download/v${version}/DocNest-${version}-arm64-local.dmg` }], ...overrides };
+    assets: [{ name: `SettDoc-${version}-arm64-local.dmg`, state: "uploaded", size: 123,
+      browser_download_url: `${root}/download/v${version}/SettDoc-${version}-arm64-local.dmg` }], ...overrides };
 }
 function response(body, status = 200, headers = {}) { return { ok: status === 200, status, headers: new Headers(headers), json: async () => body }; }
 function harness(options = {}) {
@@ -88,12 +88,12 @@ test("official release page opens only after explicit action; notes and download
   assert.deepEqual(h.opened, [`${root}/tag/v1.0.1`, `${root}/tag/v1.0.1`]);
 });
 test("external URL allowlist rejects foreign repositories, hosts, credentials, paths and schemes", () => {
-  for (const url of ["javascript:alert(1)", "file:///tmp/test", `${root}/tag/v1.0.1?x=1`, `${root}/tag/v1.0.1#notes`, `${root}/../evil`, "https://github.com.evil.example/SetthawutDev/DocNest-Releases/releases/tag/v1.0.1", "https://user@github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.1", "https://github.com/Other/Repo/releases/tag/v1.0.1"]) assert.throws(() => validateReleaseUrl(url, "v1.0.1"));
+  for (const url of ["javascript:alert(1)", "file:///tmp/test", `${root}/tag/v1.0.1?x=1`, `${root}/tag/v1.0.1#notes`, `${root}/../evil`, "https://github.com.evil.example/SetthawutDev/SettDoc-Releases/releases/tag/v1.0.1", "https://user@github.com/SetthawutDev/SettDoc-Releases/releases/tag/v1.0.1", "https://github.com/Other/Repo/releases/tag/v1.0.1"]) assert.throws(() => validateReleaseUrl(url, "v1.0.1"));
 });
 test("requires a published matching ARM64 DMG; Intel, empty, spoofed assets and non-macOS hosts cannot download", async () => {
   const valid = release();
   for (const options of [{ arch: "x64" }, { platform: "linux" }, ...[
-    [], [{ ...valid.assets[0], name: "DocNest-1.0.1-x64-local.dmg" }], [{ ...valid.assets[0], state: "new" }],
+    [], [{ ...valid.assets[0], name: "SettDoc-1.0.1-x64-local.dmg" }], [{ ...valid.assets[0], state: "new" }],
     [{ ...valid.assets[0], browser_download_url: "https://evil.example/a.dmg" }], [{ ...valid.assets[0], size: 0 }], [{ ...valid.assets[0], size: "123" }],
   ].map(assets => ({ fetch: async () => response({ ...valid, assets }) }))]) {
     const h = harness(options); assert.equal((await h.checker.check()).status, "available");

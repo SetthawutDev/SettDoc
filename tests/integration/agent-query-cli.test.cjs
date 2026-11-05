@@ -349,7 +349,7 @@ test("fixed runtime layouts/version, matching helper architecture and safe failu
   await assert.rejects(runtime.resolveRuntime({ platform: "linux" }), { code: "INSPECTION_UNAVAILABLE" });
   await assert.rejects(runtime.resolveRuntime({ arch: "unsupported" }), { code: "INSPECTION_UNAVAILABLE" });
   assert.throws(() => runtime.resolveLayout({ moduleDirectory: root }), { code: "CLI_FAILED" });
-  const contents = path.join(root, "Renamed.app/Contents"), bundle = path.join(contents, "Resources/app/apps/cli/src"), executable = path.join(contents, "MacOS/DocNest");
+  const contents = path.join(root, "Renamed.app/Contents"), bundle = path.join(contents, "Resources/app/apps/cli/src"), executable = path.join(contents, "MacOS/SettDoc");
   await fs.mkdir(bundle, { recursive: true }); await fs.mkdir(path.dirname(executable)); await fs.writeFile(executable, "synthetic runtime");
   await fs.writeFile(path.join(contents, "Resources/app/package.json"), JSON.stringify({ name: "docnest", version: "4.5.6" }));
   assert.equal(runtime.resolveLayout({ moduleDirectory: bundle, executable, electronVersion: "39.8.10" }).version, "4.5.6");

@@ -111,7 +111,7 @@ test("activation restores and recreates only the UI when necessary", async () =>
 test("native menu contains exactly status, separators and three approved actions; Open App focuses", async () => {
   const h = harness(); await h.lifecycle.start();
   const menu = await h.lifecycle.getMenuBar().refresh();
-  assert.deepEqual(menu.map((item) => item.label ?? item.type), ["DocNest — Connected", "separator", "Sync All", "Open App", "separator", "Quit"]);
+  assert.deepEqual(menu.map((item) => item.label ?? item.type), ["SettDoc — Connected", "separator", "Sync All", "Open App", "separator", "Quit"]);
   assert.equal(menu[0].enabled, false); assert.equal(menu[2].enabled, true);
   h.windows[0].hide(); menu[3].click(); assert.equal(h.windows[0].visible, true);
   assert.equal(h.calls.at(-1)[0], "focus"); assert.equal(h.windows.length, 1);
@@ -145,7 +145,7 @@ for (const [name, change, expected] of [
   ["background", (h) => { h.coordinator.running = false; }, "Unable to Start"],
 ]) test(`native status refresh reflects ${name}`, async () => {
   const h = harness(); await h.lifecycle.start(); change(h);
-  assert.equal((await h.lifecycle.getMenuBar().refresh())[0].label, `DocNest — ${expected}`);
+  assert.equal((await h.lifecycle.getMenuBar().refresh())[0].label, `SettDoc — ${expected}`);
 });
 test("status precedence does not invent connectivity or treat pause as a manual sync prohibition", () => {
   const input = { running: true, settings: { connection: { status: "connected" }, globallyPaused: true }, storage: true, syncing: true };
@@ -203,7 +203,7 @@ test("login launch initializes services/menu without showing/focusing a window",
 });
 test("login launch with unavailable background preserves the recovery window", async () => {
   const h = harness({ login: true, startFails: true }); await h.lifecycle.start();
-  assert.equal(h.windows[0].visible, true); assert.equal((await h.lifecycle.getMenuBar().refresh())[0].label, "DocNest — Unable to Start");
+  assert.equal(h.windows[0].visible, true); assert.equal((await h.lifecycle.getMenuBar().refresh())[0].label, "SettDoc — Unable to Start");
 });
 test("lifecycle IPC accepts only the owning main renderer and exact approved commands", async () => {
   const h = harness(); await h.lifecycle.start(); h.lifecycle.requestQuit();
@@ -246,7 +246,7 @@ test("QA lifecycle leaves native login-item preferences alone and uses the built
   h.app.setLoginItemSettings = () => assert.fail("QA must not modify production login-item preferences");
   await h.lifecycle.start();
   assert.equal(h.windows[0].visible, true);
-  assert.equal(h.windows[0].config.title, "DocNest QA — isolated profile");
+  assert.equal(h.windows[0].config.title, "SettDoc QA — isolated profile");
   assert.ok(h.calls.some((call) => call[0] === "loadFile"));
   assert.equal(h.calls.some((call) => call[0] === "loadURL"), false);
 });

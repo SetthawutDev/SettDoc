@@ -6,7 +6,16 @@ const path = require("node:path");
 // Runs synchronously at the entry point, before service modules or the instance lock.
 // QA always gets a new empty profile; it never reuses or copies application state.
 function configureLaunchProfile({ app, argv = process.argv, temporaryDirectory = os.tmpdir() }) {
-  if (!argv.includes("--qa")) return Object.freeze({ qa: false });
+  if (!argv.includes("--qa")) {
+    // Product branding must not move existing installed profiles. Explicit
+    // --user-data-dir / inspector-selected profiles and source launches stay intact.
+    if (app.isPackaged && app.getPath("userData") === path.join(app.getPath("appData"), "SettDoc")) {
+      const legacyProfile = path.join(app.getPath("appData"), "DocNest");
+      if (app.getPath("sessionData") === path.join(app.getPath("appData"), "SettDoc")) app.setPath("sessionData", legacyProfile);
+      app.setPath("userData", legacyProfile);
+    }
+    return Object.freeze({ qa: false });
+  }
   if (app.isReady()) throw new Error("QA profile must be selected before Electron is ready.");
   const root = fs.realpathSync(fs.mkdtempSync(path.join(temporaryDirectory, "docnest-qa-")));
   fs.chmodSync(root, 0o700);

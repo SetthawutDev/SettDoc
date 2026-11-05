@@ -4,7 +4,7 @@ const electron = require("electron");
 const { app } = electron;
 const { configureLaunchProfile } = require("./launch-profile.cjs");
 const profile = configureLaunchProfile({ app });
-if (profile.qa) console.info("[DocNest QA] Verified launch profile:", JSON.stringify(profile));
+if (profile.qa) console.info("[SettDoc QA] Verified launch profile:", JSON.stringify(profile));
 const { registerAddProjectIpc } = require("./add-project-ipc.cjs");
 const { registerDashboardIpc } = require("./dashboard-ipc.cjs");
 const { registerProjectDetailsIpc } = require("./project-details-ipc.cjs");

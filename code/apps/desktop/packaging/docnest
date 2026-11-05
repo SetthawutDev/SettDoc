@@ -3,7 +3,7 @@
 # Resolve the owning bundle before starting its embedded Node runtime.
 set -eu
 fail() {
-  printf '%s\n' '[LAUNCHER_UNAVAILABLE] The installed DocNest bundle or CLI runtime is unavailable.' >&2
+  printf '%s\n' '[LAUNCHER_UNAVAILABLE] The installed SettDoc bundle or CLI runtime is unavailable.' >&2
   exit 1
 }
 

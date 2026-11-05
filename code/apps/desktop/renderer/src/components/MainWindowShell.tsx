@@ -23,7 +23,7 @@ export function MainWindowShell({
         <div className="dn-main-window-toolbar__leading">
           {navigation ? <div className="dn-main-window-toolbar__navigation">{navigation}</div> : null}
           <div className="dn-main-window-toolbar__identity">
-            <span className="dn-type-title-small">DocNest</span>
+            <span className="dn-type-title-small">SettDoc</span>
             <span aria-hidden="true" className="dn-main-window-toolbar__separator">
               /
             </span>

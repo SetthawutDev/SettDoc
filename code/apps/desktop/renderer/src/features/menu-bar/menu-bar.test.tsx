@@ -10,7 +10,7 @@ describe("UI-11 Menu Bar", () => {
   it("renders exactly the three approved actions with conventional grouping", () => {
     renderWithFoundation(<MenuBarPreview snapshot={{ status: "connected" }} onIntent={vi.fn()} />);
 
-    expect(screen.getByRole("menu", { name: "DocNest menu" })).toBeVisible();
+    expect(screen.getByRole("menu", { name: "SettDoc menu" })).toBeVisible();
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Sync All",
       "Open App",

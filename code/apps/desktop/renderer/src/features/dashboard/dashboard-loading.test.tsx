@@ -20,7 +20,7 @@ function service(getSnapshot: DashboardService["getSnapshot"]): DashboardService
 
 function expectLoading() {
   const header = screen.getByText("Dashboard").closest("header")!;
-  expect(within(header).getByText("DocNest")).toBeVisible();
+  expect(within(header).getByText("SettDoc")).toBeVisible();
   expect(within(header).getByText("Dashboard")).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent("Loading projects…");
   expect(screen.getByRole("region", { name: "Projects" })).toHaveAttribute("aria-busy", "true");

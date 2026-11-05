@@ -34,8 +34,8 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
   return (
     <DialogShell
       open
-      title="Quit DocNest?"
-      description="Closing the window keeps DocNest available. Quitting can also stop background synchronization."
+      title="Quit SettDoc?"
+      description="Closing the window keeps SettDoc available. Quitting can also stop background synchronization."
       onDismiss={isWorking || hasContinued ? undefined : onCancel}
       actions={
         !hasContinued ? (
@@ -94,7 +94,7 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
                   <h3>Continue Syncing in Background</h3>
                   <StatusBadge tone="active">Recommended</StatusBadge>
                 </header>
-                <p>Close this window after DocNest confirms background synchronization is available.</p>
+                <p>Close this window after SettDoc confirms background synchronization is available.</p>
               </div>
             </label>
             <label className="dn-quit-confirmation__choice">
@@ -111,7 +111,7 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
                   <h3>Quit and Stop Syncing</h3>
                   <StatusBadge tone="neutral">Full shutdown</StatusBadge>
                 </header>
-                <p>Stop background synchronization and quit DocNest. Local mirrored files remain intact.</p>
+                <p>Stop background synchronization and quit SettDoc. Local mirrored files remain intact.</p>
               </div>
             </label>
           </div>
@@ -126,7 +126,7 @@ export function QuitConfirmation({ snapshot, onCancel, onIntent }: QuitConfirmat
 
         {snapshot.phase === "unableToStart" ? (
           <Callout title="Unable to Start Background Syncing" tone="error">
-            DocNest has not closed. Try again, quit and stop syncing, or cancel.
+            SettDoc has not closed. Try again, quit and stop syncing, or cancel.
           </Callout>
         ) : null}
 

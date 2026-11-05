@@ -53,7 +53,7 @@ export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, 
           <span className="dn-change-storage__accessible-title">Change Main Storage</span>
         </>
       }
-      description="Choose how DocNest should use the validated new main folder."
+      description="Choose how SettDoc should use the validated new main folder."
       onDismiss={isActive ? undefined : onCancel}
       actions={
         <>
@@ -172,7 +172,7 @@ export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, 
         {snapshot.phase === "failure" ? (
           <Callout title={snapshot.recoveryRequired ? "Storage Recovery Required" : "Storage Location Was Not Changed"} tone="error">
             {snapshot.recoveryRequired
-              ? "The storage migration could not be safely reconciled. Sync remains blocked to protect your files. Check both displayed folders before restarting DocNest."
+              ? "The storage migration could not be safely reconciled. Sync remains blocked to protect your files. Check both displayed folders before restarting SettDoc."
               : "The operation could not be completed. Try again or cancel to choose another folder. The original destination remains active."}
           </Callout>
         ) : null}
@@ -189,7 +189,7 @@ export function ChangeStorage({ pending = false, feedback, snapshot, onRefresh, 
         {!isSuccess ? (
           <p className="dn-change-storage__safety">
             <span aria-hidden="true">◇</span>
-            Local modifications remain protected while DocNest coordinates active writes.
+            Local modifications remain protected while SettDoc coordinates active writes.
           </p>
         ) : null}
       </div>

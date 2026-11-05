@@ -21,7 +21,7 @@ function appFor(directory) {
 }
 
 test("normal launch performs no QA filesystem or Electron path work", () => {
-  const app = new Proxy({}, { get() { assert.fail("normal launch must not touch profile paths"); } });
+  const app = { isPackaged: false };
   assert.deepEqual(configureLaunchProfile({ app, argv: ["electron", "."], temporaryDirectory: "/nonexistent" }), { qa: false });
 });
 test("QA profile is fresh, private, canonical and isolated on every launch", t => {
@@ -162,4 +162,21 @@ test("Add Project IPC uses the injected QA credential store without constructing
   module.exports.registerAddProjectIpc({ syncCoordinator: {}, credentialStore: { readToken: async () => { reads++; throw new Error("no QA token"); } } });
   await handlers.get("docnest:add-project:perform")(null, { type: "validateRoot", notionRootUrl: "https://www.notion.so/11111111111141118111111111111111" });
   assert.equal(reads, 1);
+});
+
+test("SettDoc installed branding reuses the DocNest profile without moving existing files", t => {
+  const directory = temporary(t), original = path.join(directory, "DocNest");
+  fs.mkdirSync(original);
+  fs.writeFileSync(path.join(original, "settings.json"), JSON.stringify({ projects: [{ id: "synthetic-existing-project" }] }));
+  const copy = path.join(directory, "upgrade-copy"); fs.cpSync(original, copy, { recursive: true });
+  const paths = { appData: directory, userData: path.join(directory, "SettDoc"), sessionData: path.join(directory, "SettDoc") };
+  const app = { isPackaged: true, getPath: name => paths[name], setPath: (name, value) => { paths[name] = value; } };
+  configureLaunchProfile({ app, argv: [] });
+  assert.equal(paths.userData, original);
+  assert.equal(paths.sessionData, original);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(paths.userData, "settings.json"))).projects[0].id, "synthetic-existing-project");
+  assert.deepEqual(fs.readFileSync(path.join(original, "settings.json")), fs.readFileSync(path.join(copy, "settings.json")));
+  paths.userData = copy;
+  configureLaunchProfile({ app, argv: [] });
+  assert.equal(paths.userData, copy, "explicit disposable profile is preserved");
 });

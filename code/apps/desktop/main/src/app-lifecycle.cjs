@@ -16,7 +16,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
   let pendingQuit = false;
   let readyForUI = false;
   let shutdown;
-  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, isPackaged: app.isPackaged, platform, ...(qaMode ? { title: "DocNest QA — isolated profile", rendererUrl: null } : {}), canClose: () => confirmedQuit });
+  const windows = createMainWindowOwner({ BrowserWindow, nativeTheme: electron.nativeTheme, isPackaged: app.isPackaged, platform, ...(qaMode ? { title: "SettDoc QA — isolated profile", rendererUrl: null } : {}), canClose: () => confirmedQuit });
   function publish(next) {
     snapshot = next;
     const window = windows.get();
@@ -100,7 +100,7 @@ function installApplicationLifecycle({ electron, initializeServices, platform = 
         repository: services.repository, openApp, requestQuit });
       try { menuBar.create(); await menuBar.refresh(); } catch { /* Keep the visible recovery surface. */ }
       Menu.setApplicationMenu(Menu.buildFromTemplate([
-        { label: "DocNest", submenu: [{ label: "Quit DocNest", accelerator: "CommandOrControl+Q", click: requestQuit }] },
+        { label: "SettDoc", submenu: [{ label: "Quit SettDoc", accelerator: "CommandOrControl+Q", click: requestQuit }] },
         { role: "editMenu" }, { role: "windowMenu" },
       ]));
       readyForUI = true;

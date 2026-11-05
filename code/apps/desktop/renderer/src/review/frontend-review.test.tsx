@@ -19,7 +19,7 @@ describe("development frontend review harness", () => {
 
     expect(screen.queryByRole("option", { name: /UI-06/ })).not.toBeInTheDocument();
     await user.selectOptions(surfaceSelect, "UI-11");
-    expect(await screen.findByRole("menu", { name: "DocNest menu" })).toBeVisible();
+    expect(await screen.findByRole("menu", { name: "SettDoc menu" })).toBeVisible();
   });
 
   it("uses real mock behavior and reports frontend-owned actions", async () => {
