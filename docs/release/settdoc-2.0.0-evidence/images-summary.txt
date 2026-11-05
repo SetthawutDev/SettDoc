@@ -1,0 +1,14 @@
+--validated:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper (GPU).app
+--prepared:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper (Plugin).app
+--validated:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper (Plugin).app
+--prepared:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper (Renderer).app
+--validated:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper (Renderer).app
+--prepared:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper.app
+--validated:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/SettDoc Helper.app
+--prepared:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.
+--validated:/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.
+/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app: valid on disk
+/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app: satisfies its Designated Requirement
+/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Resources/native/docnest-safe-filesystem: valid on disk
+/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/settdoc-image-Y3b69b/SettDoc.app/Contents/Resources/native/docnest-safe-filesystem: satisfies its Designated Requirement
+PASS mounted x64 installer: SettDoc.app, both CLI launchers, runtime, helper and signatures

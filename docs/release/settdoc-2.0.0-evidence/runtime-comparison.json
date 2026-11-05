@@ -1,0 +1,14 @@
+[
+  {
+    "arch": "arm64",
+    "runtimeFiles": 86,
+    "onlyRuntimeChange": "package.json version 1.0.3 -> 2.0.0",
+    "launchersIdentical": true
+  },
+  {
+    "arch": "x64",
+    "runtimeFiles": 86,
+    "onlyRuntimeChange": "package.json version 1.0.3 -> 2.0.0",
+    "launchersIdentical": true
+  }
+]

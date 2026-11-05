@@ -1,0 +1,14 @@
+# Subtest: a destination name beginning with dots still uses the narrow shared filesystem root
+ok 1600 - a destination name beginning with dots still uses the narrow shared filesystem root
+  ---
+  duration_ms: 101.910333
+  ...
+1..1600
+# tests 1613
+# suites 0
+# pass 1603
+# fail 0
+# cancelled 0
+# skipped 10
+# todo 0
+# duration_ms 305513.080209

@@ -1,0 +1,12 @@
+
+> @docnest/renderer@2.0.0 test:run
+> DEBUG_PRINT_LIMIT=3000 vitest run
+
+
+ RUN  v4.1.11 /Users/setthawut/Projects/SettDoc/code/apps/desktop/renderer
+
+
+ Test Files  53 passed (53)
+      Tests  583 passed (583)
+   Start at  21:56:53
+   Duration  25.49s (transform 5.31s, setup 19.51s, import 15.36s, tests 73.85s, environment 58.61s)

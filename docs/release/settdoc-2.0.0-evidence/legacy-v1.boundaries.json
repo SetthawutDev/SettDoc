@@ -1,0 +1,22 @@
+{
+  "paths": {
+    "userData": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-AGGERK/legacy-v1/profile",
+    "sessionData": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-AGGERK/legacy-v1/session",
+    "logs": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-AGGERK/legacy-v1/logs",
+    "crashDumps": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-AGGERK/legacy-v1/crashes"
+  },
+  "boundary": {
+    "keychainCommands": [],
+    "loginWrites": 0,
+    "requests": [
+      "https://api.github.com/repos/SetthawutDev/SettDoc-Releases/releases/latest"
+    ]
+  },
+  "updates": {
+    "status": "upToDate",
+    "currentVersion": "2.0.0",
+    "availableVersion": "1.0.0",
+    "releaseUrl": "https://github.com/SetthawutDev/SettDoc-Releases/releases/tag/v1.0.0",
+    "downloadAvailable": false
+  }
+}

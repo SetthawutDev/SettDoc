@@ -1,0 +1,68 @@
+{
+  "application": "/Users/setthawut/Projects/SettDoc/code/apps/desktop/release/mac/SettDoc.app",
+  "results": [
+    {
+      "profile": "fresh",
+      "result": "PASS",
+      "startup": {
+        "packaged": true,
+        "version": "2.0.0",
+        "state": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-f6n84U/fresh/profile",
+        "url": "file:///Users/setthawut/Projects/SettDoc/code/apps/desktop/release/mac/SettDoc.app/Contents/Resources/app/apps/desktop/renderer/dist/index.html",
+        "isolation": true,
+        "sandbox": true,
+        "nodeIntegration": false,
+        "renderer": {
+          "preload": true,
+          "node": "undefined",
+          "shell": true
+        }
+      },
+      "updates": true
+    },
+    {
+      "profile": "canonical-v1",
+      "settingsBytesPreserved": true,
+      "mirrorBytesPreserved": true,
+      "result": "PASS",
+      "startup": {
+        "packaged": true,
+        "version": "2.0.0",
+        "state": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-f6n84U/canonical-v1/profile",
+        "url": "file:///Users/setthawut/Projects/SettDoc/code/apps/desktop/release/mac/SettDoc.app/Contents/Resources/app/apps/desktop/renderer/dist/index.html",
+        "isolation": true,
+        "sandbox": true,
+        "nodeIntegration": false,
+        "renderer": {
+          "preload": true,
+          "node": "undefined",
+          "shell": true
+        }
+      },
+      "updates": true
+    },
+    {
+      "profile": "legacy-v1",
+      "settingsBytesPreserved": true,
+      "mirrorBytesPreserved": true,
+      "result": "PASS",
+      "startup": {
+        "packaged": true,
+        "version": "2.0.0",
+        "state": "/private/var/folders/wz/1v8sbp7n3nd1lj453w0rmsk40000gn/T/docnest-v102-startups-f6n84U/legacy-v1/profile",
+        "url": "file:///Users/setthawut/Projects/SettDoc/code/apps/desktop/release/mac/SettDoc.app/Contents/Resources/app/apps/desktop/renderer/dist/index.html",
+        "isolation": true,
+        "sandbox": true,
+        "nodeIntegration": false,
+        "renderer": {
+          "preload": true,
+          "node": "undefined",
+          "shell": true
+        }
+      },
+      "updates": true
+    }
+  ],
+  "realKeychainAccess": false,
+  "liveNotionRequests": 0
+}

@@ -1,0 +1,4 @@
+PASS packaged Dashboard, Settings/version, preload, isolated external state and normal quit; CLI query coexists with running desktop without extra windows or settings writes
+PASS packaged Dashboard, Settings/version, preload, isolated external state and normal quit; CLI query coexists with running desktop without extra windows or settings writes
+PASS packaged Dashboard, Settings/version, preload, isolated external state and normal quit; CLI query coexists with running desktop without extra windows or settings writes
+PASS packaged fresh, canonical V1 and retained legacy V1 startup; Settings/Updates 2.0.0, CLI coexistence and normal quit; settings and all mirror bytes preserved.

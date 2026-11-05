@@ -1,0 +1,12 @@
+[
+  {
+    "name": "SettDoc-2.0.0-arm64-local.dmg",
+    "size": 110081224,
+    "sha256": "e4c62cf4c982849403353f17a0db2d17be071440b50973f6e66376d246926d39"
+  },
+  {
+    "name": "SettDoc-2.0.0-x64-local.dmg",
+    "size": 117265721,
+    "sha256": "b9305c10227d6c46568cee9ee39919cb6103591ea62185bafa60f7ee8aaaa29f"
+  }
+]

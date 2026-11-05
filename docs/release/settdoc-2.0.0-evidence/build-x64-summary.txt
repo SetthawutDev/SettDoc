@@ -1,0 +1,14 @@
+  • searching for node modules  pm=npm searchDir=/Users/setthawut/Projects/SettDoc/code/apps/desktop
+  • searching for node modules  pm=traversal searchDir=/Users/setthawut/Projects/SettDoc/code/apps/desktop/package-stage
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  searchDir=/Users/setthawut/Projects/SettDoc/code/apps/desktop/package-stage attempt=0
+  • searching for node modules  pm=traversal searchDir=/Users/setthawut/Projects/SettDoc/code/apps/desktop
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules returned while searching directories  searchDirectories=["package-stage",""]
+  • default Electron icon is used  reason=application icon is not set
+  • asar usage is disabled — this is strongly not recommended  solution=enable asar and use asarUnpack to unpack files that must be externally available
+  • signing additional user-defined binaries for arch  binaries=["/Users/setthawut/Projects/SettDoc/code/apps/desktop/release/mac/SettDoc.app/Contents/Resources/native/docnest-safe-filesystem"] arch=x64
+  • signing         file=release/mac/SettDoc.app platform=darwin type=distribution identityName=- identityHash=none provisioningProfile=none
+  • skipped macOS notarization  reason=`notarize` options were set explicitly `false`
+  • building        target=DMG arch=x64 file=release/SettDoc-2.0.0-x64-local.dmg
+  • building block map  blockMapFile=release/SettDoc-2.0.0-x64-local.dmg.blockmap

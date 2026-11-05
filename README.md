@@ -3,9 +3,18 @@
 Repository: [SetthawutDev/SettDoc](https://github.com/SetthawutDev/SettDoc)
 
 SettDoc (formerly DocNest) is a macOS application that mirrors Notion projects
-into local Markdown directories. Version 1.0.3 uses SettDoc branding while keeping
+into local Markdown directories. Version 2.0.0 is the official major rebranding milestone, with the same application
+behavior as v1.0.3. It keeps
 the existing application identifier, DocNest profile directory and Keychain service.
 No profile migration is required. Existing local mirror paths remain unchanged.
+
+## Download v2.0.0
+
+- [Apple Silicon (ARM64)](https://github.com/SetthawutDev/SettDoc-Releases/releases/download/v2.0.0/SettDoc-2.0.0-arm64-local.dmg)
+- [Intel (x64)](https://github.com/SetthawutDev/SettDoc-Releases/releases/download/v2.0.0/SettDoc-2.0.0-x64-local.dmg)
+- [Release notes and SHA-256 checksums](https://github.com/SetthawutDev/SettDoc-Releases/releases/tag/v2.0.0)
+
+macOS 15.0 or newer. Builds retain the existing ad hoc signing and are not notarized.
 
 ## Development checkout
 
@@ -38,7 +47,7 @@ npm --prefix code/apps/desktop run verify:package -- arm64
 npm --prefix code/apps/desktop run smoke:package -- arm64
 ```
 
-Artifacts use `SettDoc-1.0.3-<arch>-local.dmg` and contain `SettDoc.app`.
+Artifacts use `SettDoc-2.0.0-<arch>-local.dmg` and contain `SettDoc.app`.
 The bundle provides `Contents/Resources/bin/settdoc` as the preferred CLI and
 `Contents/Resources/bin/docnest` for existing integrations. Both accept the same
 arguments; pass `--state-dir` explicitly. Internal helper names remain unchanged.
