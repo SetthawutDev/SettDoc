@@ -62,14 +62,14 @@ function createNativeMenuBar({ Tray, Menu, nativeImage, coordinator, repository,
     catch { current = { status: "unableToStart", enabled: false }; }
     if (!available()) return null;
     menu = Menu.buildFromTemplate([
-      { label: `DocNest — ${STATUS_LABELS[current.status]}`, enabled: false },
+      { label: `SettDoc — ${STATUS_LABELS[current.status]}`, enabled: false },
       { type: "separator" },
       { label: "Sync All", enabled: current.enabled, click: () => { void syncAll(); } },
       { label: "Open App", click: openApp },
       { type: "separator" },
       { label: "Quit", click: requestQuit },
     ]);
-    tray.setToolTip(`DocNest — ${STATUS_LABELS[current.status]}`);
+    tray.setToolTip(`SettDoc — ${STATUS_LABELS[current.status]}`);
     return menu;
   }
   const available = () => Boolean(tray && !tray.isDestroyed() && !destroyed);

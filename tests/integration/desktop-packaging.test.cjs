@@ -23,7 +23,7 @@ test("production stage is generated from source and contains closed runtime depe
 test("preview configuration uses stable identity, version and external helper", () => {
   for (const arch of ["arm64", "x64"]) {
     const config = builderConfiguration(arch);
-    assert.equal(config.appId, "io.github.setthawutdev.docnest"); assert.equal(config.productName, "DocNest");
+    assert.equal(config.appId, "io.github.setthawutdev.docnest"); assert.equal(config.productName, "SettDoc");
     assert.ok(config.artifactName.includes(require("../../code/apps/desktop/package.json").version));
     assert.ok(config.extraResources[0].from.includes(`/native/${arch}/`));
     assert.equal(config.extraResources[0].to, "native/docnest-safe-filesystem");
@@ -53,9 +53,9 @@ test("bundle verification rejects missing seals and tampered resources or native
   await fs.mkdir(path.join(resources, "native"), { recursive: true });
   await fs.writeFile(path.join(app, "Contents/Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
     <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.github.setthawutdev.docnest.signature-fixture</string>
-    <key>CFBundleExecutable</key><string>DocNest</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`);
+    <key>CFBundleExecutable</key><string>SettDoc</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`);
   const original = await buildHelper(process.arch), helper = path.join(resources, "native/docnest-safe-filesystem");
-  await fs.copyFile(original, path.join(app, "Contents/MacOS/DocNest"));
+  await fs.copyFile(original, path.join(app, "Contents/MacOS/SettDoc"));
   await fs.copyFile(original, helper);
   const resource = path.join(resources, "fixture.txt");
   await fs.writeFile(resource, "preserved resource\n");

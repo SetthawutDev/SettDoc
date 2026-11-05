@@ -15,7 +15,7 @@ describe("Software update results", () => {
   ])("renders %s without inventing successful checks", (status, label) => {
     renderWithFoundation(<Settings snapshot={{ ...settingsMockSnapshot, updates: {
       status, currentVersion: "1.0.1", ...(status === "available" ? { availableVersion: "1.0.2", downloadAvailable: true,
-        releaseUrl: "https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.2" } : {}),
+        releaseUrl: "https://github.com/SetthawutDev/SettDoc/releases/tag/v1.0.2" } : {}),
     } }} onBack={vi.fn()} onIntent={vi.fn()} />);
     expect(screen.getByText(label)).toBeVisible();
     expect(screen.getByText("1.0.1")).toBeVisible();
@@ -42,7 +42,7 @@ describe("Software update results", () => {
     let finish!: (snapshot: DocNestDesktopSettingsSnapshot) => void;
     const unsubscribe = vi.fn();
     const updated: DocNestDesktopSettingsSnapshot = { ...initial, updates: { status: "available", currentVersion: "1.0.1",
-      availableVersion: "1.0.2", downloadAvailable: true, releaseUrl: "https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v1.0.2" } };
+      availableVersion: "1.0.2", downloadAvailable: true, releaseUrl: "https://github.com/SetthawutDev/SettDoc/releases/tag/v1.0.2" } };
     const api = {
       getSnapshot: vi.fn(async () => initial),
       perform: vi.fn((command: DocNestDesktopSettingsCommand) => command.type === "checkForUpdates"

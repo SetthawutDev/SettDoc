@@ -24,7 +24,7 @@ const failureCopy: Record<
   },
   duplicate: {
     title: "Project Already Added",
-    message: "This Notion page is already configured as a DocNest project.",
+    message: "This Notion page is already configured as a SettDoc project.",
   },
 };
 
@@ -121,7 +121,7 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false, 
               </Button>
             }
           >
-            Connect DocNest to Notion before adding a project.
+            Connect SettDoc to Notion before adding a project.
           </Callout>
         ) : null}
 
@@ -143,7 +143,7 @@ export function AddProject({ onCancel, onIntent, snapshot, registering = false, 
               </Button>
             }
           >
-            Select one writable main folder for all DocNest projects.
+            Select one writable main folder for all SettDoc projects.
           </Callout>
         ) : null}
 

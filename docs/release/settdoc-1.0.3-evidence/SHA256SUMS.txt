@@ -1,0 +1,2 @@
+d23c2ae25b6c96f6c61cb9761be24fcc3edab625d0c0fc539d3e9e969d223f8b  SettDoc-1.0.3-arm64-local.dmg
+5989da3a484abe4cabfe621394b878790133ed35d3ea57873f674ea7e07c63d3  SettDoc-1.0.3-x64-local.dmg

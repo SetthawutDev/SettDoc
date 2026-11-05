@@ -29,8 +29,8 @@ async function prepareStage() {
   await fs.rm(stage, { recursive: true, force: true });
   await fs.mkdir(stage, { recursive: true });
   await fs.writeFile(path.join(stage, "package.json"), JSON.stringify({
-    name: "docnest", productName: "DocNest", version: metadata.version,
-    description: "DocNest — one-way Notion to local Markdown synchronization",
+    name: "docnest", productName: "SettDoc", version: metadata.version,
+    description: "SettDoc — one-way Notion to local Markdown synchronization",
     private: true, main: "apps/desktop/main/src/main.cjs",
   }, null, 2) + "\n");
   for (const area of ["main/src", "preload/src"]) {
@@ -61,18 +61,19 @@ async function buildHelper(arch) {
 function builderConfiguration(arch) {
   targetArchitecture(arch);
   return {
-    appId: applicationId, productName: "DocNest", asar: false,
+    appId: applicationId, productName: "SettDoc", asar: false,
     directories: { app: stage, output: path.join(desktop, "release") },
     files: ["package.json", "apps/cli/src/*.cjs", "apps/desktop/main/**/*", "apps/desktop/preload/**/*", "apps/desktop/renderer/dist/**/*", "packages/*/src/*.cjs"],
     extraResources: [{ from: path.join(desktop, "build/native", arch, "docnest-safe-filesystem"), to: "native/docnest-safe-filesystem" },
-      { from: path.join(__dirname, "docnest"), to: "bin/docnest" }],
+      { from: path.join(__dirname, "docnest"), to: "bin/docnest" },
+      { from: path.join(__dirname, "docnest"), to: "bin/settdoc" }],
     // Check the final copied runtime before signing or creating distributable artifacts.
     afterPack: async (context) => {
-      const application = path.join(context.appOutDir, "DocNest.app"), verifier = require("./verify.cjs");
+      const application = path.join(context.appOutDir, "SettDoc.app"), verifier = require("./verify.cjs");
       await verifier.verifyTree(path.join(application, "Contents/Resources/app"));
       await verifier.verifyCliResources(application, arch);
     },
-    artifactName: `DocNest-${metadata.version}-${arch}-local.\${ext}`,
+    artifactName: `SettDoc-${metadata.version}-${arch}-local.\${ext}`,
     npmRebuild: false, publish: null,
     // Seal the final bundle and nested code without claiming Developer ID trust.
     mac: { category: "public.app-category.productivity", identity: "-", strictVerify: true, notarize: false,

@@ -18,7 +18,7 @@ before(async () => {
   assert.ok(path.isAbsolute(application), "DOCNEST_PACKAGED_APP must name an absolute real artifact");
   await fs.access(path.join(application, "Contents/Frameworks/Electron Framework.framework/Electron Framework"));
   temporary = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-installed-cli-")));
-  app = path.join(temporary, "Moved DocNest 文 ' $;.app");
+  app = path.join(temporary, "Moved SettDoc 文 ' $;.app");
   await fs.cp(application, app, { recursive: true, verbatimSymlinks: true });
   launcher = path.join(app, "Contents/Resources/bin/docnest");
   helper = path.join(app, "Contents/Resources/native/docnest-safe-filesystem");
@@ -118,7 +118,7 @@ installed("actual launcher preserves commands and native entry paths under combi
     assert.equal(Buffer.concat([result.stdout, result.stderr]).includes(Buffer.from(credential)), false);
     assert.deepEqual(await inventory(f.root), before); return result;
   }
-  for (const args of [[], ["--help"], ["projects", "--help"]]) assert.match((await checked(launcher, args)).stdout.toString(), /docnest/);
+  for (const args of [[], ["--help"], ["projects", "--help"]]) assert.match((await checked(launcher, args)).stdout.toString(), /settdoc/);
   assert.equal((await checked(launcher, ["--version"])).stdout.toString(), require("../../code/apps/desktop/package.json").version + "\n");
   const explicit = ["--state-dir", f.state];
   const projects = json(await checked(launcher, [...explicit, "projects", "--json"]));
@@ -147,7 +147,7 @@ installed("actual moved bundle: help/version without profile/helper and no syste
     for (const args of [[], ["--help"], ["projects", "--help"], ["page", "--help"], ["search", "--help"], ["--version"]]) {
       const result = await invoke(launcher, args); assert.equal(result.code, 0, result.stderr.toString()); assert.equal(result.stderr.length, 0, result.stderr.toString());
       if (args[0] === "--version") assert.equal(result.stdout.toString(), require("../../code/apps/desktop/package.json").version + "\n");
-      else assert.match(result.stdout.toString(), /docnest/);
+      else assert.match(result.stdout.toString(), /settdoc/);
     }
   } finally { await fs.rename(saved, helper); }
 });

@@ -1,7 +1,7 @@
 "use strict";
 
-const RELEASE_ROOT = "https://github.com/SetthawutDev/DocNest-Releases/releases";
-const API_URL = "https://api.github.com/repos/SetthawutDev/DocNest-Releases/releases/latest";
+const RELEASE_ROOT = "https://github.com/SetthawutDev/SettDoc-Releases/releases";
+const API_URL = "https://api.github.com/repos/SetthawutDev/SettDoc-Releases/releases/latest";
 const PERIOD = 6 * 60 * 60 * 1000;
 const COOLDOWN = 60 * 1000;
 
@@ -41,7 +41,7 @@ function validateReleaseUrl(url, tag) {
 function compatibleAsset(asset, tag, version) {
   return asset && asset.state === "uploaded" && Number.isSafeInteger(asset.size) && asset.size > 0
     && typeof asset.name === "string"
-    && new RegExp(`^DocNest-${version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-arm64(?:-local)?\\.dmg$`).test(asset.name)
+    && new RegExp(`^SettDoc-${version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-arm64(?:-local)?\\.dmg$`).test(asset.name)
     && asset.browser_download_url === `${RELEASE_ROOT}/download/${encodeURIComponent(tag)}/${encodeURIComponent(asset.name)}`;
 }
 
@@ -66,7 +66,7 @@ function createUpdateChecker({ currentVersion, platform = process.platform, arch
       try {
         const request = (async () => {
           const response = await fetch(API_URL, { signal: controller.signal, redirect: "error", headers: {
-            Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "DocNest-update-check",
+            Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "SettDoc-update-check",
           } });
           if (response.status === 403 || response.status === 429) {
             const retry = Number(response.headers.get("retry-after"));

@@ -50,7 +50,7 @@ describe("UI-07 Remove Project", () => {
       <RemoveProject snapshot={snapshot} onCancel={vi.fn()} onIntent={onIntent} />,
     );
 
-    await user.click(screen.getByText(/Delete files managed by DocNest/));
+    await user.click(screen.getByText(/Delete files managed by SettDoc/));
     expect(screen.getByRole("radio", { name: "Delete Local Files" })).toBeChecked();
     expect(onIntent).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Delete Local Files" })).toHaveAttribute(

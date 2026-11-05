@@ -14,7 +14,7 @@ const statusPresentation: Record<
   offline: { label: "Offline", detail: "Waiting for a connection", tone: "attention" },
   storageUnavailable: { label: "Storage Unavailable", detail: "Local storage needs attention", tone: "error" },
   disconnected: { label: "Disconnected", detail: "Connection needs attention", tone: "error" },
-  unableToStart: { label: "Unable to Start", detail: "DocNest could not start", tone: "error" },
+  unableToStart: { label: "Unable to Start", detail: "SettDoc could not start", tone: "error" },
 };
 
 export function getMenuBarPresentation(snapshot: MenuBarSnapshot): MenuBarPresentation {

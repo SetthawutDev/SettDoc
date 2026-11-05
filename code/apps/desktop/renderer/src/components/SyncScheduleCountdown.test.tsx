@@ -66,7 +66,7 @@ describe("Automatic Sync Countdown", () => {
     expect(within(toolbar).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
       "Schedule Unavailable", "Add Project", "Sync All", "Settings",
     ]);
-    expect(toolbar).toHaveTextContent("DocNest/Dashboard");
+    expect(toolbar).toHaveTextContent("SettDoc/Dashboard");
   });
 
   it("refreshes on Dashboard changes, focus and polling; failed reads clear stale schedules", async () => {

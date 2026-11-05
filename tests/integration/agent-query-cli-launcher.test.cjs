@@ -19,8 +19,8 @@ async function fixture(t) {
   await fs.mkdir(path.join(contents, "MacOS"));
   await fs.copyFile(source, launcher); await fs.chmod(launcher, 0o755);
   await fs.writeFile(entry, "synthetic script operand");
-  await fs.writeFile(path.join(contents, "Info.plist"), '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>DocNest Runtime</string></dict></plist>');
-  const executable = path.join(contents, "MacOS/DocNest Runtime");
+  await fs.writeFile(path.join(contents, "Info.plist"), '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>SettDoc Runtime</string></dict></plist>');
+  const executable = path.join(contents, "MacOS/SettDoc Runtime");
   await fs.writeFile(executable, `#!/bin/sh
 [ "$ELECTRON_RUN_AS_NODE" = 1 ] && [ "$NODE_DISABLE_COMPILE_CACHE" = 1 ] || exit 90
 for name in NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS NODE_DEBUG NODE_DEBUG_NATIVE ELECTRON_LOG_FILE ELECTRON_ENABLE_LOGGING; do
@@ -100,7 +100,7 @@ test("hostile startup cannot execute before an invalid bundle diagnostic", async
   const copied = path.join(f.root, "standalone docnest"); await fs.copyFile(source, copied); await fs.chmod(copied, 0o755);
   const before = await inventory(f.root), result = await f.invoke(copied, ["projects", "--json"], combined);
   assert.equal(result.code, 1); assert.equal(result.stdout.length, 0);
-  assert.equal(result.stderr.toString(), "[LAUNCHER_UNAVAILABLE] The installed DocNest bundle or CLI runtime is unavailable.\n");
+  assert.equal(result.stderr.toString(), "[LAUNCHER_UNAVAILABLE] The installed SettDoc bundle or CLI runtime is unavailable.\n");
   assert.deepEqual(await inventory(f.root), before);
 });
 

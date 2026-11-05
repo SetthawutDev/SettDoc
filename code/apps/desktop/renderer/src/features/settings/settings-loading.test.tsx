@@ -21,7 +21,7 @@ describe("Settings pending reads in the regular shell", () => {
     const pending = deferred<SettingsSnapshot>();
     const onBack = vi.fn();
     const { container } = renderWithFoundation(<SettingsController service={service(() => pending.promise)} onBack={onBack} />);
-    expect(within(screen.getByRole("banner")).getByText("DocNest")).toBeVisible();
+    expect(within(screen.getByRole("banner")).getByText("SettDoc")).toBeVisible();
     expect(within(screen.getByRole("banner")).getByText("Settings")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("Reading settings…");
     expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");

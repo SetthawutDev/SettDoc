@@ -13,7 +13,7 @@ describe("UI-09 Update Approval", () => {
       <UpdateApproval snapshot={updateApprovalMockSnapshot} onIntent={vi.fn()} />,
     );
 
-    expect(screen.getByRole("dialog", { name: "DocNest Update Available" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "SettDoc Update Available" })).toBeVisible();
     expect(screen.getByText("1.4.2")).toBeVisible();
     expect(screen.getByText("1.5.0")).toBeVisible();
     expect(screen.getByRole("button", { name: "Install Update" })).toBeVisible();

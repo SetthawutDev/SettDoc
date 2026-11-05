@@ -13,15 +13,15 @@ export function MenuBarPreview({ snapshot, onIntent }: MenuBarPreviewProps) {
   return (
     <div className="dn-menu-bar-preview" data-theme="dark">
       <header className="dn-menu-bar-preview__system-bar" aria-hidden="true">
-        <span>DocNest</span>
-        <span className="dn-menu-bar-preview__trigger">▣ DocNest</span>
+        <span>SettDoc</span>
+        <span className="dn-menu-bar-preview__trigger">▣ SettDoc</span>
       </header>
       <div className="dn-menu-bar-preview__anchor">
-        <div className="dn-menu-bar" role="menu" aria-label="DocNest menu">
+        <div className="dn-menu-bar" role="menu" aria-label="SettDoc menu">
           <div className="dn-menu-bar__status dn-page-reveal" data-tone={presentation.status.tone}>
             <div className="dn-menu-bar__brand">
               <span className="dn-menu-bar__icon" aria-hidden="true">▤</span>
-              <strong>DocNest</strong>
+              <strong>SettDoc</strong>
               <span className="dn-menu-bar__badge">
                 <i aria-hidden="true" /> {presentation.status.label}
               </span>

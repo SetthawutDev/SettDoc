@@ -1,0 +1,8 @@
+{
+  "base": "a30a5e4232e69756394a88db7111c88a18a351cb",
+  "branch": "stabilization/docnest-v2",
+  "origin": "https://github.com/SetthawutDev/SettDoc.git",
+  "version": "1.0.3",
+  "publication": "Owner authorized source push and publication to SettDoc-Releases; final verification recorded separately after publication.",
+  "releaseRepository": "https://github.com/SetthawutDev/SettDoc-Releases"
+}

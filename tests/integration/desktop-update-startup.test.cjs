@@ -34,7 +34,7 @@ test("application startup wires the installed version, starts checking without a
   await started;
   assert.equal(checkerOptions.currentVersion, "7.8.9+installed");
   assert.equal(registeredChecker, checker); assert.equal(checker.starts, 1); assert.equal(opened.length, 0);
-  await checkerOptions.openExternal("https://github.com/SetthawutDev/DocNest-Releases/releases/tag/v8.0.0");
+  await checkerOptions.openExternal("https://github.com/SetthawutDev/SettDoc-Releases/releases/tag/v8.0.0");
   assert.equal(opened.length, 1);
   quitCallbacks.get("will-quit")(); assert.equal(checker.stops, 1);
 });

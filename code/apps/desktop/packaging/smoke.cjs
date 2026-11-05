@@ -13,7 +13,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function smoke(arch = process.arch, options = {}) {
   const application = options.application ?? await verify(arch, false);
   const expectedVersion = options.expectedVersion ?? require("../package.json").version;
-  const executable = path.join(application, "Contents/MacOS/DocNest");
+  const executable = path.join(application, "Contents/MacOS/SettDoc");
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-package-launch-"));
   const profile = options.profile ?? path.join(temporary, "profile");
   // Synthetic empty state lets the installed CLI query the live desktop profile.
@@ -62,10 +62,10 @@ async function smoke(arch = process.arch, options = {}) {
     const frame = (await Promise.race([pause, delay(10000).then(() => { throw new Error("Startup did not pause"); })])).callFrames[0].callFrameId;
     const setup = await call("Debugger.evaluateOnCallFrame", { callFrameId: frame,
       expression: `(() => { const app = require('electron').app;
-        const defaultProfileMatches = app.getPath('userData') === require('node:path').join(app.getPath('appData'), 'DocNest');
+        const defaultProfileMatches = app.getPath('userData') === require('node:path').join(app.getPath('appData'), 'SettDoc');
         app.setPath('userData', ${JSON.stringify(profile)}); return defaultProfileMatches; })()` });
     assert.ok(!setup.exceptionDetails, "Isolated profile configured before app startup");
-    assert.equal(setup.result.value, true, "Packaged default profile remains appData/DocNest");
+    assert.equal(setup.result.value, true, "Initial Electron profile follows SettDoc metadata");
     await call("Debugger.resume");
     async function evaluate(expression) {
       // Poll retained state rather than asking the inspector to await a cross-
@@ -99,6 +99,8 @@ async function smoke(arch = process.arch, options = {}) {
       const renderer = await window.webContents.executeJavaScript("({preload: typeof window.docnest?.settings?.getSnapshot === 'function', node: typeof require, shell: document.getElementById('root').children.length > 0})");
       return {packaged:app.isPackaged, version:app.getVersion(), state:app.getPath('userData'), url:window.webContents.getURL(), isolation:preferences.contextIsolation, sandbox:preferences.sandbox, nodeIntegration:preferences.nodeIntegration, renderer};
     })()`);
+    assert.equal(await evaluate("process.mainModule.require('electron').app.getName()"), "SettDoc");
+    assert.equal(await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows()[0].getTitle()"), "SettDoc");
     assert.equal(result.packaged, true); assert.equal(result.version, expectedVersion);
     assert.equal(result.state, profile);
     assert.ok(result.url.includes("/Contents/Resources/app/apps/desktop/renderer/dist/index.html"));
@@ -118,7 +120,7 @@ async function smoke(arch = process.arch, options = {}) {
     await waitForRenderer(`Array.from(document.querySelectorAll('dt')).some(node => node.textContent === 'Current version' && node.nextElementSibling?.textContent === ${JSON.stringify(expectedVersion)})`, "Settings and application version");
     const settingsBefore = await fs.readFile(path.join(profile, "settings.json"));
     const windowsBefore = await evaluate("process.mainModule.require('electron').BrowserWindow.getAllWindows().map(window => window.id)");
-    const query = spawnSync(path.join(application, "Contents/Resources/bin/docnest"), ["--state-dir", profile, "projects", "--json"], { env, cwd: temporary, timeout: 30000, killSignal: "SIGKILL" });
+    const query = spawnSync(path.join(application, "Contents/Resources/bin/settdoc"), ["--state-dir", profile, "projects", "--json"], { env, cwd: temporary, timeout: 30000, killSignal: "SIGKILL" });
     assert.ifError(query.error); assert.equal(query.status, 0, query.stderr?.toString());
     assert.equal(query.stderr.length, 0, query.stderr.toString());
     const envelope = JSON.parse(query.stdout);

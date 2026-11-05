@@ -68,7 +68,7 @@ export function Settings({ pending = new Set(), feedback, onBack, onIntent, snap
       {snapshot || feedback ? <ActionFeedback feedback={feedback ?? null} /> : null}
       <header className="dn-settings-heading" role="region" aria-label="Settings preferences">
         <div><p className="dn-settings-eyebrow">Preferences</p><h1 className="dn-type-title-large">Settings</h1></div>
-        <p>Manage each part of DocNest independently.</p>
+        <p>Manage each part of SettDoc independently.</p>
       </header>
       {snapshot && loadError ? <LoadFeedback label="Settings" error retry={onRetry ?? (() => {})} /> : null}
       {snapshot ? <SettingsFields snapshot={snapshot} pending={pending} feedback={feedback} onIntent={onIntent} />
@@ -113,7 +113,7 @@ function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: O
             actions={<StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>}
           >
             <p className="dn-settings-description">
-              Connect DocNest to the Notion workspace that contains your projects.
+              Connect SettDoc to the Notion workspace that contains your projects.
             </p>
 
             {snapshot.connection.workspaceName ? (
@@ -208,7 +208,7 @@ function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: O
             actions={<StatusBadge tone={background.tone}>{background.label}</StatusBadge>}
           >
             <p className="dn-settings-description">
-              Control automatic work and whether DocNest starts when you sign in.
+              Control automatic work and whether SettDoc starts when you sign in.
             </p>
             <label className="dn-settings-checkbox">
               <input
@@ -221,7 +221,7 @@ function SettingsFields({ pending = new Set(), feedback, onIntent, snapshot }: O
               />
               <span>
                 <strong>Start at Login</strong>
-                <small>Open DocNest automatically after you sign in to this Mac.</small>
+                <small>Open SettDoc automatically after you sign in to this Mac.</small>
               </span>
             </label>
             <div className="dn-settings-action-row">

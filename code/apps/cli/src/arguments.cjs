@@ -84,9 +84,9 @@ function parseArguments(argv) {
 function helpText(command = null) {
   const usage = { projects: "projects [--json]", page: "page PAGE_ID [--project PROJECT_ID] [--path | --json]",
     search: "search QUERY [--project PROJECT_ID] [--limit N] [--json]" };
-  return `Usage: docnest [--state-dir ABSOLUTE_DIRECTORY] ${usage[command] || "COMMAND [OPTIONS]"}
+  return `Usage: settdoc [--state-dir ABSOLUTE_DIRECTORY] ${usage[command] || "COMMAND [OPTIONS]"}
 
-Read locally committed DocNest mirrors. Queries work without the desktop running.
+Read locally committed SettDoc mirrors. Queries work without the desktop running.
 
 Commands:
   projects                    List registered projects and local availability
@@ -105,10 +105,10 @@ Options:
   --version                   Show application version (standalone)
 
 Examples:
-  docnest --state-dir /absolute/existing/user-data projects --json
-  docnest --state-dir /absolute/existing/user-data page 11111111111111111111111111111111 --path
-  docnest --state-dir /absolute/existing/user-data search "release notes" --project 22222222222222222222222222222222
-  docnest --state-dir /absolute/existing/user-data search -- "-keyword"
+  settdoc --state-dir /absolute/existing/user-data projects --json
+  settdoc --state-dir /absolute/existing/user-data page 11111111111111111111111111111111 --path
+  settdoc --state-dir /absolute/existing/user-data search "release notes" --project 22222222222222222222222222222222
+  settdoc --state-dir /absolute/existing/user-data search -- "-keyword"
 
 Use full UUID page IDs and exact registered project IDs; names, URLs and prefixes
 are not identities. Options may precede or follow the command. Use --name=value

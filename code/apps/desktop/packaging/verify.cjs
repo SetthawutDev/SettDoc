@@ -21,7 +21,7 @@ async function verifyTree(tree) {
   assert.deepEqual(files, expected, "Artifact contains exactly the generated staging files");
   const metadata = JSON.parse(await fs.readFile(path.join(tree, "package.json"), "utf8"));
   assert.equal(metadata.version, require("../package.json").version);
-  assert.equal(metadata.productName, "DocNest");
+  assert.equal(metadata.productName, "SettDoc");
   assert.equal(metadata.main, "apps/desktop/main/src/main.cjs");
   for (const file of files) {
     assert.ok(/^(package\.json|apps\/cli\/src\/(arguments|main|output|runtime-context)\.cjs|apps\/desktop\/(main\/(src\/[^/]+\.cjs|assets\/MenuBarTemplate(@2x)?\.png)|preload\/src\/preload\.cjs|renderer\/dist\/(index\.html|assets\/[^/]+\.(js|css)))|packages\/[^/]+\/src\/[^/]+\.cjs)$/.test(file), `Unexpected runtime material: ${file}`);
@@ -49,7 +49,7 @@ async function verifyTree(tree) {
 async function verifyCliResources(application, arch) {
   targetArchitecture(arch);
   const resources = path.join(application, "Contents/Resources");
-  for (const [directory, expected] of [["bin", ["docnest"]], ["native", ["docnest-safe-filesystem"]]]) {
+  for (const [directory, expected] of [["bin", ["docnest", "settdoc"]], ["native", ["docnest-safe-filesystem"]]]) {
     assert.deepEqual(await filesIn(path.join(resources, directory)), expected);
   }
   const launcher = path.join(resources, "bin/docnest");
@@ -60,7 +60,7 @@ async function verifyCliResources(application, arch) {
   assert.equal((await getCurrentFuseWire(application))[FuseV1Options.RunAsNode], 49, "CLI requires enabled RunAsNode fuse");
   const plist = path.join(application, "Contents/Info.plist");
   assert.equal(execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :LSMinimumSystemVersion", plist], { encoding: "utf8" }).trim(), minimumMacOSVersion);
-  for (const executable of [path.join(application, "Contents/MacOS/DocNest"), path.join(resources, "native/docnest-safe-filesystem")]) {
+  for (const executable of [path.join(application, "Contents/MacOS/SettDoc"), path.join(resources, "native/docnest-safe-filesystem")]) {
     assert.equal(execFileSync("/usr/bin/lipo", ["-archs", executable], { encoding: "utf8" }).trim(), architectures[arch]);
   }
   const commands = execFileSync("/usr/bin/otool", ["-l", path.join(resources, "native/docnest-safe-filesystem")], { encoding: "utf8" });
@@ -98,23 +98,23 @@ async function verifySignatures(application) {
 }
 async function verify(arch = process.arch, requireDmg = true) {
   targetArchitecture(arch);
-  const app = path.join(desktop, "release", arch === "arm64" ? "mac-arm64" : "mac", "DocNest.app");
+  const app = path.join(desktop, "release", arch === "arm64" ? "mac-arm64" : "mac", "SettDoc.app");
   const resources = path.join(app, "Contents/Resources");
   await verifyTree(path.join(resources, "app"));
   await verifyCliResources(app, arch);
   const plist = path.join(app, "Contents/Info.plist");
   const readPlist = (key) => execFileSync("/usr/libexec/PlistBuddy", ["-c", `Print :${key}`, plist], { encoding: "utf8" }).trim();
   assert.equal(readPlist("CFBundleIdentifier"), applicationId);
-  assert.equal(readPlist("CFBundleName"), "DocNest");
+  assert.equal(readPlist("CFBundleName"), "SettDoc");
   assert.equal(readPlist("CFBundleShortVersionString"), require("../package.json").version);
   assert.equal(readPlist("CFBundleVersion"), require("../package.json").version);
-  for (const executable of [path.join(app, "Contents/MacOS/DocNest"), path.join(resources, "native/docnest-safe-filesystem")]) {
+  for (const executable of [path.join(app, "Contents/MacOS/SettDoc"), path.join(resources, "native/docnest-safe-filesystem")]) {
     assert.equal(execFileSync("/usr/bin/lipo", ["-archs", executable], { encoding: "utf8" }).trim(), architectures[arch]);
   }
   await verifySignatures(app);
   await smokeHelper(resources);
   if (requireDmg) {
-    const dmg = path.join(desktop, "release", `DocNest-${require("../package.json").version}-${arch}-local.dmg`);
+    const dmg = path.join(desktop, "release", `SettDoc-${require("../package.json").version}-${arch}-local.dmg`);
     await fs.access(dmg);
     execFileSync("/usr/bin/hdiutil", ["verify", dmg], { stdio: "inherit" });
   }

@@ -1,6 +1,6 @@
 {
   "name": "@docnest/desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "main": "main/src/main.cjs",
   "scripts": {

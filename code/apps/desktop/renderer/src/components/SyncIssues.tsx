@@ -18,7 +18,7 @@ export function MaintenanceAttention({ maintenance, ...actions }: RecoveryAction
     action={<RecoveryAction issue={issue} {...actions} />}>
     <p>{issue.code && issue.code !== "operation_failed" ? syncIssueRecovery(issue).description
       : maintenance.status === "pending" ? syncIssueRecovery(issue).description
-      : "DocNest couldn't check local cleanup or recovery. Check the project folder, then retry Sync."}</p>
+      : "SettDoc couldn't check local cleanup or recovery. Check the project folder, then retry Sync."}</p>
   </Callout>;
 }
 
