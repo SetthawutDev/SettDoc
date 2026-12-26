@@ -12,3 +12,32 @@ code/apps/desktop/package-stage/
 code/apps/desktop/release/
 *.dmg
 *.app/
+
+# Private local state and synchronized documents
+.docnest/
+*_notion-mirror/
+settings.json
+latest-runs.json
+sync-diagnostics.json
+storage-migration.json
+*.pem
+*.p12
+*.pfx
+*.key
+.credentials*
+
+# Internal material is archived outside the public repository
+AGENTS.md
+/agents/
+/design/
+/views/
+/scripts/run-implementation-queue.sh
+/docs/implementation/
+/docs/qa/
+/docs/release/*-evidence/
+/docs/release/*-publication/
+/docs/release/*-report.md
+/docs/release/*-installation-test.md
+/docs/release/*-legacy-settings-verification.md
+/docs/release/*-signature-investigation.md
+*gitleaks*.json

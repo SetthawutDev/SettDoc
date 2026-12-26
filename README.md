@@ -19,9 +19,9 @@ macOS 15.0 or newer. Builds retain the existing ad hoc signing and are not notar
 ## Development checkout
 
 - Local directory: `~/Projects/SettDoc`
-- Active branch: `stabilization/docnest-v2`
-- Read `AGENTS.md` and `agents/integration/AGENTS.md` before making changes.
-- Historical branches and archived documentation preserve their original names.
+- Active branch: `main`
+- Application source, tests, and user documentation are maintained in this repository.
+- Internal planning, agent instructions, QA evidence, and release provenance are kept privately.
 
 Run development commands from the checkout:
 
@@ -35,6 +35,12 @@ Validate renderer types with:
 ```sh
 npm --prefix code/apps/desktop/renderer run typecheck
 ```
+
+## Private local data
+
+Keep Notion credentials in macOS Keychain. Do not commit tokens, local application
+settings, synchronized document mirrors, private keys, or internal audit records.
+Examples and test fixtures must use synthetic data.
 
 ## Local release preparation
 
