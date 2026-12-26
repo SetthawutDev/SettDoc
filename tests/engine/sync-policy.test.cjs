@@ -1,8 +1,13 @@
+/*
+ * Purpose: Checks sync policy behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { selectSyncMode } = require("../../code/packages/sync-core/src/sync-policy.cjs");
-const { SCHEDULER_INTERVALS: intervals } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+const { selectSyncMode } = require("../../packages/sync-core/src/sync-policy.cjs");
+const { SCHEDULER_INTERVALS: intervals } = require("../../packages/sync-core/src/sync-scheduler.cjs");
 const now = Date.parse("2026-10-01T12:00:00Z");
 const at = (age) => new Date(now - age).toISOString();
 const recent = {

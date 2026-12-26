@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop removal performance behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");

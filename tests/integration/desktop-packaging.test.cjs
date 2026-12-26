@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop packaging behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -5,11 +10,11 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
-const { prepareStage, buildHelper, builderConfiguration, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("../../code/apps/desktop/packaging/build.cjs");
-const { verifyTree, filesIn, verifySignatures } = require("../../code/apps/desktop/packaging/verify.cjs");
-const { resolvePackagedHelper } = require("../../code/apps/desktop/main/src/packaged-helper.cjs");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { createMainWindowOwner } = require("../../code/apps/desktop/main/src/main-window.cjs");
+const { prepareStage, buildHelper, builderConfiguration, stage, architectures, minimumMacOSVersion, cliModules, targetArchitecture } = require("../../apps/desktop/packaging/build.cjs");
+const { verifyTree, filesIn, verifySignatures } = require("../../apps/desktop/packaging/verify.cjs");
+const { resolvePackagedHelper } = require("../../apps/desktop/main/src/packaged-helper.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { createMainWindowOwner } = require("../../apps/desktop/main/src/main-window.cjs");
 
 test("production stage is generated from source and contains closed runtime dependencies", async () => {
   await prepareStage(); await verifyTree(stage);
@@ -17,14 +22,14 @@ test("production stage is generated from source and contains closed runtime depe
   for (const name of cliModules) assert.ok(files.includes(`apps/cli/src/${name}`));
   assert.ok(files.every((name) => !/node_modules|tests\/|agents\/|views\/|\.env|native\//.test(name)));
   for (const name of ["package-stage", "release", "build/native"]) {
-    execFileSync("git", ["check-ignore", `code/apps/desktop/${name}/fixture`]);
+    execFileSync("git", ["check-ignore", `apps/desktop/${name}/fixture`]);
   }
 });
 test("preview configuration uses stable identity, version and external helper", () => {
   for (const arch of ["arm64", "x64"]) {
     const config = builderConfiguration(arch);
     assert.equal(config.appId, "io.github.setthawutdev.docnest"); assert.equal(config.productName, "SettDoc");
-    assert.ok(config.artifactName.includes(require("../../code/apps/desktop/package.json").version));
+    assert.ok(config.artifactName.includes(require("../../apps/desktop/package.json").version));
     assert.ok(config.extraResources[0].from.includes(`/native/${arch}/`));
     assert.equal(config.extraResources[0].to, "native/docnest-safe-filesystem");
     assert.equal(config.extraResources[1].to, "bin/docnest");

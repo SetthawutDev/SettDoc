@@ -1,3 +1,8 @@
+/*
+ * Purpose: Supports r03 add project requests verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -7,15 +12,15 @@ const Module = require('node:module');
 const assert = require('node:assert/strict');
 const os = require('node:os');
 const root = path.resolve(__dirname, '../..');
-const filename = path.join(root, 'code/apps/desktop/main/src/add-project-ipc.cjs');
+const filename = path.join(root, 'apps/desktop/main/src/add-project-ipc.cjs');
 const baseline = new Module(filename, module);
 baseline.filename = filename;
 baseline.paths = Module._nodeModulePaths(path.dirname(filename));
-baseline._compile(execFileSync('git', ['show', '4fb55bd1069bce855d87999ce070249ca7691271:code/apps/desktop/main/src/add-project-ipc.cjs'], { cwd: root, encoding: 'utf8' }), filename);
+baseline._compile(execFileSync('git', ['show', '4fb55bd1069bce855d87999ce070249ca7691271:apps/desktop/main/src/add-project-ipc.cjs'], { cwd: root, encoding: 'utf8' }), filename);
 const current = require(filename);
-const { SettingsRepository } = require(path.join(root, 'code/packages/storage/src/settings-repository.cjs'));
-const { NotionReader } = require(path.join(root, 'code/packages/sync-core/src/notion-reader.cjs'));
-const { NotionHierarchyDiscovery } = require(path.join(root, 'code/packages/sync-core/src/notion-hierarchy-discovery.cjs'));
+const { SettingsRepository } = require(path.join(root, 'packages/storage/src/settings-repository.cjs'));
+const { NotionReader } = require(path.join(root, 'packages/sync-core/src/notion-reader.cjs'));
+const { NotionHierarchyDiscovery } = require(path.join(root, 'packages/sync-core/src/notion-hierarchy-discovery.cjs'));
 const ids = ['a','b','c'].map(c => c.repeat(32));
 const nested = new Map(Array.from({length:30000}, (_,i) => [i === 0 ? ids[0] : `block-${i-1}`, {id:`block-${i}`, type:'paragraph', has_children:i < 29999}]));
 (async () => {

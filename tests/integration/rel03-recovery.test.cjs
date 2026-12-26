@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks rel03 recovery behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,15 +12,15 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
-const { NotionReader, NotionReaderError } = require("../../code/packages/sync-core/src/notion-reader.cjs");
-const { AssetRetriever } = require("../../code/packages/sync-core/src/asset-retriever.cjs");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { issuesFromResult, issueFromError } = require("../../code/packages/shared-contracts/src/sync-issues.cjs");
-const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { createNotionApi } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { createNotionRequestQueue } = require("../../code/apps/desktop/main/src/notion-request-queue.cjs");
-const { SafeFilesystemError } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
+const { NotionReader, NotionReaderError } = require("../../packages/sync-core/src/notion-reader.cjs");
+const { AssetRetriever } = require("../../packages/sync-core/src/asset-retriever.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { issuesFromResult, issueFromError } = require("../../packages/shared-contracts/src/sync-issues.cjs");
+const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { createNotionApi } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { createNotionRequestQueue } = require("../../apps/desktop/main/src/notion-request-queue.cjs");
+const { SafeFilesystemError } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
 const id = "11111111-1111-4111-8111-111111111111";
 const upstream = (fields) => Object.assign(new Error("PRIVATE TOKEN HEADER STACK"), fields);
 function readerFailure(error, maxRetries = 0) {
@@ -25,7 +30,7 @@ function readerFailure(error, maxRetries = 0) {
   return { reader, attempts: () => attempts, waits: () => waits };
 }
 function ipc(coordinator) {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/sync-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/sync-ipc.cjs");
   const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, require: name => name === "electron"
     ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn) } } : localRequire(name) });
@@ -176,7 +181,7 @@ test("unrecognized and wrapped filesystem evidence stays bounded and never leaks
 });
 
 test("real runtime permission checks retain their cause through startup recovery and subsequent run rejection", async t => {
-  const f = await fixture(t), source = path.resolve(__dirname, "../../code/apps/desktop/main/src/sync-runtime.cjs");
+  const f = await fixture(t), source = path.resolve(__dirname, "../../apps/desktop/main/src/sync-runtime.cjs");
   const localRequire = createRequire(source), module = { exports: {} };
   vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, __dirname: path.dirname(source),
     require: name => name === "node:fs/promises" ? { ...fs, realpath: async value => value, stat: async () => ({ isDirectory: () => true }),

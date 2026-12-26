@@ -1,13 +1,18 @@
+/*
+ * Purpose: Checks safe managed removal behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { SyncEngine, SYNC_MODES } = require("../../code/packages/sync-core/src/sync-engine.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { SyncEngine, SYNC_MODES } = require("../../packages/sync-core/src/sync-engine.cjs");
 
 const { nativeFilesystem, createCommitter, createStorage } = require("../helpers/native-storage.cjs");
 
@@ -584,7 +589,7 @@ test("a repeated stale candidate cannot remove a newly recreated page ownership"
 
 test("managed removal logic remains inside Storage/Safety", async () => {
   const engineSource = await fs.readFile(
-    path.join(__dirname, "../../code/packages/sync-core/src/sync-engine.cjs"),
+    path.join(__dirname, "../../packages/sync-core/src/sync-engine.cjs"),
     "utf8",
   );
   assert.doesNotMatch(engineSource, /node:fs|\.rm\(|\.rename\(|unlink\(/);

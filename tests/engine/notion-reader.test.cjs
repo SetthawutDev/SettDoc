@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks notion reader behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const nodeFs = require("node:fs");
@@ -6,9 +11,9 @@ const {
   NotionReader,
   NotionReaderError,
   createNotionApiAdapter,
-} = require("../../code/packages/sync-core/src/notion-reader.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
+} = require("../../packages/sync-core/src/notion-reader.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
 
 function notionText(text, options = {}) {
   return {

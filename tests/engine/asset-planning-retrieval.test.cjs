@@ -1,23 +1,28 @@
+/*
+ * Purpose: Checks asset planning retrieval behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const nodeFs = require("node:fs");
 const path = require("node:path");
 
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
 const {
   AssetRetriever,
   AssetRetrievalError,
-} = require("../../code/packages/sync-core/src/asset-retriever.cjs");
+} = require("../../packages/sync-core/src/asset-retriever.cjs");
 const {
   createReferenceResolutionContext,
-} = require("../../code/packages/sync-core/src/reference-context.cjs");
+} = require("../../packages/sync-core/src/reference-context.cjs");
 const {
   convertPageToCandidate,
-} = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+} = require("../../packages/sync-core/src/markdown-converter.cjs");
 const {
   createNotionApiAdapter,
-} = require("../../code/packages/sync-core/src/notion-reader.cjs");
+} = require("../../packages/sync-core/src/notion-reader.cjs");
 
 function assetBlock(type, id, name, caption = []) {
   return {

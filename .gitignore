@@ -1,3 +1,6 @@
+# Purpose: Keeps generated output, credentials, local mirrors, and internal records outside public Git changes.
+# Used by:
+#   Read by Git when deciding which local files are excluded from staging.
 node_modules/
 dist/
 build/
@@ -8,8 +11,8 @@ build/
 *.log
 
 # Disposable local macOS packaging output
-code/apps/desktop/package-stage/
-code/apps/desktop/release/
+apps/desktop/package-stage/
+apps/desktop/release/
 *.dmg
 *.app/
 

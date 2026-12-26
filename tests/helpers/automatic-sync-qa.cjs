@@ -1,3 +1,9 @@
+/*
+ * Purpose: Provides controlled automatic sync qa fixtures so safety tests do not depend on private projects or credentials.
+ * Used by:
+ *   - tests/integration/automatic-sync-countdown-qa.test.cjs
+ *   - tests/integration/automatic-sync-countdown-regressions.test.cjs
+ */
 "use strict";
 // QA-only instrumentation. Production modules execute unchanged; subclasses
 // supply the existing engine clock seam and observe scheduler queue admission.
@@ -10,9 +16,9 @@ const { createRequire } = require("node:module");
 const { after } = require("node:test");
 const assert = require("node:assert/strict");
 const { nativeFilesystem } = require("./native-storage.cjs");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { SyncScheduler, SCHEDULER_INTERVALS: I } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { SyncScheduler, SCHEDULER_INTERVALS: I } = require("../../packages/sync-core/src/sync-scheduler.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
 const T = Date.parse("2026-11-03T00:00:00Z");
 const iso = at => new Date(at).toISOString();
 const observations = {};
@@ -28,6 +34,8 @@ function loadObserved(relative, overrides, DateClass) {
   }, Date: DateClass, AbortController, Buffer, URL, URLSearchParams, process, console, setTimeout, clearTimeout }, { filename });
   return module.exports;
 }
+// Each scenario owns its temporary state so failures and parallel workers cannot contaminate
+// another scenario.
 async function fixture(t, name, count = 1) {
   const directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-countdown-qa-")));
   let now = T, scheduler, active = 0, maxActive = 0, helperCalls = 0, pageInspections = 0, duration = 2000;
@@ -55,8 +63,8 @@ async function fixture(t, name, count = 1) {
       return value.apply(target, args);
     }; } });
   };
-  const { createSyncRuntime } = loadObserved("../../code/apps/desktop/main/src/sync-runtime.cjs", { "/sync-engine.cjs": { SyncEngine: ClockedEngine, SYNC_MODES: require("../../code/packages/sync-core/src/sync-engine.cjs").SYNC_MODES } }, ControlledDate);
-  const { createDesktopSyncCoordinator } = loadObserved("../../code/apps/desktop/main/src/sync-coordinator.cjs", { "/sync-scheduler.cjs": { SyncScheduler: ObservedScheduler } }, ControlledDate);
+  const { createSyncRuntime } = loadObserved("../../apps/desktop/main/src/sync-runtime.cjs", { "/sync-engine.cjs": { SyncEngine: ClockedEngine, SYNC_MODES: require("../../packages/sync-core/src/sync-engine.cjs").SYNC_MODES } }, ControlledDate);
+  const { createDesktopSyncCoordinator } = loadObserved("../../apps/desktop/main/src/sync-coordinator.cjs", { "/sync-scheduler.cjs": { SyncScheduler: ObservedScheduler } }, ControlledDate);
   const storage = new SyncProjectStorage({ safeFilesystemFactory: factory, notionAuthoritative: true });
   const network = [];
   const makeRuntime = () => createSyncRuntime({ stateDirectory: path.join(directory, "state"), repository, safeFilesystemFactory: factory,

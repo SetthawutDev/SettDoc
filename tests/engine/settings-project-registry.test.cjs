@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks settings project registry behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -7,13 +12,13 @@ const path = require("node:path");
 const {
   SETTINGS_FILE,
   SettingsRepository,
-} = require("../../code/packages/storage/src/settings-repository.cjs");
+} = require("../../packages/storage/src/settings-repository.cjs");
 const {
   SettingsPauseStateProvider,
-} = require("../../code/packages/storage/src/settings-pause-state-provider.cjs");
+} = require("../../packages/storage/src/settings-pause-state-provider.cjs");
 const {
   SyncScheduler,
-} = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+} = require("../../packages/sync-core/src/sync-scheduler.cjs");
 
 async function temporaryState(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-settings-"));
@@ -487,11 +492,11 @@ test("settings storage has no Notion, Electron, external-folder, or database sid
 
   assert.equal(await exists(mainFolder), false);
   const repositorySource = await fs.readFile(
-    path.join(__dirname, "../../code/packages/storage/src/settings-repository.cjs"),
+    path.join(__dirname, "../../packages/storage/src/settings-repository.cjs"),
     "utf8",
   );
   const adapterSource = await fs.readFile(
-    path.join(__dirname, "../../code/packages/storage/src/settings-pause-state-provider.cjs"),
+    path.join(__dirname, "../../packages/storage/src/settings-pause-state-provider.cjs"),
     "utf8",
   );
   assert.doesNotMatch(repositorySource + adapterSource, /require\(["'](?:electron|@notionhq\/client|sqlite3|better-sqlite3)["']\)/);

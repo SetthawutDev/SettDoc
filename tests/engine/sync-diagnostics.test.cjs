@@ -1,13 +1,18 @@
+/*
+ * Purpose: Checks sync diagnostics behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
-const { SyncDiagnosticRepository, DIAGNOSTIC_LIMIT } = require("../../code/packages/storage/src/sync-diagnostic-repository.cjs");
-const { NotionReader } = require("../../code/packages/sync-core/src/notion-reader.cjs");
-const { NotionHierarchyDiscovery } = require("../../code/packages/sync-core/src/notion-hierarchy-discovery.cjs");
+const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
+const { SyncDiagnosticRepository, DIAGNOSTIC_LIMIT } = require("../../packages/storage/src/sync-diagnostic-repository.cjs");
+const { NotionReader } = require("../../packages/sync-core/src/notion-reader.cjs");
+const { NotionHierarchyDiscovery } = require("../../packages/sync-core/src/notion-hierarchy-discovery.cjs");
 const result = (failures = [], mode = "incremental") => ({ mode,
   outcome: failures.length ? "failed" : "success", summary: { failed: failures.length },
   startedAt: "2026-11-01T00:00:00.000Z", completedAt: "2026-11-01T00:00:01.000Z", failures });

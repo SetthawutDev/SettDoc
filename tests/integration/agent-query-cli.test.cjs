@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks agent query cli behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
@@ -8,17 +13,17 @@ const os = require("node:os");
 const { spawn } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { Writable } = require("node:stream");
-const { run } = require("../../code/apps/cli/src/main.cjs");
-const runtime = require("../../code/apps/cli/src/runtime-context.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
-const types = { ...require("../../code/packages/platform-macos/src/read-only-files.cjs"),
-  ...require("../../code/packages/storage/src/read-only-project-storage.cjs"),
-  ...require("../../code/packages/storage/src/project-catalog.cjs"),
-  ...require("../../code/packages/storage/src/page-retrieval.cjs"),
-  ...require("../../code/packages/storage/src/keyword-search.cjs") };
-const { classifyError } = require("../../code/apps/cli/src/output.cjs");
-const ENTRY = path.resolve(__dirname, "../../code/apps/cli/src/main.cjs");
-const HELPER = path.resolve(__dirname, `../../code/apps/desktop/build/native/${process.arch}/docnest-safe-filesystem`);
+const { run } = require("../../apps/cli/src/main.cjs");
+const runtime = require("../../apps/cli/src/runtime-context.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
+const types = { ...require("../../packages/platform-macos/src/read-only-files.cjs"),
+  ...require("../../packages/storage/src/read-only-project-storage.cjs"),
+  ...require("../../packages/storage/src/project-catalog.cjs"),
+  ...require("../../packages/storage/src/page-retrieval.cjs"),
+  ...require("../../packages/storage/src/keyword-search.cjs") };
+const { classifyError } = require("../../apps/cli/src/output.cjs");
+const ENTRY = path.resolve(__dirname, "../../apps/cli/src/main.cjs");
+const HELPER = path.resolve(__dirname, `../../apps/desktop/build/native/${process.arch}/docnest-safe-filesystem`);
 const PROJECT = "11111111-1111-1111-1111-111111111111", OTHER = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const PAGE = "AbCdEf01-2345-6789-abcd-ef0123456789", NORMAL = PAGE.replace(/-/g, "").toLowerCase(), ABSENT = "c".repeat(32);
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -253,7 +258,7 @@ test("actual development entry, cwd independence, projects/page/path/search and 
 test("source help and version work without selected profile; source query requires it", async () => {
   for (const args of [[], ["--help"], ["search", "--help"], ["--version"]]) {
     const r = await child(args); assert.equal(r.code, 0); assert.equal(r.stderr.length, 0);
-    if (args[0] === "--version") assert.equal(r.stdout.toString().trim(), require("../../code/apps/desktop/package.json").version);
+    if (args[0] === "--version") assert.equal(r.stdout.toString().trim(), require("../../apps/desktop/package.json").version);
   }
   const r = await child(["projects", "--json"]), value = JSON.parse(r.stdout);
   assert.equal(r.code, 2); assert.equal(value.error.code, "PROFILE_REQUIRED"); assert.equal(value.profile, null); assert.equal(r.stderr.length, 0);
@@ -336,8 +341,11 @@ test("native valid empty page emits zero bytes and JSON preserves empty content"
 test("fixed runtime layouts/version, matching helper architecture and safe failure", async (t) => {
   assert.equal(runtime.resolveLayout().kind, "source"); assert.equal((await runtime.resolveRuntime()).helperExecutable, HELPER);
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-cli-layout-"))); t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const source = path.join(root, "code/apps/cli/src"), desktop = path.join(root, "code/apps/desktop");
+  const source = path.join(root, "apps/cli/src"), desktop = path.join(root, "apps/desktop");
   await fs.mkdir(source, { recursive: true }); await fs.mkdir(desktop); await fs.writeFile(path.join(desktop, "package.json"), JSON.stringify({ name: "@docnest/desktop", version: "1.2.3" }));
+  assert.throws(() => runtime.resolveLayout({ moduleDirectory: source }), { code: "CLI_FAILED" });
+  const marker = path.join(root, "packages/platform-macos/src/read-only-files.cjs");
+  await fs.mkdir(path.dirname(marker), { recursive: true }); await fs.writeFile(marker, "// Synthetic source-layout marker.\n");
   assert.equal(runtime.resolveLayout({ moduleDirectory: source }).version, "1.2.3");
   await assert.rejects(runtime.resolveRuntime({ moduleDirectory: source }), { code: "INSPECTION_UNAVAILABLE" });
   const helper = path.join(desktop, "build/native", process.arch, "docnest-safe-filesystem"); await fs.mkdir(path.dirname(helper), { recursive: true });

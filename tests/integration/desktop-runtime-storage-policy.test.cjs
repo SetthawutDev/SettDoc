@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop runtime storage policy behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -5,9 +10,9 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
 const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
 
 async function fixture(t) {

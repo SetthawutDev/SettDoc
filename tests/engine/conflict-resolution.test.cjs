@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks conflict resolution behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -7,12 +12,12 @@ const path = require("node:path");
 const {
   CONFLICT_ACTIONS,
   ConflictResolver,
-} = require("../../code/packages/sync-core/src/conflict-resolver.cjs");
-const { createNormalizedPage } = require("../../code/packages/sync-core/src/normalized-page.cjs");
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { SyncEngine, SYNC_MODES } = require("../../code/packages/sync-core/src/sync-engine.cjs");
+} = require("../../packages/sync-core/src/conflict-resolver.cjs");
+const { createNormalizedPage } = require("../../packages/sync-core/src/normalized-page.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { SyncEngine, SYNC_MODES } = require("../../packages/sync-core/src/sync-engine.cjs");
 
 const { createCommitter, createStorage } = require("../helpers/native-storage.cjs");
 

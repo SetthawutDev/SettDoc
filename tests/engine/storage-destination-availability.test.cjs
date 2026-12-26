@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks storage destination availability behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -9,16 +14,16 @@ const {
   DESTINATION_IDENTITY_EVIDENCE,
   StorageDestinationAvailabilityProbe,
   createConfiguredDestination,
-} = require("../../code/packages/platform-macos/src/storage-destination-availability.cjs");
+} = require("../../packages/platform-macos/src/storage-destination-availability.cjs");
 const {
   StorageDestinationEligibilityGuard,
-} = require("../../code/packages/storage/src/storage-destination-eligibility.cjs");
+} = require("../../packages/storage/src/storage-destination-eligibility.cjs");
 const {
   SafePageCommitter,
-} = require("../../code/packages/storage/src/safe-page-commit.cjs");
+} = require("../../packages/storage/src/safe-page-commit.cjs");
 const {
   defaultSettings,
-} = require("../../code/packages/storage/src/settings-repository.cjs");
+} = require("../../packages/storage/src/settings-repository.cjs");
 
 async function temporaryRoot(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-destination-"));
@@ -349,11 +354,11 @@ test("Capability 11A settings schema remains unchanged and has no guessed identi
 
 test("destination boundary source has no mutation, volume enumeration, Keychain, Notion, Electron, or bookmark code", async () => {
   const platformSource = await fs.readFile(
-    path.join(__dirname, "../../code/packages/platform-macos/src/storage-destination-availability.cjs"),
+    path.join(__dirname, "../../packages/platform-macos/src/storage-destination-availability.cjs"),
     "utf8",
   );
   const guardSource = await fs.readFile(
-    path.join(__dirname, "../../code/packages/storage/src/storage-destination-eligibility.cjs"),
+    path.join(__dirname, "../../packages/storage/src/storage-destination-eligibility.cjs"),
     "utf8",
   );
   const source = platformSource + guardSource;

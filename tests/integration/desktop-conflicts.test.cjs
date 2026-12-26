@@ -1,4 +1,11 @@
+/*
+ * Purpose: Checks desktop conflicts behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -8,21 +15,21 @@ const os = require("node:os");
 const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { validateConflictCommand } = require("../../code/apps/desktop/main/src/legacy-conflict-command.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
-const { createNormalizedPage } = require("../../code/packages/sync-core/src/normalized-page.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { validateConflictCommand } = require("../../apps/desktop/main/src/legacy-conflict-command.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { createNormalizedPage } = require("../../packages/sync-core/src/normalized-page.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
 
 let buildDirectory, helperExecutable;
 test.before(async () => {
   buildDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-i21-native-"));
   helperExecutable = path.join(buildDirectory, "safe-filesystem");
-  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", path.resolve(__dirname, "../../code/packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helperExecutable]);
+  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", ...nativeHelperSources(path.resolve(__dirname, "../../packages/platform-macos/native/docnest-safe-filesystem.c")), "-o", helperExecutable]);
 });
 test.after(async () => { await fs.rm(buildDirectory, { recursive: true, force: true }); });
 
@@ -122,9 +129,9 @@ test("contract rejects unsupported commands, arbitrary paths and malformed descr
 
 test("V2 preload and main no longer expose interactive conflict IPC", () => {
   let exposed;
-  vm.runInNewContext(syncFs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({ contextBridge: { exposeInMainWorld: (_key, api) => { exposed = api; } }, ipcRenderer: { invoke: () => {} } }) });
+  vm.runInNewContext(syncFs.readFileSync(path.resolve(__dirname, "../../apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({ contextBridge: { exposeInMainWorld: (_key, api) => { exposed = api; } }, ipcRenderer: { invoke: () => {} } }) });
   assert.equal(exposed.conflicts, undefined);
-  const main = syncFs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/main/src/main.cjs"), "utf8");
+  const main = syncFs.readFileSync(path.resolve(__dirname, "../../apps/desktop/main/src/main.cjs"), "utf8");
   assert.doesNotMatch(main, /registerConflictsIpc|conflicts-ipc/);
 });
 

@@ -1,10 +1,15 @@
+/*
+ * Purpose: Provides controlled migration crash fixtures so safety tests do not depend on private projects or credentials.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 "use strict";
 // A subprocess exits at real production crash windows; no catch/finally rollback.
 const path = require("node:path");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
-const { createStorageChangeService } = require("../../code/apps/desktop/main/src/storage-change.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
+const { createStorageChangeService } = require("../../apps/desktop/main/src/storage-change.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
 (async () => {
   const [root, helper, window] = process.argv.slice(2);
   const repository = new SettingsRepository({ stateDirectory: path.join(root, "state") });

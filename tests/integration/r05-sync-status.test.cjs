@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks r05 sync status behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,15 +12,15 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
-const { validateSyncCommand } = require("../../code/packages/shared-contracts/src/desktop-sync.cjs");
-const { issuesFromResult, safeIssues } = require("../../code/packages/shared-contracts/src/sync-issues.cjs");
-const { LatestRunRepository, validateLatestRuns } = require("../../code/packages/storage/src/latest-run-repository.cjs");
+const { validateSyncCommand } = require("../../packages/shared-contracts/src/desktop-sync.cjs");
+const { issuesFromResult, safeIssues } = require("../../packages/shared-contracts/src/sync-issues.cjs");
+const { LatestRunRepository, validateLatestRuns } = require("../../packages/storage/src/latest-run-repository.cjs");
 const pageId = "11111111-1111-4111-8111-111111111111";
 const terminal = { mode: "full", outcome: "partial_success", startedAt: "2026-10-26T00:00:00.000Z", completedAt: "2026-10-26T00:01:00.000Z",
   summary: { committed: 1, relocated: 0, unchanged: 0, failed: 1, inaccessible: 0, conflicted: 0 },
   failures: [{ pageId, stage: "ownership", category: "ownership_changed", message: "PRIVATE TOKEN", stack: "PRIVATE STACK" }] };
 function loadIpc(coordinator) {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/sync-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/sync-ipc.cjs");
   const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, require: (name) => name === "electron"
     ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn) } } : localRequire(name) });

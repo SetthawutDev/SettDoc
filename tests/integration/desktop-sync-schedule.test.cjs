@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop sync schedule behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -5,9 +10,9 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 const { createRequire } = require("node:module");
-const { SyncScheduler, SCHEDULER_INTERVALS: I } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
-const { readSyncSchedule } = require("../../code/apps/desktop/main/src/sync-schedule.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+const { SyncScheduler, SCHEDULER_INTERVALS: I } = require("../../packages/sync-core/src/sync-scheduler.cjs");
+const { readSyncSchedule } = require("../../apps/desktop/main/src/sync-schedule.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
 const NOW = Date.parse("2026-10-01T12:00:00Z");
 const iso = (value) => new Date(value).toISOString();
@@ -176,7 +181,7 @@ test("coordinator exposes the schedule and reports a manual writer's effective m
 });
 
 test("dashboard IPC and preload expose only the read-only schedule getter and gate unavailable storage", async () => {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/dashboard-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/dashboard-ipc.cjs");
   const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   const settings = { connection: { status: "connected" }, mainFolder: "/mirror" };
   let writable = true, reads = 0;
@@ -194,7 +199,7 @@ test("dashboard IPC and preload expose only the read-only schedule getter and ga
   writable = true; settings.connection.status = "disconnected"; assert.equal(await get(), null);
   assert.equal(reads, 1);
   let api;
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../../apps/desktop/preload/src/preload.cjs"), "utf8"), {
     require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { api = value; } }, ipcRenderer: { invoke: (channel) => channel } }),
   });
   assert.deepEqual(Object.keys(api.syncSchedule), ["getSnapshot"]);
@@ -224,7 +229,7 @@ test("global pause/resume preserves project pauses, active writers, manual work 
 });
 
 test("Settings validated IPC calls the existing coordinator global pause API and confirms persisted state", async () => {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/settings-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/settings-ipc.cjs");
   const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   const settings = { mainFolder: null, globallyPaused: true, startAtLogin: false, connection: { status: "connected" } };
   const commands = [];
@@ -243,7 +248,7 @@ test("Settings validated IPC calls the existing coordinator global pause API and
   assert.deepEqual(commands, [false, true]);
   let api;
   const invocations = [];
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../../apps/desktop/preload/src/preload.cjs"), "utf8"), {
     require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { api = value; } }, ipcRenderer: { invoke: (...args) => invocations.push(args) } }),
   });
   const command = { type: "setGlobalPause", paused: false };

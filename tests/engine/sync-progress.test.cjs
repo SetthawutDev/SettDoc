@@ -1,8 +1,13 @@
+/*
+ * Purpose: Checks sync progress behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { createNormalizedPage } = require("../../code/packages/sync-core/src/normalized-page.cjs");
-const { planHierarchyPaths } = require("../../code/packages/sync-core/src/hierarchy-path-planner.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { createNormalizedPage } = require("../../packages/sync-core/src/normalized-page.cjs");
+const { planHierarchyPaths } = require("../../packages/sync-core/src/hierarchy-path-planner.cjs");
 
 function harness(ids, statuses = {}) {
   const nodes = ids.map((pageId, index) => ({ pageId, parentPageId: index === 0 ? null : ids[0], title: pageId }));

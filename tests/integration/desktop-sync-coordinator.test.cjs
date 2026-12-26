@@ -1,11 +1,16 @@
+/*
+ * Purpose: Checks desktop sync coordinator behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { SCHEDULER_INTERVALS } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { SCHEDULER_INTERVALS } = require("../../packages/sync-core/src/sync-scheduler.cjs");
 
 function deferred() {
   let resolve;
@@ -231,7 +236,7 @@ test("retry without previous completion rejects while another request is active"
 });
 
 test("sync commands accept only their exact keys", () => {
-  const { validateSyncCommand } = require("../../code/packages/shared-contracts/src/desktop-sync.cjs");
+  const { validateSyncCommand } = require("../../packages/shared-contracts/src/desktop-sync.cjs");
   for (const type of ["runProject", "cancelProject", "retryProject"]) {
     const command = { type, projectKey: "root-a", ...(type === "runProject" ? { mode: "full" } : {}) };
     assert.equal(validateSyncCommand(command), command);
@@ -418,7 +423,7 @@ for (const outcome of ["success", "partial_success", "failed", "canceled", "clea
   test(`routine ${outcome} survives reconstruction in the existing latest-run repository`, async (t) => {
     const fs = require("node:fs/promises");
     const os = require("node:os");
-    const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
+    const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
     const stateDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-r04a-outcome-"));
     t.after(() => fs.rm(stateDirectory, { recursive: true, force: true }));
     const latestRunRepository = new LatestRunRepository({ stateDirectory });

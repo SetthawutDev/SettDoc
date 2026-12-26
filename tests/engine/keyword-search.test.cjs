@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks keyword search behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
@@ -8,10 +13,10 @@ const os = require("node:os");
 const { createHash } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { createKeywordSearch, KeywordSearchError } = require("../../code/packages/storage/src/keyword-search.cjs");
-const { createReadOnlyProjectStorage, ReadOnlyProjectStorageError: ProjectError, MARKDOWN_LIMIT } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
-const { ReadOnlyStorageError: StorageError } = require("../../code/packages/platform-macos/src/read-only-files.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { createKeywordSearch, KeywordSearchError } = require("../../packages/storage/src/keyword-search.cjs");
+const { createReadOnlyProjectStorage, ReadOnlyProjectStorageError: ProjectError, MARKDOWN_LIMIT } = require("../../packages/storage/src/read-only-project-storage.cjs");
+const { ReadOnlyStorageError: StorageError } = require("../../packages/platform-macos/src/read-only-files.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 const { nativeFilesystem } = require("../helpers/native-storage.cjs");
 
 const PROJECT = "11111111-1111-1111-1111-111111111111", OTHER = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -467,7 +472,7 @@ test("native guarded process stays offline/read-only and preserves fixture bytes
     })().catch((e)=>{console.error(e);process.exitCode=1;});
   `;
   const result = await promisify(execFile)(process.execPath, ["-e", script, f.stateDirectory, nativeFilesystem(f.root).helperExecutable,
-    path.resolve(__dirname, "../../code/packages/storage/src/read-only-project-storage.cjs"), path.resolve(__dirname, "../../code/packages/storage/src/keyword-search.cjs")], { shell: false });
+    path.resolve(__dirname, "../../packages/storage/src/read-only-project-storage.cjs"), path.resolve(__dirname, "../../packages/storage/src/keyword-search.cjs")], { shell: false });
   assert.equal(result.stderr, ""); assert.ok(JSON.parse(result.stdout).inspections > 0);
   assert.deepEqual(await inventory(f.root), before);
 });

@@ -1,17 +1,22 @@
+/*
+ * Purpose: Checks notion hierarchy discovery behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const nodeFs = require("node:fs");
 
 const {
   NotionHierarchyDiscovery,
-} = require("../../code/packages/sync-core/src/notion-hierarchy-discovery.cjs");
+} = require("../../packages/sync-core/src/notion-hierarchy-discovery.cjs");
 const {
   createNotionApiAdapter,
-} = require("../../code/packages/sync-core/src/notion-reader.cjs");
+} = require("../../packages/sync-core/src/notion-reader.cjs");
 const {
   createProjectHierarchy,
   planHierarchyPaths,
-} = require("../../code/packages/sync-core/src/hierarchy-path-planner.cjs");
+} = require("../../packages/sync-core/src/hierarchy-path-planner.cjs");
 
 function notionText(text) {
   return {

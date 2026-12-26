@@ -1,15 +1,20 @@
+/*
+ * Purpose: Checks performance optimization behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { NotionReader } = require("../../code/packages/sync-core/src/notion-reader.cjs");
-const { NotionHierarchyDiscovery } = require("../../code/packages/sync-core/src/notion-hierarchy-discovery.cjs");
-const { SafeTransactionMetadataStore } = require("../../code/packages/storage/src/safe-transaction-metadata.cjs");
-const { SafeSinglePageCommitter } = require("../../code/packages/storage/src/safe-single-page-commit.cjs");
-const { withJournalReadCache, withJournalRead } = require("../../code/packages/storage/src/journal-read-cache.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { NotionReader } = require("../../packages/sync-core/src/notion-reader.cjs");
+const { NotionHierarchyDiscovery } = require("../../packages/sync-core/src/notion-hierarchy-discovery.cjs");
+const { SafeTransactionMetadataStore } = require("../../packages/storage/src/safe-transaction-metadata.cjs");
+const { SafeSinglePageCommitter } = require("../../packages/storage/src/safe-single-page-commit.cjs");
+const { withJournalReadCache, withJournalRead } = require("../../packages/storage/src/journal-read-cache.cjs");
 const { createStorage, nativeFilesystem } = require("../helpers/native-storage.cjs");
 const paragraph = (id, text) => ({ id, type: "paragraph", has_children: false,
   paragraph: { rich_text: [{ type: "text", text: { content: text } }] } });

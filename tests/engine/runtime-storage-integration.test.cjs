@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks runtime storage integration behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -5,10 +10,10 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const { createHash } = require("node:crypto");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
-const { RuntimeStorageState } = require("../../code/packages/storage/src/runtime-storage-state.cjs");
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
+const { RuntimeStorageState } = require("../../packages/storage/src/runtime-storage-state.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
 const { createCommitter, nativeFilesystem } = require("../helpers/native-storage.cjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const read = (root, relative = ".docnest/manifest.json") => fs.readFile(path.join(root, relative));
@@ -432,7 +437,7 @@ test("native reparent/rename repairs drift and refuses an unmanaged destination"
   await fs.writeFile(path.join(f.root, original.markdown), "moved local drift");
   await fs.writeFile(path.join(f.root, original.image), "moved image drift");
   f.nodes[1].title = "Renamed";
-  const { planHierarchyPaths } = require("../../code/packages/sync-core/src/hierarchy-path-planner.cjs");
+  const { planHierarchyPaths } = require("../../packages/sync-core/src/hierarchy-path-planner.cjs");
   const planned = planHierarchyPaths({ pages: f.nodes }).pages.find((p) => p.pageId === "child").relativeMarkdownPath;
   await fs.mkdir(path.dirname(path.join(f.root, planned)), { recursive: true });
   await fs.writeFile(path.join(f.root, planned), "unmanaged destination");

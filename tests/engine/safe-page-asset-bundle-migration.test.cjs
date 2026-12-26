@@ -1,3 +1,10 @@
+/*
+ * Purpose: Checks safe page asset bundle migration behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
+
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
 const assert = require("node:assert/strict");
 const { execFile } = require("node:child_process");
 const fs = require("node:fs/promises");
@@ -6,24 +13,24 @@ const path = require("node:path");
 const { after, before, test } = require("node:test");
 const { promisify } = require("node:util");
 
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
 const {
   MAX_SAFE_FILESYSTEM_OUTPUT_BYTES,
   createSafeFilesystemCommandExecutor,
-} = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+} = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
 const {
   MacOSSafeFilesystem,
-} = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
+} = require("../../packages/platform-macos/src/safe-filesystem.cjs");
 const {
   SafePageCommitter,
-} = require("../../code/packages/storage/src/safe-page-commit.cjs");
+} = require("../../packages/storage/src/safe-page-commit.cjs");
 
 const execFileAsync = promisify(execFile);
 const nativeSourcePath = path.resolve(
   __dirname,
-  "../../code/packages/platform-macos/native/docnest-safe-filesystem.c",
+  "../../packages/platform-macos/native/docnest-safe-filesystem.c",
 );
 let buildDirectory;
 let helperExecutable;
@@ -43,7 +50,7 @@ before(async () => {
     "-Wformat=2",
     "-Wstrict-prototypes",
     "-Wmissing-prototypes",
-    nativeSourcePath,
+    ...nativeHelperSources(nativeSourcePath),
     "-o",
     helperExecutable,
   ], {
@@ -472,7 +479,7 @@ test("12B3 restart reconciles an UNKNOWN participant outcome without retry", asy
 
 test("12B3 production transaction path never deletes quarantine", async () => {
   const source = await fs.readFile(
-    path.resolve(__dirname, "../../code/packages/storage/src/safe-single-page-commit.cjs"),
+    path.resolve(__dirname, "../../packages/storage/src/safe-single-page-commit.cjs"),
     "utf8",
   );
   assert.doesNotMatch(source, /\b(?:unlink|rename|copyFile)\s*\(|\.rm\s*\(/);

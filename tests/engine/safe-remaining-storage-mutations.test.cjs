@@ -1,3 +1,10 @@
+/*
+ * Purpose: Checks safe remaining storage mutations behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
+
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
 const assert = require("node:assert/strict");
 const { execFile } = require("node:child_process");
 const fs = require("node:fs/promises");
@@ -6,20 +13,20 @@ const path = require("node:path");
 const { after, before, test } = require("node:test");
 const { promisify } = require("node:util");
 
-const { createAssetCandidate } = require("../../code/packages/sync-core/src/asset-candidate.cjs");
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+const { createAssetCandidate } = require("../../packages/sync-core/src/asset-candidate.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
 const {
   CONFLICT_ACTIONS,
   ConflictResolver,
-} = require("../../code/packages/sync-core/src/conflict-resolver.cjs");
+} = require("../../packages/sync-core/src/conflict-resolver.cjs");
 const {
   MAX_SAFE_FILESYSTEM_OUTPUT_BYTES,
   createSafeFilesystemCommandExecutor,
-} = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
+} = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { SafePageCommitter } = require("../../packages/storage/src/safe-page-commit.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
 
 const execFileAsync = promisify(execFile);
 const PROJECT_ID = "project-1";
@@ -28,7 +35,7 @@ const CHILD_ID = "child";
 const FULL_TIME = "2026-09-25T13:00:00.000Z";
 const nativeSourcePath = path.resolve(
   __dirname,
-  "../../code/packages/platform-macos/native/docnest-safe-filesystem.c",
+  "../../packages/platform-macos/native/docnest-safe-filesystem.c",
 );
 let buildDirectory;
 let helperExecutable;
@@ -39,7 +46,7 @@ before(async () => {
   await execFileAsync("/usr/bin/xcrun", [
     "clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic", "-Wconversion",
     "-Wshadow", "-Wformat=2", "-Wstrict-prototypes", "-Wmissing-prototypes",
-    nativeSourcePath, "-o", helperExecutable,
+    ...nativeHelperSources(nativeSourcePath), "-o", helperExecutable,
   ], { encoding: "utf8", maxBuffer: MAX_SAFE_FILESYSTEM_OUTPUT_BYTES, shell: false });
 });
 

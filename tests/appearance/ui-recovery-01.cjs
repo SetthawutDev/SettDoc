@@ -1,10 +1,15 @@
+/*
+ * Purpose: Supports ui recovery 01 verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 "use strict";
 const { app, BrowserWindow, nativeTheme } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
-const { build } = require("../../code/apps/desktop/renderer/node_modules/esbuild");
+const { build } = require("../../apps/desktop/renderer/node_modules/esbuild");
 const output = "/tmp/docnest-task-handoffs/RELEASE-QA-01/UI-RECOVERY-01-evidence/appearance";
 const timeout = setTimeout(() => app.exit(1), 90000);
 (async () => {
@@ -12,7 +17,7 @@ const timeout = setTimeout(() => app.exit(1), 90000);
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-ui-recovery-01-appearance-"));
   app.setPath("userData", path.join(temporary, "profile"));
   await build({ entryPoints: [path.join(__dirname, "ui-recovery-01-fixture.tsx")], bundle: true, outfile: path.join(temporary, "fixture.js"), jsx: "automatic",
-    nodePaths: [path.resolve(__dirname, "../../code/apps/desktop/renderer/node_modules")], define: { "process.env.NODE_ENV": '"production"' } });
+    nodePaths: [path.resolve(__dirname, "../../apps/desktop/renderer/node_modules")], define: { "process.env.NODE_ENV": '"production"' } });
   await fs.writeFile(path.join(temporary, "index.html"), '<!doctype html><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>');
   await app.whenReady();
   const win = new BrowserWindow({ show: false, width: 1200, height: 900, useContentSize: true, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });

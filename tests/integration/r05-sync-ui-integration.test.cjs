@@ -1,8 +1,13 @@
+/*
+ * Purpose: Checks r05 sync ui integration behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { SCHEDULER_INTERVALS: I } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { SCHEDULER_INTERVALS: I } = require("../../packages/sync-core/src/sync-scheduler.cjs");
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
 const NOW = Date.parse("2026-10-01T12:00:00Z");
 const iso = at => new Date(at).toISOString();

@@ -1,16 +1,21 @@
+/*
+ * Purpose: Checks desktop shared sync queue behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
 const { nativeFilesystem } = require("../helpers/native-storage.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
-const { createSourceMap } = require("../../code/packages/sync-core/src/source-map.cjs");
-const { SCHEDULER_INTERVALS: I } = require("../../code/packages/sync-core/src/sync-scheduler.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
+const { createSourceMap } = require("../../packages/sync-core/src/source-map.cjs");
+const { SCHEDULER_INTERVALS: I } = require("../../packages/sync-core/src/sync-scheduler.cjs");
 const NOW = Date.parse("2026-11-01T00:00:00Z");
 const iso = value => new Date(value).toISOString();
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
@@ -130,7 +135,7 @@ test("shutdown cancels the active writer and resolves waiting manual requests wi
 });
 
 test("update checks and API failures leave an active synchronization and shared queue intact", async t => {
-  const { createUpdateChecker } = require("../../code/apps/desktop/main/src/update-checker.cjs");
+  const { createUpdateChecker } = require("../../apps/desktop/main/src/update-checker.cjs");
   const h = await fixture(t), gate = deferred(), entered = deferred();
   h.setBeforeRun(async () => { entered.resolve(); await gate.promise; });
   const running = h.coordinator.runProject({ projectKey: "p0", mode: "full" });

@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks reference resolution behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
@@ -6,14 +11,14 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
 const {
   createReferenceResolutionContext,
-} = require("../../code/packages/sync-core/src/reference-context.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
+} = require("../../packages/sync-core/src/reference-context.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
 const {
   createLegacyUnsafeSinglePageCommitterForTests,
-} = require("../../code/packages/storage/src/safe-page-commit.cjs");
+} = require("../../packages/storage/src/safe-page-commit.cjs");
 
 function sha256(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");

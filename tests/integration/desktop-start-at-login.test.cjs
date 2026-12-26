@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop start at login behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -6,12 +11,12 @@ const path = require("node:path");
 const os = require("node:os");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 test("Settings Start at Login updates native login item and persisted preference in both directions", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-i27-login-"));
   try {
     const handlers = new Map(), native = [];
-    const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/settings-ipc.cjs");
+    const source = path.resolve(__dirname, "../../apps/desktop/main/src/settings-ipc.cjs");
     const localRequire = createRequire(source), module = { exports: {} };
     vm.runInNewContext(await fs.readFile(source, "utf8"), { module, require: (name) => name === "electron" ? {
       app: { getPath: () => directory, getVersion: () => "0.0.0", setLoginItemSettings: (settings) => native.push(settings) },
@@ -27,7 +32,7 @@ test("Settings Start at Login updates native login item and persisted preference
   } finally { await fs.rm(directory, { recursive: true, force: true }); }
 });
 test("preload lifecycle subscription strips Electron event and removes its exact listener", async () => {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/preload/src/preload.cjs");
   const events = new Map(), invokes = []; let api;
   vm.runInNewContext(await fs.readFile(source, "utf8"), { require: () => ({
     contextBridge: { exposeInMainWorld: (_name, exposed) => { api = exposed; } },

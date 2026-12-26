@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks scheduling metadata behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,9 +11,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { nativeFilesystem } = require('../helpers/native-storage.cjs');
-const { SyncProjectStorage } = require('../../code/packages/storage/src/sync-project-storage.cjs');
-const { createPageCandidate } = require('../../code/packages/sync-core/src/page-candidate.cjs');
-const { createSourceMap } = require('../../code/packages/sync-core/src/source-map.cjs');
+const { SyncProjectStorage } = require('../../packages/storage/src/sync-project-storage.cjs');
+const { createPageCandidate } = require('../../packages/sync-core/src/page-candidate.cjs');
+const { createSourceMap } = require('../../packages/sync-core/src/source-map.cjs');
 
 test('native five-page / three-project scheduling reads: committed coverage, restart, no writer locks or page inspection', async t => {
   const directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'docnest-scheduling-')));
@@ -69,8 +74,8 @@ test('native five-page / three-project scheduling reads: committed coverage, res
   assert.equal(updated.lastFullReconciliationAt,newer);
   assert.equal(updated.lastHierarchyDiscovery.completedAt,newer);
   // Exercise real committed metadata through the scheduler and navbar projection.
-  const { SyncScheduler, SCHEDULER_INTERVALS:I } = require('../../code/packages/sync-core/src/sync-scheduler.cjs');
-  const { readSyncSchedule } = require('../../code/apps/desktop/main/src/sync-schedule.cjs');
+  const { SyncScheduler, SCHEDULER_INTERVALS:I } = require('../../packages/sync-core/src/sync-scheduler.cjs');
+  const { readSyncSchedule } = require('../../apps/desktop/main/src/sync-schedule.cjs');
   let now=Date.parse(newer)+1000, timerCallback, timerStarts=0;
   const modes=[];
   const scheduler=new SyncScheduler({
@@ -139,7 +144,7 @@ test('native five-page / three-project scheduling reads: committed coverage, res
 });
 
 test('runtime scheduling waits for startup recovery instead of recovering during polling', async () => {
-  const { createSyncRuntime } = require('../../code/apps/desktop/main/src/sync-runtime.cjs');
+  const { createSyncRuntime } = require('../../apps/desktop/main/src/sync-runtime.cjs');
   let projectReads=0;
   const runtime=createSyncRuntime({stateDirectory:'/synthetic-state',repository:{
     async load(){return {projects:[]};},async getProject(){projectReads++;return null;}}});

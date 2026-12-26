@@ -1,16 +1,21 @@
+/*
+ * Purpose: Supports ui integrate 01 fixture verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   - tests/appearance/ui-integrate-01.cjs
+ */
 // Synthetic UI review only. This entry never loads real application services or credentials.
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import "../../code/apps/desktop/renderer/src/styles/theme.css";
-import { Dashboard } from "../../code/apps/desktop/renderer/src/features/dashboard/Dashboard";
-import { DashboardLoading } from "../../code/apps/desktop/renderer/src/features/dashboard/DashboardLoading";
-import { dashboardMockSnapshot } from "../../code/apps/desktop/renderer/src/features/dashboard/dashboard.mock";
-import { Settings } from "../../code/apps/desktop/renderer/src/features/settings/Settings";
-import { settingsMockSnapshot } from "../../code/apps/desktop/renderer/src/features/settings/settings.mock";
-import { DetailedProgress } from "../../code/apps/desktop/renderer/src/features/detailed-progress/DetailedProgress";
-import { detailedProgressMockSnapshot } from "../../code/apps/desktop/renderer/src/features/detailed-progress/detailed-progress.mock";
-import { LoadingSurface } from "../../code/apps/desktop/renderer/src/components/LoadingSurface";
-import { DocNestApp } from "../../code/apps/desktop/renderer/src/app/DocNestApp";
+import "../../apps/desktop/renderer/src/styles/theme.css";
+import { Dashboard } from "../../apps/desktop/renderer/src/features/dashboard/Dashboard";
+import { DashboardLoading } from "../../apps/desktop/renderer/src/features/dashboard/DashboardLoading";
+import { dashboardMockSnapshot } from "../../apps/desktop/renderer/src/features/dashboard/dashboard.mock";
+import { Settings } from "../../apps/desktop/renderer/src/features/settings/Settings";
+import { settingsMockSnapshot } from "../../apps/desktop/renderer/src/features/settings/settings.mock";
+import { DetailedProgress } from "../../apps/desktop/renderer/src/features/detailed-progress/DetailedProgress";
+import { detailedProgressMockSnapshot } from "../../apps/desktop/renderer/src/features/detailed-progress/detailed-progress.mock";
+import { LoadingSurface } from "../../apps/desktop/renderer/src/components/LoadingSurface";
+import { DocNestApp } from "../../apps/desktop/renderer/src/app/DocNestApp";
 
 const noop = () => {};
 function Fixture() {

@@ -1,4 +1,11 @@
+/*
+ * Purpose: Checks desktop storage change behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -6,13 +13,13 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
-const { createStorageChangeService } = require("../../code/apps/desktop/main/src/storage-change.cjs");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { validateStorageChangeCommand } = require("../../code/packages/shared-contracts/src/desktop-storage-change.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
+const { createStorageChangeService } = require("../../apps/desktop/main/src/storage-change.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { validateStorageChangeCommand } = require("../../packages/shared-contracts/src/desktop-storage-change.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
 async function fixture(t, options = {}) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-storage-")));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -31,7 +38,7 @@ async function fixture(t, options = {}) {
     await fs.writeFile(path.join(folder, ".docnest", "state.json"), "protected conflict state");
   }
   const helper = path.join(root, "helper");
-  await promisify(execFile)("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "code/packages/platform-macos/native/docnest-safe-filesystem.c", "-o", helper]);
+  await promisify(execFile)("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", ...nativeHelperSources("packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helper]);
   const calls = [];
   const coordinator = { withStorageChange: (operation) => operation(), runProject: (input) => { calls.push(input); return Promise.reject(new Error("Later sync failure")); } };
   let selected = destination;
@@ -218,8 +225,8 @@ test("storage and Settings IPC stage selection, validate exact shapes, and expos
     return original.call(this, request, ...args);
   };
   try {
-    const { registerStorageChangeIpc } = require("../../code/apps/desktop/main/src/storage-change-ipc.cjs");
-    const { registerSettingsIpc } = require("../../code/apps/desktop/main/src/settings-ipc.cjs");
+    const { registerStorageChangeIpc } = require("../../apps/desktop/main/src/storage-change-ipc.cjs");
+    const { registerSettingsIpc } = require("../../apps/desktop/main/src/settings-ipc.cjs");
     registerStorageChangeIpc({ service: f.service });
     registerSettingsIpc({ storageChange: f.service });
     const result = await handlers.get("docnest:settings:perform")({}, { type: "chooseMainFolder" });
@@ -230,7 +237,7 @@ test("storage and Settings IPC stage selection, validate exact shapes, and expos
     assert.equal(await handlers.get("docnest:storage-change:get")(), null);
     await assert.rejects(handlers.get("docnest:settings:perform")({}, { type: "chooseMainFolder", path: f.old }));
   } finally { Module._load = original; }
-  const preload = await fs.readFile("code/apps/desktop/preload/src/preload.cjs", "utf8");
+  const preload = await fs.readFile("apps/desktop/preload/src/preload.cjs", "utf8");
   assert.match(preload, /storageChange:/);
   assert.match(preload, /docnest:storage-change:perform/);
 });

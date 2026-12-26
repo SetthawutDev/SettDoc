@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop update startup behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -28,7 +33,7 @@ test("application startup wires the installed version, starts checking without a
     "../../../../packages/storage/src/settings-repository.cjs": { SettingsRepository: repository },
     "./app-lifecycle.cjs": { installApplicationLifecycle: options => ({ start() { started = options.initializeServices(); return started; } }) },
   };
-  vm.runInNewContext(await fs.readFile(path.resolve(__dirname, "../../code/apps/desktop/main/src/main.cjs"), "utf8"), {
+  vm.runInNewContext(await fs.readFile(path.resolve(__dirname, "../../apps/desktop/main/src/main.cjs"), "utf8"), {
     process: { resourcesPath: "/synthetic-resources-unused" }, require: name => { assert.ok(Object.hasOwn(dependencies, name), `Unexpected startup dependency ${name}`); return dependencies[name]; },
   });
   await started;

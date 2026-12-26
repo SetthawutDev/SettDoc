@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks agent query cli packaged behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 // Opt in with an actual pack:mac artifact. No synthetic bundle can certify this suite.
 const { test, before, after } = require("node:test");
@@ -7,7 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { spawn } = require("node:child_process");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 const application = process.env.DOCNEST_PACKAGED_APP;
 const PROJECT = "22222222222222222222222222222222", OTHER = "33333333333333333333333333333333";
 const PAGE = "11111111111111111111111111111111", ABSENT = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -119,7 +124,7 @@ installed("actual launcher preserves commands and native entry paths under combi
     assert.deepEqual(await inventory(f.root), before); return result;
   }
   for (const args of [[], ["--help"], ["projects", "--help"]]) assert.match((await checked(launcher, args)).stdout.toString(), /settdoc/);
-  assert.equal((await checked(launcher, ["--version"])).stdout.toString(), require("../../code/apps/desktop/package.json").version + "\n");
+  assert.equal((await checked(launcher, ["--version"])).stdout.toString(), require("../../apps/desktop/package.json").version + "\n");
   const explicit = ["--state-dir", f.state];
   const projects = json(await checked(launcher, [...explicit, "projects", "--json"]));
   assert.deepEqual(projects.profile, { selection: "explicit", stateDirectory: f.state });
@@ -146,7 +151,7 @@ installed("actual moved bundle: help/version without profile/helper and no syste
   try {
     for (const args of [[], ["--help"], ["projects", "--help"], ["page", "--help"], ["search", "--help"], ["--version"]]) {
       const result = await invoke(launcher, args); assert.equal(result.code, 0, result.stderr.toString()); assert.equal(result.stderr.length, 0, result.stderr.toString());
-      if (args[0] === "--version") assert.equal(result.stdout.toString(), require("../../code/apps/desktop/package.json").version + "\n");
+      if (args[0] === "--version") assert.equal(result.stdout.toString(), require("../../apps/desktop/package.json").version + "\n");
       else assert.match(result.stdout.toString(), /settdoc/);
     }
   } finally { await fs.rename(saved, helper); }

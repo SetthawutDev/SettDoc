@@ -1,4 +1,11 @@
+/*
+ * Purpose: Provides controlled r04b1 restore demo fixtures so safety tests do not depend on private projects or credentials.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 // Standalone synthetic restore demonstration; no test-runner fixtures, user
 // mirrors, credentials, Notion requests, or dependencies beyond native clang.
 const fs = require("node:fs/promises");
@@ -8,18 +15,20 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { MigrationFoundation } = require("../../code/packages/storage/src/migration-foundation.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { MigrationFoundation } = require("../../packages/storage/src/migration-foundation.cjs");
+const { SafePageCommitter } = require("../../packages/storage/src/safe-page-commit.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 
+// Each scenario owns its temporary state so failures and parallel workers cannot contaminate
+// another scenario.
 async function main() {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-r04b1-demo-")));
   try {
     const helper = path.join(root, "safe-filesystem");
     await promisify(execFile)("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
-      path.resolve(__dirname, "../../code/packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helper]);
+      ...nativeHelperSources(path.resolve(__dirname, "../../packages/platform-macos/native/docnest-safe-filesystem.c")), "-o", helper]);
     const factory = (storageRoot) => new MacOSSafeFilesystem({ rootPath: storageRoot, helperExecutable: helper,
       executor: createSafeFilesystemCommandExecutor(helper) });
     const create = (checkpoint) => new MigrationFoundation({ synthetic: true,

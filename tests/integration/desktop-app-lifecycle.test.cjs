@@ -1,10 +1,15 @@
+/*
+ * Purpose: Checks desktop app lifecycle behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { installApplicationLifecycle } = require("../../code/apps/desktop/main/src/app-lifecycle.cjs");
-const { deriveMenuStatus } = require("../../code/apps/desktop/main/src/menu-bar.cjs");
-const { validateLifecycleCommand } = require("../../code/packages/shared-contracts/src/desktop-lifecycle.cjs");
+const { installApplicationLifecycle } = require("../../apps/desktop/main/src/app-lifecycle.cjs");
+const { deriveMenuStatus } = require("../../apps/desktop/main/src/menu-bar.cjs");
+const { validateLifecycleCommand } = require("../../packages/shared-contracts/src/desktop-lifecycle.cjs");
 function deferred() { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; }
 function prevented(target, name) {
   const event = { prevented: false, preventDefault() { this.prevented = true; } };

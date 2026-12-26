@@ -1,10 +1,15 @@
+/*
+ * Purpose: Supports r05 sync ui fixture verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   - tests/appearance/r05-sync-ui.cjs
+ */
 // Synthetic renderer-only fixture. No DocNest services or credentials are loaded.
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import "../../code/apps/desktop/renderer/src/styles/theme.css";
-import { Dashboard } from "../../code/apps/desktop/renderer/src/features/dashboard/Dashboard";
-import { dashboardMockSnapshot } from "../../code/apps/desktop/renderer/src/features/dashboard/dashboard.mock";
-import type { SyncScheduleSnapshot } from "../../code/apps/desktop/renderer/src/services/sync-schedule.types";
+import "../../apps/desktop/renderer/src/styles/theme.css";
+import { Dashboard } from "../../apps/desktop/renderer/src/features/dashboard/Dashboard";
+import { dashboardMockSnapshot } from "../../apps/desktop/renderer/src/features/dashboard/dashboard.mock";
+import type { SyncScheduleSnapshot } from "../../apps/desktop/renderer/src/services/sync-schedule.types";
 let schedule: SyncScheduleSnapshot = { status: "running", activeMode: null, nextMode: "incremental", schedules: [
   { mode: "incremental", eligibleAt: Date.now() + 222000, intervalMs: 300000, status: "scheduled" },
   { mode: "refresh_hierarchy", eligibleAt: Date.now() + 900000, intervalMs: 900000, status: "scheduled" },

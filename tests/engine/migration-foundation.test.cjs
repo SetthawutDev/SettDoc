@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks migration foundation behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -5,7 +10,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
-const { MigrationFoundation } = require("../../code/packages/storage/src/migration-foundation.cjs");
+const { MigrationFoundation } = require("../../packages/storage/src/migration-foundation.cjs");
 const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const time = "2026-10-26T00:00:00.000Z";
@@ -228,7 +233,7 @@ test("pending Full cleanup survives failure, ordinary Incremental state save and
       await fs.writeFile(path.join(root, `receipt-${key}`), "retired synthetic"); } };
   await assert.rejects(foundation().retryCleanup({ ...run, receipts: { ...receipts, apply: async () => { throw new Error("archive failed"); } } }), /archive failed/);
   // This is the same project-state writer used by an ordinary successful run.
-  const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
+  const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
   await new SyncProjectStorage({ committer: createCommitter() }).saveProjectState({ ...run,
     project: { ...metadata().projects[0], lastSuccessfulSyncAt: "2026-10-26T01:00:00.000Z" } });
   assert.equal((await foundation().pending(run)).length, 1);
@@ -289,7 +294,7 @@ test("stale generations, ownership changes and incomplete remote evidence cannot
 
 test("inventory reuses native committed journal readers and preserves run history", async (t) => {
   const root = await fixture(t, null);
-  const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+  const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
   const candidate = convertPageToCandidate({ projectId: "project", targetRelativePath: "index.md",
     page: { pageId: "root", title: "Synthetic", blocks: [] } });
   await createCommitter().commit({ storageRoot: root, candidate });
@@ -334,7 +339,7 @@ test("unmanaged staging collision and intervening metadata are preserved", async
 
 test("raw restore publication validates matching bytes before creating state", async (t) => {
   const root = await fixture(t, null);
-  const { SafeTransactionMetadataStore } = require("../../code/packages/storage/src/safe-transaction-metadata.cjs");
+  const { SafeTransactionMetadataStore } = require("../../packages/storage/src/safe-transaction-metadata.cjs");
   const store = new SafeTransactionMetadataStore({ safeFilesystemFactory: nativeFilesystem });
   await assert.rejects(store.publishManifest({ storageRoot: root, projectId: "project",
     manifest: metadata(), manifestBytes: "{}" }), { code: "INVALID_MANIFEST" });

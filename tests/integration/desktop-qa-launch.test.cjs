@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop qa launch behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -6,9 +11,9 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
-const { configureLaunchProfile } = require("../../code/apps/desktop/main/src/launch-profile.cjs");
-const { MacOSKeychainCredentialStore } = require("../../code/packages/platform-macos/src/macos-keychain-credential-store.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { configureLaunchProfile } = require("../../apps/desktop/main/src/launch-profile.cjs");
+const { MacOSKeychainCredentialStore } = require("../../packages/platform-macos/src/macos-keychain-credential-store.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 function temporary(t) {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "docnest-qa-verification-")));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -67,7 +72,7 @@ test("QA Keychain read/store/delete uses only the QA service; normal identity re
   for (const service of ["", " ", "bad\nidentity", "x".repeat(129)]) assert.throws(() => new MacOSKeychainCredentialStore({ executor, service }));
 });
 function loadMain(requireFn) {
-  const source = path.resolve("code/apps/desktop/main/src/main.cjs"), module = { exports: {} };
+  const source = path.resolve("apps/desktop/main/src/main.cjs"), module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(source, "utf8"), { module, require: requireFn, process: { resourcesPath: undefined }, console: { info() {} } });
 }
 test("entry point aborts before loading any service when profile selection fails", () => {
@@ -88,7 +93,7 @@ test("real main wiring initializes only blank QA repositories, shares QA credent
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => assert.fail("QA startup must not contact Notion");
   t.after(() => { globalThis.fetch = originalFetch; services?.coordinator.stop(); });
-  const source = path.resolve("code/apps/desktop/main/src/main.cjs"), localRequire = createRequire(source);
+  const source = path.resolve("apps/desktop/main/src/main.cjs"), localRequire = createRequire(source);
   loadMain(name => {
     if (name === "electron") return { app, dialog: {} };
     if (name === "./launch-profile.cjs") return { configureLaunchProfile() {
@@ -136,7 +141,7 @@ test("real main wiring initializes only blank QA repositories, shares QA credent
 
 test("QA Settings cannot change native login preferences or the saved startup choice", async t => {
   const directory = temporary(t), handlers = new Map();
-  const source = path.resolve("code/apps/desktop/main/src/settings-ipc.cjs"), localRequire = createRequire(source), module = { exports: {} };
+  const source = path.resolve("apps/desktop/main/src/settings-ipc.cjs"), localRequire = createRequire(source), module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(source, "utf8"), { module, require: name => name === "electron" ? {
     app: { getPath: () => directory, getVersion: () => "0.0.0", setLoginItemSettings: () => assert.fail("QA must not write login items") },
     ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
@@ -152,7 +157,7 @@ test("Add Project IPC uses the injected QA credential store without constructing
   const repository = new SettingsRepository({ stateDirectory: directory });
   await repository.setMainFolder(directory);
   await repository.setConnectionMetadata({ status: "connected", workspaceId: "synthetic-qa" });
-  const source = path.resolve("code/apps/desktop/main/src/add-project-ipc.cjs"), localRequire = createRequire(source), module = { exports: {} };
+  const source = path.resolve("apps/desktop/main/src/add-project-ipc.cjs"), localRequire = createRequire(source), module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(source, "utf8"), { module, URL, require: name => {
     if (name === "electron") return { app: { getPath: () => directory }, dialog: {}, ipcMain: { handle: (name, handler) => handlers.set(name, handler) } };
     if (name.endsWith("macos-keychain-credential-store.cjs")) return { MacOSKeychainCredentialStore: class { constructor() { assert.fail("QA must never fall back to production credentials"); } } };

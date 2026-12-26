@@ -1,8 +1,13 @@
+/*
+ * Purpose: Checks desktop coordinator shutdown behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { memoryLatestRuns } = require("../helpers/memory-latest-runs.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
 function deferred() { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; }
 function harness(options = {}) {
   const settings = { connection: { status: "connected" }, mainFolder: "/mirror", globallyPaused: options.paused ?? false,

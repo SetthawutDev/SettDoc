@@ -1,8 +1,13 @@
+/*
+ * Purpose: Checks incremental membership behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { createProjectHierarchy, planHierarchyPaths } = require("../../code/packages/sync-core/src/hierarchy-path-planner.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { createProjectHierarchy, planHierarchyPaths } = require("../../packages/sync-core/src/hierarchy-path-planner.cjs");
 const now = "2026-11-01T00:00:00.000Z";
 async function run(change) {
   const nodes = [{ pageId: "A", parentPageId: null, title: "A" },

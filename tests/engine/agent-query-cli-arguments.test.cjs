@@ -1,9 +1,14 @@
+/*
+ * Purpose: Checks agent query cli arguments behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseArguments: parse, identifyInvocation, helpText, CliError } = require("../../code/apps/cli/src/arguments.cjs");
-const { display, classifyError, exitCode } = require("../../code/apps/cli/src/output.cjs");
+const { parseArguments: parse, identifyInvocation, helpText, CliError } = require("../../apps/cli/src/arguments.cjs");
+const { display, classifyError, exitCode } = require("../../apps/cli/src/output.cjs");
 const PAGE = "AbCdEf01-2345-6789-abcd-ef0123456789";
 
 for (const command of ["projects", "page", "search"]) test(`parses ${command}, common option positions and equals forms`, () => {

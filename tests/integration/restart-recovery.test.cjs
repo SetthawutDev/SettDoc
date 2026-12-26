@@ -1,4 +1,11 @@
+/*
+ * Purpose: Checks restart recovery behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -6,22 +13,22 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
-const { LatestRunRepository, validateLatestRuns } = require("../../code/packages/storage/src/latest-run-repository.cjs");
-const { StorageMigrationRepository } = require("../../code/packages/storage/src/storage-migration-repository.cjs");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { createStorageChangeService } = require("../../code/apps/desktop/main/src/storage-change.cjs");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
-const { SafePageCommitter } = require("../../code/packages/storage/src/safe-page-commit.cjs");
-const { createNormalizedPage } = require("../../code/packages/sync-core/src/normalized-page.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
+const { LatestRunRepository, validateLatestRuns } = require("../../packages/storage/src/latest-run-repository.cjs");
+const { StorageMigrationRepository } = require("../../packages/storage/src/storage-migration-repository.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { createStorageChangeService } = require("../../apps/desktop/main/src/storage-change.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { SafePageCommitter } = require("../../packages/storage/src/safe-page-commit.cjs");
+const { createNormalizedPage } = require("../../packages/sync-core/src/normalized-page.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
 let build, helper;
 before(async () => {
   build = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-restart-native-"));
   helper = path.join(build, "safe-filesystem");
-  await promisify(execFile)("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic", "-Wconversion", "-Wshadow", "-Wformat=2", "-Wstrict-prototypes", "-Wmissing-prototypes", "code/packages/platform-macos/native/docnest-safe-filesystem.c", "-o", helper]);
+  await promisify(execFile)("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic", "-Wconversion", "-Wshadow", "-Wformat=2", "-Wstrict-prototypes", "-Wmissing-prototypes", ...nativeHelperSources("packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helper]);
 });
 after(() => fs.rm(build, { recursive: true, force: true }));
 const native = (rootPath) => new MacOSSafeFilesystem({ rootPath, helperExecutable: helper, executor: createSafeFilesystemCommandExecutor(helper) });
@@ -334,7 +341,7 @@ test("staged malformed write leaves previous valid durable latest untouched", as
 test("restored latest uses safe renderer outcome/count mapping for every completed outcome", async (t) => {
   const f = await fixture(t);
   const syncFs = require("node:fs"), vm = require("node:vm"), { createRequire } = require("node:module");
-  const source = path.resolve("code/apps/desktop/main/src/sync-ipc.cjs"), localRequire = createRequire(source);
+  const source = path.resolve("apps/desktop/main/src/sync-ipc.cjs"), localRequire = createRequire(source);
   for (const outcome of ["success", "partial_success", "failed", "canceled"]) {
     await f.latest.set("a", terminal("refresh_hierarchy", outcome));
     const restarted = f.coordinator(); await restarted.initialize();

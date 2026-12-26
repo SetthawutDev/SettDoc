@@ -16,6 +16,13 @@ No profile migration is required. Existing local mirror paths remain unchanged.
 
 macOS 15.0 or newer. Builds retain the existing ad hoc signing and are not notarized.
 
+## Reviewing the code
+
+Start with the [code review map](docs/code-map.md) for entry points, execution
+flow, file responsibilities, and direct consumers. Application entry points live
+in `apps/`, reusable implementation lives in `packages/`, and verification lives
+in `tests/`. File headers and focused comments explain responsibilities and safety decisions.
+
 ## Development checkout
 
 - Local directory: `~/Projects/SettDoc`
@@ -27,13 +34,13 @@ Run development commands from the checkout:
 
 ```sh
 cd ~/Projects/SettDoc
-npm --prefix code/apps/desktop/renderer run dev
+npm --prefix apps/desktop/renderer run dev
 ```
 
 Validate renderer types with:
 
 ```sh
-npm --prefix code/apps/desktop/renderer run typecheck
+npm --prefix apps/desktop/renderer run typecheck
 ```
 
 ## Private local data
@@ -47,10 +54,10 @@ Examples and test fixtures must use synthetic data.
 Build with Node.js 22.12 or newer on macOS:
 
 ```sh
-npm --prefix code/apps/desktop run dist:mac -- arm64
-npm --prefix code/apps/desktop run dist:mac -- x64
-npm --prefix code/apps/desktop run verify:package -- arm64
-npm --prefix code/apps/desktop run smoke:package -- arm64
+npm --prefix apps/desktop run dist:mac -- arm64
+npm --prefix apps/desktop run dist:mac -- x64
+npm --prefix apps/desktop run verify:package -- arm64
+npm --prefix apps/desktop run smoke:package -- arm64
 ```
 
 Artifacts use `SettDoc-2.0.0-<arch>-local.dmg` and contain `SettDoc.app`.

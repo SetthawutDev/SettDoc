@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop sync ipc behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +12,7 @@ const { createRequire } = require("node:module");
 const path = require("node:path");
 
 test("sync IPC forwards real active metadata and maps canceled completed runs safely", async () => {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/sync-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/sync-ipc.cjs");
   const localRequire = createRequire(source);
   const handlers = new Map();
   const module = { exports: {} };

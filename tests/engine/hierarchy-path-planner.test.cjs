@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks hierarchy path planner behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const nodeFs = require("node:fs");
@@ -5,10 +10,10 @@ const nodeFs = require("node:fs");
 const {
   createProjectHierarchy,
   planHierarchyPaths,
-} = require("../../code/packages/sync-core/src/hierarchy-path-planner.cjs");
+} = require("../../packages/sync-core/src/hierarchy-path-planner.cjs");
 const {
   createReferenceResolutionContext,
-} = require("../../code/packages/sync-core/src/reference-context.cjs");
+} = require("../../packages/sync-core/src/reference-context.cjs");
 
 function page(pageId, parentPageId, title) {
   return { pageId, parentPageId, title };

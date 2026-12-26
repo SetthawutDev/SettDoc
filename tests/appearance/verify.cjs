@@ -1,3 +1,8 @@
+/*
+ * Purpose: Supports verify verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 "use strict";
 // Run with the repository Electron binary. Uses synthetic fixtures and a temporary
 // profile; never initializes DocNest services, credentials, or the project registry.
@@ -6,7 +11,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const renderer = path.resolve(__dirname, "../../code/apps/desktop/renderer");
+const renderer = path.resolve(__dirname, "../../apps/desktop/renderer");
 const { build } = require(path.join(renderer, "node_modules/esbuild"));
 const surfaces = process.argv.length > 2 ? process.argv.slice(2) : ["foundation", "dashboard", "project-details", "settings", "add-project", "add-project-validating", "add-project-cooldown", "remove-project", "change-storage", "quit-confirmation", "detailed-progress"];
 let temporary, window;

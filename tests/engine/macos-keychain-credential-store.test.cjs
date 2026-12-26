@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks macos keychain credential store behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { randomBytes } = require("node:crypto");
@@ -8,15 +13,15 @@ const path = require("node:path");
 const {
   CREDENTIAL_ERROR_CODES,
   assertNotionCredentialStore,
-} = require("../../code/packages/platform-macos/src/notion-credential-store.cjs");
+} = require("../../packages/platform-macos/src/notion-credential-store.cjs");
 const {
   KEYCHAIN_IDENTITY,
   MacOSKeychainCredentialStore,
   SECURITY_ITEM_NOT_FOUND_EXIT_CODE,
-} = require("../../code/packages/platform-macos/src/macos-keychain-credential-store.cjs");
+} = require("../../packages/platform-macos/src/macos-keychain-credential-store.cjs");
 const {
   SECURITY_EXECUTABLE,
-} = require("../../code/packages/platform-macos/src/security-command-executor.cjs");
+} = require("../../packages/platform-macos/src/security-command-executor.cjs");
 
 function runtimeCredential() {
   return randomBytes(24).toString("hex");
@@ -273,7 +278,7 @@ test("adapter operations do not write settings or modify project manifests", asy
 
 test("adapter source has no Notion, settings, manifest, logging, or environment dependency", async () => {
   const source = await fs.readFile(
-    path.join(__dirname, "../../code/packages/platform-macos/src/macos-keychain-credential-store.cjs"),
+    path.join(__dirname, "../../packages/platform-macos/src/macos-keychain-credential-store.cjs"),
     "utf8",
   );
 

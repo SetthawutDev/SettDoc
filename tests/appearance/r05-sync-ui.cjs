@@ -1,3 +1,8 @@
+/*
+ * Purpose: Supports r05 sync ui verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   No direct maintained consumer identified.
+ */
 "use strict";
 // Isolated Electron renderer QA: no production preload, main services, or Notion.
 const { app, BrowserWindow, nativeTheme } = require("electron");
@@ -5,14 +10,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { build } = require("../../code/apps/desktop/renderer/node_modules/esbuild");
+const { build } = require("../../apps/desktop/renderer/node_modules/esbuild");
 let temporary, win;
 const timeout = setTimeout(() => app.exit(1), 60000);
 (async () => {
   temporary = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-r05-ui-"));
   app.setPath("userData", path.join(temporary, "profile"));
   await build({ entryPoints: [path.join(__dirname, "r05-sync-ui-fixture.tsx")], bundle: true, outfile: path.join(temporary, "fixture.js"), jsx: "automatic",
-    nodePaths: [path.resolve(__dirname, "../../code/apps/desktop/renderer/node_modules")], define: { "process.env.NODE_ENV": '"production"' } });
+    nodePaths: [path.resolve(__dirname, "../../apps/desktop/renderer/node_modules")], define: { "process.env.NODE_ENV": '"production"' } });
   await fs.writeFile(path.join(temporary, "index.html"), '<!doctype html><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>');
   await app.whenReady();
   win = new BrowserWindow({ show: false, width: 1200, height: 800, useContentSize: true,

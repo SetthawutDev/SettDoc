@@ -1,13 +1,18 @@
+/*
+ * Purpose: Checks desktop add project behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { createAddProjectService, createMirrorFolderName } = require('../../code/apps/desktop/main/src/add-project-ipc.cjs');
-const { SettingsRepository } = require('../../code/packages/storage/src/settings-repository.cjs');
-const { validateAddProjectCommand } = require('../../code/packages/shared-contracts/src/desktop-add-project.cjs');
-const { createDesktopSyncCoordinator } = require('../../code/apps/desktop/main/src/sync-coordinator.cjs');
-const { NotionHierarchyDiscovery } = require('../../code/packages/sync-core/src/notion-hierarchy-discovery.cjs');
+const { createAddProjectService, createMirrorFolderName } = require('../../apps/desktop/main/src/add-project-ipc.cjs');
+const { SettingsRepository } = require('../../packages/storage/src/settings-repository.cjs');
+const { validateAddProjectCommand } = require('../../packages/shared-contracts/src/desktop-add-project.cjs');
+const { createDesktopSyncCoordinator } = require('../../apps/desktop/main/src/sync-coordinator.cjs');
+const { NotionHierarchyDiscovery } = require('../../packages/sync-core/src/notion-hierarchy-discovery.cjs');
 const ids = ['a', 'b', 'c'].map(c => c.repeat(32));
 const urlFor = id => `https://www.notion.so/${id}`;
 const url = urlFor(ids[0]);
@@ -182,7 +187,7 @@ test('30,000 nested synthetic blocks: zero block-list requests and zero hierarch
   const original = NotionHierarchyDiscovery.prototype.discover;
   NotionHierarchyDiscovery.prototype.discover = async function(...args) { traversals++; return original.apply(this, args); };
   t.after(() => { NotionHierarchyDiscovery.prototype.discover = original; });
-  const { NotionReader } = require('../../code/packages/sync-core/src/notion-reader.cjs');
+  const { NotionReader } = require('../../packages/sync-core/src/notion-reader.cjs');
   const reader = new NotionReader({ api: {
     async retrievePage({ pageId }) { f.requests.pages++; return page(pageId); },
     async listBlockChildren({ blockId }) { f.requests.blocks++; return { results: nested.has(blockId) ? [nested.get(blockId)] : [], has_more: false }; },
@@ -220,9 +225,9 @@ test('unwritable destination fails validation and late registration without outp
 });
 
 test('Electron IPC validates the contract and forwards firstSync to the shared coordinator', async t => {
-  const { registerAddProjectIpc } = require('../../code/apps/desktop/main/src/add-project-ipc.cjs');
-  const { SettingsRepository } = require('../../code/packages/storage/src/settings-repository.cjs');
-  const { MacOSKeychainCredentialStore } = require('../../code/packages/platform-macos/src/macos-keychain-credential-store.cjs');
+  const { registerAddProjectIpc } = require('../../apps/desktop/main/src/add-project-ipc.cjs');
+  const { SettingsRepository } = require('../../packages/storage/src/settings-repository.cjs');
+  const { MacOSKeychainCredentialStore } = require('../../packages/platform-macos/src/macos-keychain-credential-store.cjs');
   const Module = require('node:module');
   const f = await fixture(t);
   const stateDirectory = path.join(f.dir, 'state');

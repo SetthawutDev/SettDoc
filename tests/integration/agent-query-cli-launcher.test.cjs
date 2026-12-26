@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks agent query cli launcher behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +12,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const execute = promisify(execFile);
-const source = path.resolve(__dirname, "../../code/apps/desktop/packaging/docnest");
+const source = path.resolve(__dirname, "../../apps/desktop/packaging/docnest");
 
 async function fixture(t) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-launcher-")));

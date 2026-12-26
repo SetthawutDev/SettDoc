@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks rel02 failure classification behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,10 +12,10 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
-const { SyncEngine } = require("../../code/packages/sync-core/src/sync-engine.cjs");
-const { issueFromError, safeIssues, issuesFromResult } = require("../../code/packages/shared-contracts/src/sync-issues.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
+const { SyncEngine } = require("../../packages/sync-core/src/sync-engine.cjs");
+const { issueFromError, safeIssues, issuesFromResult } = require("../../packages/shared-contracts/src/sync-issues.cjs");
 
 const summary = { committed: 2, relocated: 0, unchanged: 1, failed: 0, inaccessible: 0, conflicted: 0 };
 const history = { mode: "full", outcome: "success", summary, issues: [],
@@ -34,7 +39,7 @@ async function fixture(t) {
 }
 
 function ipc(coordinator) {
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/sync-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/sync-ipc.cjs");
   const localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, require: (name) => name === "electron"
     ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn) } } : localRequire(name) });
@@ -205,7 +210,7 @@ for (const followup of ["blocked", "preflight", "page"]) test(`deferred publicat
 });
 
 test("V1.0.1 coordinator retains sanitized API diagnostics after successful Refresh without stale Attention", async (t) => {
-  const { SyncDiagnosticRepository } = require("../../code/packages/storage/src/sync-diagnostic-repository.cjs");
+  const { SyncDiagnosticRepository } = require("../../packages/storage/src/sync-diagnostic-repository.cjs");
   const f = await fixture(t);
   f.runtime.runProject = async () => ({ mode: "incremental", outcome: "failed",
     summary: { ...summary, inaccessible: 1 }, failures: [{ pageId: "page", stage: "page_metadata",

@@ -1,15 +1,20 @@
+/*
+ * Purpose: Checks candidate source map behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
-const { createSourceMap } = require("../../code/packages/sync-core/src/source-map.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
+const { createSourceMap } = require("../../packages/sync-core/src/source-map.cjs");
 const {
   SafePageCommitter,
   createLegacyUnsafeSinglePageCommitterForTests,
-} = require("../../code/packages/storage/src/safe-page-commit.cjs");
+} = require("../../packages/storage/src/safe-page-commit.cjs");
 
 async function temporaryStorage(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-source-map-"));

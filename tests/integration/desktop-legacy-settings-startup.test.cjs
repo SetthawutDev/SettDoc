@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop legacy settings startup behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -24,7 +29,7 @@ for (const shape of ["fresh", "canonical-v1", "legacy-v1", "malformed"]) {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = () => assert.fail("startup must not contact Notion or GitHub");
     t.after(() => { globalThis.fetch = originalFetch; });
-    const source = path.resolve("code/apps/desktop/main/src/main.cjs"), localRequire = createRequire(source);
+    const source = path.resolve("apps/desktop/main/src/main.cjs"), localRequire = createRequire(source);
     const app = { isPackaged: false, getPath: name => { assert.equal(name, "userData"); return f.stateDirectory; },
       getVersion: () => "1.0.1", once() {} };
     let startup, updateStarts = 0;

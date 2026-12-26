@@ -1,10 +1,15 @@
+/*
+ * Purpose: Checks markdown converter behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const nodeFs = require("node:fs");
 
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
 
 function sha256(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");

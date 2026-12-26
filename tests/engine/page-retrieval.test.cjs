@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks page retrieval behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
@@ -8,12 +13,12 @@ const os = require("node:os");
 const { createHash } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { createPageRetrieval, PageRetrievalError } = require("../../code/packages/storage/src/page-retrieval.cjs");
-const { createReadOnlyProjectStorage } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
-const { ReadOnlyStorageError } = require("../../code/packages/platform-macos/src/read-only-files.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { createPageRetrieval, PageRetrievalError } = require("../../packages/storage/src/page-retrieval.cjs");
+const { createReadOnlyProjectStorage } = require("../../packages/storage/src/read-only-project-storage.cjs");
+const { ReadOnlyStorageError } = require("../../packages/platform-macos/src/read-only-files.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
 
 const PROJECT = "11111111-1111-1111-1111-111111111111";
 const OTHER = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -215,7 +220,7 @@ test("proven ambiguity takes precedence over incomplete coverage", async (t) => 
 test("fresh manifest evidence can replace a failed catalog observation", async (t) => {
   const f = await fixture(t), original = f.store(); let calls = 0;
   const storage = { readSettings: original.readSettings, async readManifest(id) {
-    if (++calls === 1) { const { ReadOnlyProjectStorageError } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
+    if (++calls === 1) { const { ReadOnlyProjectStorageError } = require("../../packages/storage/src/read-only-project-storage.cjs");
       throw new ReadOnlyProjectStorageError("MANIFEST_NOT_FOUND", true); }
     return original.readManifest(id);
   } };
@@ -503,8 +508,8 @@ test("production helper retrieval is strictly read-only, offline, and preserves 
       })().catch((error) => { console.error(error); process.exitCode = 1; });
     `;
     const result = await promisify(execFile)(process.execPath, ["-e", script, f.stateDirectory,
-      nativeFilesystem(f.root).helperExecutable, path.resolve(__dirname, "../../code/packages/storage/src/read-only-project-storage.cjs"),
-      path.resolve(__dirname, "../../code/packages/storage/src/page-retrieval.cjs"), PAGE, ABSENT], { shell: false });
+      nativeFilesystem(f.root).helperExecutable, path.resolve(__dirname, "../../packages/storage/src/read-only-project-storage.cjs"),
+      path.resolve(__dirname, "../../packages/storage/src/page-retrieval.cjs"), PAGE, ABSENT], { shell: false });
     assert.equal(result.stderr, ""); assert.ok(JSON.parse(result.stdout).bodies > 0);
     assert.deepEqual(await inventory(f.root), before);
   } finally { for (const directory of directories) await fs.chmod(directory, 0o700); }

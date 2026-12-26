@@ -1,4 +1,11 @@
+/*
+ * Purpose: Checks desktop project removal behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -8,24 +15,24 @@ const os = require("node:os");
 const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
-const { createDesktopSyncCoordinator } = require("../../code/apps/desktop/main/src/sync-coordinator.cjs");
-const { createSyncRuntime } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { LatestRunRepository } = require("../../code/packages/storage/src/latest-run-repository.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
-const { SyncProjectStorage } = require("../../code/packages/storage/src/sync-project-storage.cjs");
-const { MacOSSafeFilesystem } = require("../../code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = require("../../code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
-const { createNormalizedPage } = require("../../code/packages/sync-core/src/normalized-page.cjs");
-const { convertPageToCandidate } = require("../../code/packages/sync-core/src/markdown-converter.cjs");
-const { planPageAssets } = require("../../code/packages/sync-core/src/asset-planner.cjs");
-const { validateProjectDetailsCommand } = require("../../code/packages/shared-contracts/src/desktop-project-details.cjs");
+const { createDesktopSyncCoordinator } = require("../../apps/desktop/main/src/sync-coordinator.cjs");
+const { createSyncRuntime } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { LatestRunRepository } = require("../../packages/storage/src/latest-run-repository.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
+const { SyncProjectStorage } = require("../../packages/storage/src/sync-project-storage.cjs");
+const { MacOSSafeFilesystem } = require("../../packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = require("../../packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { createNormalizedPage } = require("../../packages/sync-core/src/normalized-page.cjs");
+const { convertPageToCandidate } = require("../../packages/sync-core/src/markdown-converter.cjs");
+const { planPageAssets } = require("../../packages/sync-core/src/asset-planner.cjs");
+const { validateProjectDetailsCommand } = require("../../packages/shared-contracts/src/desktop-project-details.cjs");
 
 function deferred() { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; }
 let build, helperExecutable;
 test.before(async () => {
   build = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-i22-integration-native-"));
   helperExecutable = path.join(build, "safe-filesystem");
-  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", path.resolve(__dirname, "../../code/packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helperExecutable]);
+  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", ...nativeHelperSources(path.resolve(__dirname, "../../packages/platform-macos/native/docnest-safe-filesystem.c")), "-o", helperExecutable]);
 });
 test.after(async () => { await fs.rm(build, { recursive: true, force: true }); });
 
@@ -56,7 +63,7 @@ async function fixture(t) {
     },
   };
   const coordinator = createDesktopSyncCoordinator({ stateDirectory, repository, runtime });
-  const handlers = new Map(), source = path.resolve(__dirname, "../../code/apps/desktop/main/src/project-details-ipc.cjs"), module = { exports: {} };
+  const handlers = new Map(), source = path.resolve(__dirname, "../../apps/desktop/main/src/project-details-ipc.cjs"), module = { exports: {} };
   const localRequire = createRequire(source);
   vm.runInNewContext(syncFs.readFileSync(source, "utf8"), { module, require: (name) => name === "electron" ? {
     app: { getPath: () => stateDirectory }, clipboard: {}, shell: {}, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },

@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks read only files behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +12,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { createReadOnlyFiles } = require("../../code/packages/platform-macos/src/read-only-files.cjs");
+const { createReadOnlyFiles } = require("../../packages/platform-macos/src/read-only-files.cjs");
 const { nativeFilesystem } = require("../helpers/native-storage.cjs");
 
 async function fixture(t) {

@@ -1,4 +1,11 @@
+/*
+ * Purpose: Supports r05 delete managed files verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   - tests/integration/desktop-removal-performance.test.cjs
+ */
 "use strict";
+const { nativeHelperSources } = require("../../packages/platform-macos/src/native-helper-sources.cjs");
+
 // Disposable, offline native-filesystem profile of the real removal IPC path.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -12,19 +19,19 @@ const { createRequire } = require("node:module");
 const vm = require("node:vm");
 const repo = path.resolve(__dirname, "../..");
 const load = name => require(path.join(repo, name));
-const { SettingsRepository } = load("code/packages/storage/src/settings-repository.cjs");
-const { SyncProjectStorage } = load("code/packages/storage/src/sync-project-storage.cjs");
-const { SafePageCommitter } = load("code/packages/storage/src/safe-page-commit.cjs");
-const { SafeManagedMutationCommitter } = load("code/packages/storage/src/safe-managed-mutation.cjs");
-const { SafeTransactionMetadataStore } = load("code/packages/storage/src/safe-transaction-metadata.cjs");
-const { MacOSSafeFilesystem } = load("code/packages/platform-macos/src/safe-filesystem.cjs");
-const { createSafeFilesystemCommandExecutor } = load("code/packages/platform-macos/src/safe-filesystem-command-executor.cjs");
-const { createNormalizedPage } = load("code/packages/sync-core/src/normalized-page.cjs");
-const { convertPageToCandidate } = load("code/packages/sync-core/src/markdown-converter.cjs");
-const { planPageAssets } = load("code/packages/sync-core/src/asset-planner.cjs");
-const { createAssetCandidate } = load("code/packages/sync-core/src/asset-candidate.cjs");
-const { createSyncRuntime } = load("code/apps/desktop/main/src/sync-runtime.cjs");
-const { createDesktopSyncCoordinator } = load("code/apps/desktop/main/src/sync-coordinator.cjs");
+const { SettingsRepository } = load("packages/storage/src/settings-repository.cjs");
+const { SyncProjectStorage } = load("packages/storage/src/sync-project-storage.cjs");
+const { SafePageCommitter } = load("packages/storage/src/safe-page-commit.cjs");
+const { SafeManagedMutationCommitter } = load("packages/storage/src/safe-managed-mutation.cjs");
+const { SafeTransactionMetadataStore } = load("packages/storage/src/safe-transaction-metadata.cjs");
+const { MacOSSafeFilesystem } = load("packages/platform-macos/src/safe-filesystem.cjs");
+const { createSafeFilesystemCommandExecutor } = load("packages/platform-macos/src/safe-filesystem-command-executor.cjs");
+const { createNormalizedPage } = load("packages/sync-core/src/normalized-page.cjs");
+const { convertPageToCandidate } = load("packages/sync-core/src/markdown-converter.cjs");
+const { planPageAssets } = load("packages/sync-core/src/asset-planner.cjs");
+const { createAssetCandidate } = load("packages/sync-core/src/asset-candidate.cjs");
+const { createSyncRuntime } = load("apps/desktop/main/src/sync-runtime.cjs");
+const { createDesktopSyncCoordinator } = load("apps/desktop/main/src/sync-coordinator.cjs");
 
 function profiler() {
   let active = false;
@@ -100,11 +107,13 @@ async function mergeDirectory(source, destination) {
   }
 }
 
+// Each scenario owns its temporary state so failures and parallel workers cannot contaminate
+// another scenario.
 async function createRemovalFixture({ pages = 60, progress = () => {} } = {}) {
   const directory = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "docnest-removal-profile-")));
   const helper = path.join(directory, "safe-filesystem"), storageRoot = path.join(directory, "Mirror"), stateDirectory = path.join(directory, "state");
   await fs.mkdir(storageRoot);
-  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic", path.join(repo, "code/packages/platform-macos/native/docnest-safe-filesystem.c"), "-o", helper]);
+  execFileSync("/usr/bin/xcrun", ["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic", ...nativeHelperSources(path.join(repo, "packages/platform-macos/native/docnest-safe-filesystem.c")), "-o", helper]);
   const measurement = profiler();
   const safeFilesystemFactory = rootPath => {
     const executor = createSafeFilesystemCommandExecutor(helper);
@@ -142,7 +151,7 @@ async function createRemovalFixture({ pages = 60, progress = () => {} } = {}) {
   const coordinator = createDesktopSyncCoordinator({ stateDirectory, repository, runtime });
   const removal = coordinator.withProjectRemoval;
   coordinator.withProjectRemoval = (...args) => measurement.timed("coordinator.withProjectRemoval", () => removal(...args));
-  const source = path.join(repo, "code/apps/desktop/main/src/project-details-ipc.cjs"), localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
+  const source = path.join(repo, "apps/desktop/main/src/project-details-ipc.cjs"), localRequire = createRequire(source), handlers = new Map(), module = { exports: {} };
   vm.runInNewContext(await fs.readFile(source, "utf8"), { module, require: name => name === "electron" ? {
     app: { getPath: () => stateDirectory }, ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, clipboard: {}, shell: {},
   } : localRequire(name) });

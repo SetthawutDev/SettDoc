@@ -1,22 +1,27 @@
+/*
+ * Purpose: Supports fixtures verification using synthetic inputs and explicit test boundaries.
+ * Used by:
+ *   - tests/appearance/verify.cjs
+ */
 import { createRoot } from "react-dom/client";
-import "../../code/apps/desktop/renderer/src/styles/theme.css";
-import { Dashboard } from "../../code/apps/desktop/renderer/src/features/dashboard/Dashboard";
-import { dashboardMockSnapshot } from "../../code/apps/desktop/renderer/src/features/dashboard/dashboard.mock";
-import { ProjectDetails } from "../../code/apps/desktop/renderer/src/features/project-details/ProjectDetails";
-import { projectDetailsMockSnapshot } from "../../code/apps/desktop/renderer/src/features/project-details/project-details.mock";
-import { Settings } from "../../code/apps/desktop/renderer/src/features/settings/Settings";
-import { settingsMockSnapshot } from "../../code/apps/desktop/renderer/src/features/settings/settings.mock";
-import { AddProject } from "../../code/apps/desktop/renderer/src/features/add-project/AddProject";
-import { addProjectMockSnapshot } from "../../code/apps/desktop/renderer/src/features/add-project/add-project.mock";
-import { RemoveProject } from "../../code/apps/desktop/renderer/src/features/remove-project/RemoveProject";
-import { removeProjectMockSnapshot } from "../../code/apps/desktop/renderer/src/features/remove-project/remove-project.mock";
-import { ChangeStorage } from "../../code/apps/desktop/renderer/src/features/change-storage/ChangeStorage";
-import { changeStorageMockSnapshot } from "../../code/apps/desktop/renderer/src/features/change-storage/change-storage.mock";
-import { QuitConfirmation } from "../../code/apps/desktop/renderer/src/features/quit-confirmation/QuitConfirmation";
-import { quitConfirmationMockSnapshot } from "../../code/apps/desktop/renderer/src/features/quit-confirmation/quit-confirmation.mock";
-import { DetailedProgress } from "../../code/apps/desktop/renderer/src/features/detailed-progress/DetailedProgress";
-import { detailedProgressMockSnapshot } from "../../code/apps/desktop/renderer/src/features/detailed-progress/detailed-progress.mock";
-import { Button, StatusBadge, Callout, ProgressBlock, PathRow } from "../../code/apps/desktop/renderer/src/components";
+import "../../apps/desktop/renderer/src/styles/theme.css";
+import { Dashboard } from "../../apps/desktop/renderer/src/features/dashboard/Dashboard";
+import { dashboardMockSnapshot } from "../../apps/desktop/renderer/src/features/dashboard/dashboard.mock";
+import { ProjectDetails } from "../../apps/desktop/renderer/src/features/project-details/ProjectDetails";
+import { projectDetailsMockSnapshot } from "../../apps/desktop/renderer/src/features/project-details/project-details.mock";
+import { Settings } from "../../apps/desktop/renderer/src/features/settings/Settings";
+import { settingsMockSnapshot } from "../../apps/desktop/renderer/src/features/settings/settings.mock";
+import { AddProject } from "../../apps/desktop/renderer/src/features/add-project/AddProject";
+import { addProjectMockSnapshot } from "../../apps/desktop/renderer/src/features/add-project/add-project.mock";
+import { RemoveProject } from "../../apps/desktop/renderer/src/features/remove-project/RemoveProject";
+import { removeProjectMockSnapshot } from "../../apps/desktop/renderer/src/features/remove-project/remove-project.mock";
+import { ChangeStorage } from "../../apps/desktop/renderer/src/features/change-storage/ChangeStorage";
+import { changeStorageMockSnapshot } from "../../apps/desktop/renderer/src/features/change-storage/change-storage.mock";
+import { QuitConfirmation } from "../../apps/desktop/renderer/src/features/quit-confirmation/QuitConfirmation";
+import { quitConfirmationMockSnapshot } from "../../apps/desktop/renderer/src/features/quit-confirmation/quit-confirmation.mock";
+import { DetailedProgress } from "../../apps/desktop/renderer/src/features/detailed-progress/DetailedProgress";
+import { detailedProgressMockSnapshot } from "../../apps/desktop/renderer/src/features/detailed-progress/detailed-progress.mock";
+import { Button, StatusBadge, Callout, ProgressBlock, PathRow } from "../../apps/desktop/renderer/src/components";
 
 const noop = () => {};
 const longPath = "/Users/Example/" + "Long folder name/".repeat(30) + "project.md";

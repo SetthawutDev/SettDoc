@@ -1,7 +1,12 @@
+/*
+ * Purpose: Checks desktop update checker behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createUpdateChecker, compareVersions, validateReleaseUrl, API_URL, PERIOD, COOLDOWN } = require("../../code/apps/desktop/main/src/update-checker.cjs");
+const { createUpdateChecker, compareVersions, validateReleaseUrl, API_URL, PERIOD, COOLDOWN } = require("../../apps/desktop/main/src/update-checker.cjs");
 const root = "https://github.com/SetthawutDev/SettDoc-Releases/releases";
 function release(version = "1.0.1", overrides = {}) {
   return { tag_name: `v${version}`, html_url: `${root}/tag/v${version}`, draft: false, prerelease: false, published_at: "2026-11-03T00:00:00Z",
@@ -121,7 +126,7 @@ test("Settings IPC manual check and download are authorized, exact commands; sub
   const sender = { mainFrame: {}, isDestroyed: () => false, send: (...args) => messages.push(args) };
   const event = { sender, senderFrame: sender.mainFrame };
   const h = harness({ currentVersion: "1.0.0+installed" });
-  const source = path.resolve(__dirname, "../../code/apps/desktop/main/src/settings-ipc.cjs");
+  const source = path.resolve(__dirname, "../../apps/desktop/main/src/settings-ipc.cjs");
   const localRequire = createRequire(source), module = { exports: {} };
   vm.runInNewContext(await fs.readFile(source, "utf8"), { module, require: name => name === "electron" ? {
     app: { getPath: () => directory, getVersion: () => "1.0.0+installed" }, clipboard: {},
@@ -146,7 +151,7 @@ test("Settings IPC manual check and download are authorized, exact commands; sub
 test("preload update subscription strips Electron events and removes its exact listener", async () => {
   const fs = require("node:fs/promises"), path = require("node:path"), vm = require("node:vm");
   let api; const events = new Map();
-  vm.runInNewContext(await fs.readFile(path.resolve(__dirname, "../../code/apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({
+  vm.runInNewContext(await fs.readFile(path.resolve(__dirname, "../../apps/desktop/preload/src/preload.cjs"), "utf8"), { require: () => ({
     contextBridge: { exposeInMainWorld: (_name, value) => { api = value; } },
     ipcRenderer: { on: (channel, listener) => events.set(channel, listener), removeListener: (channel, listener) => { assert.equal(events.get(channel), listener); events.delete(channel); } },
   }) });

@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks desktop notion rate limit behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
@@ -5,11 +10,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { createNotionRequestQueue } = require("../../code/apps/desktop/main/src/notion-request-queue.cjs");
-const { createNotionApi, createNotionRequest } = require("../../code/apps/desktop/main/src/sync-runtime.cjs");
-const { NotionReader } = require("../../code/packages/sync-core/src/notion-reader.cjs");
-const { AssetRetriever } = require("../../code/packages/sync-core/src/asset-retriever.cjs");
-const { createAddProjectService } = require("../../code/apps/desktop/main/src/add-project-ipc.cjs");
+const { createNotionRequestQueue } = require("../../apps/desktop/main/src/notion-request-queue.cjs");
+const { createNotionApi, createNotionRequest } = require("../../apps/desktop/main/src/sync-runtime.cjs");
+const { NotionReader } = require("../../packages/sync-core/src/notion-reader.cjs");
+const { AssetRetriever } = require("../../packages/sync-core/src/asset-retriever.cjs");
+const { createAddProjectService } = require("../../apps/desktop/main/src/add-project-ipc.cjs");
 
 function clockQueue(options = {}) {
   let time = 0;

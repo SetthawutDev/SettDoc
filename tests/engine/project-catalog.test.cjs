@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks project catalog behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 
 const { test } = require("node:test");
@@ -8,13 +13,13 @@ const os = require("node:os");
 const { createHash } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { createProjectCatalog, ProjectCatalogError } = require("../../code/packages/storage/src/project-catalog.cjs");
-const { createReadOnlyProjectStorage, ReadOnlyProjectStorageError } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
-const { ReadOnlyStorageError } = require("../../code/packages/platform-macos/src/read-only-files.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { createProjectCatalog, ProjectCatalogError } = require("../../packages/storage/src/project-catalog.cjs");
+const { createReadOnlyProjectStorage, ReadOnlyProjectStorageError } = require("../../packages/storage/src/read-only-project-storage.cjs");
+const { ReadOnlyStorageError } = require("../../packages/platform-macos/src/read-only-files.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
-const { createSourceMap } = require("../../code/packages/sync-core/src/source-map.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
+const { createSourceMap } = require("../../packages/sync-core/src/source-map.cjs");
 
 const PROJECT = "ABCDEFAB-CDEF-ABCD-EFAB-CDEFABCDEFAB";
 const OTHER = "22222222222222222222222222222222";
@@ -481,8 +486,8 @@ test("production helper query is read-only, offline, metadata-only, and preserve
       })().catch((error) => { console.error(error); process.exitCode = 1; });
     `;
     const result = await promisify(execFile)(process.execPath, ["-e", script, f.stateDirectory,
-      nativeFilesystem(f.root).helperExecutable, path.resolve(__dirname, "../../code/packages/storage/src/project-catalog.cjs"),
-      path.resolve(__dirname, "../../code/packages/storage/src/read-only-project-storage.cjs")], { shell: false });
+      nativeFilesystem(f.root).helperExecutable, path.resolve(__dirname, "../../packages/storage/src/project-catalog.cjs"),
+      path.resolve(__dirname, "../../packages/storage/src/read-only-project-storage.cjs")], { shell: false });
     assert.equal(result.stderr, ""); assert.ok(JSON.parse(result.stdout).inspections > 0);
     assert.deepEqual(await inventory(f.root), before);
   } finally { for (const directory of directories) await fs.chmod(directory, 0o700); }

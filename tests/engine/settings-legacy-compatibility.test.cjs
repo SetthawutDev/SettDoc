@@ -1,12 +1,17 @@
+/*
+ * Purpose: Checks settings legacy compatibility behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { SettingsRepository, defaultSettings, validateSettings } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { SettingsRepository, defaultSettings, validateSettings } = require("../../packages/storage/src/settings-repository.cjs");
 const { seedSettingsFixture, fileInventory } = require("../helpers/legacy-settings-fixture.cjs");
-const { createReadOnlyProjectStorage } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
+const { createReadOnlyProjectStorage } = require("../../packages/storage/src/read-only-project-storage.cjs");
 const { nativeFilesystem } = require("../helpers/native-storage.cjs");
 async function temporary(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "docnest-legacy-settings-"));

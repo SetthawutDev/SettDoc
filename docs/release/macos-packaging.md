@@ -17,13 +17,13 @@ Build on macOS with Node.js **22.12 or newer**, npm, and Xcode Command Line Tool
 (including the macOS SDK, clang, lipo and hdiutil). Install locked build dependencies:
 
 ```sh
-npm --prefix code/apps/desktop ci
-npm --prefix code/apps/desktop/renderer ci
-npm --prefix code/apps/desktop run build
-npm --prefix code/apps/desktop run pack:mac -- arm64
-npm --prefix code/apps/desktop run dist:mac -- arm64
-npm --prefix code/apps/desktop run verify:package -- arm64
-npm --prefix code/apps/desktop run smoke:package -- arm64
+npm --prefix apps/desktop ci
+npm --prefix apps/desktop/renderer ci
+npm --prefix apps/desktop run build
+npm --prefix apps/desktop run pack:mac -- arm64
+npm --prefix apps/desktop run dist:mac -- arm64
+npm --prefix apps/desktop run verify:package -- arm64
+npm --prefix apps/desktop run smoke:package -- arm64
 ```
 
 Current distribution is ARM64 only. Intel remains deferred because the preview
@@ -40,9 +40,9 @@ checks), compile the helper, regenerate staging, then invoke electron-builder.
 `stage:mac` runs the same preparation without creating an app. The Electron version
 comes from the desktop lockfile. The desktop package version is copied into staged
 metadata, from which Electron, Settings, the bundle and artifact name derive.
-Development still uses `npm --prefix code/apps/desktop start`.
+Development still uses `npm --prefix apps/desktop start`.
 
-Disposable, Git-ignored outputs under `code/apps/desktop`:
+Disposable, Git-ignored outputs under `apps/desktop`:
 
 - `package-stage/`: allowlisted main/preload, menu assets, renderer production output,
   the four Agent CLI modules, and the four local runtime packages, preserving their relative imports. No runtime

@@ -1,3 +1,8 @@
+/*
+ * Purpose: Checks read only project storage behavior with isolated fixtures and controlled external boundaries.
+ * Used by:
+ *   Discovered by the Node.js test runner through tests/engine/*.test.cjs or tests/integration/*.test.cjs.
+ */
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,11 +12,11 @@ const os = require("node:os");
 const { createHash } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { createReadOnlyProjectStorage } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
-const { SettingsRepository } = require("../../code/packages/storage/src/settings-repository.cjs");
+const { createReadOnlyProjectStorage } = require("../../packages/storage/src/read-only-project-storage.cjs");
+const { SettingsRepository } = require("../../packages/storage/src/settings-repository.cjs");
 const { nativeFilesystem, createCommitter } = require("../helpers/native-storage.cjs");
-const { createPageCandidate } = require("../../code/packages/sync-core/src/page-candidate.cjs");
-const { createSourceMap } = require("../../code/packages/sync-core/src/source-map.cjs");
+const { createPageCandidate } = require("../../packages/sync-core/src/page-candidate.cjs");
+const { createSourceMap } = require("../../packages/sync-core/src/source-map.cjs");
 
 const PROJECT = "11111111111111111111111111111111";
 const CHILD = "22222222-2222-2222-2222-222222222222";
@@ -359,7 +364,7 @@ test("module imports never initialize Electron, credentials, network, or recover
       return original.call(this, name, ...args);
     };
     globalThis.fetch = () => { throw new Error('Network forbidden'); };
-    require(${JSON.stringify(path.resolve(__dirname, "../../code/packages/storage/src/read-only-project-storage.cjs"))});
+    require(${JSON.stringify(path.resolve(__dirname, "../../packages/storage/src/read-only-project-storage.cjs"))});
   `;
   await promisify(execFile)(process.execPath, ["-e", script], { shell: false });
 });
@@ -403,7 +408,7 @@ test("snapshot Markdown capability distinguishes missing, mismatched, and invali
 });
 
 test("snapshot Markdown capability enforces the fixed 16 MiB bound without reading/truncating oversized bodies", async (t) => {
-  const { MARKDOWN_LIMIT } = require("../../code/packages/storage/src/read-only-project-storage.cjs");
+  const { MARKDOWN_LIMIT } = require("../../packages/storage/src/read-only-project-storage.cjs");
   assert.equal(MARKDOWN_LIMIT, 16 * 1024 * 1024);
   const f = await fixture(t), name = path.join(f.mirror, "Child.md");
   await fs.truncate(name, MARKDOWN_LIMIT + 1);

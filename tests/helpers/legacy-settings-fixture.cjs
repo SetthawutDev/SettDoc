@@ -1,3 +1,9 @@
+/*
+ * Purpose: Provides per-worker setup, live hook-owned resources, and shared fixture utilities for the related split behavior suites.
+ * Used by:
+ *   - tests/engine/settings-legacy-compatibility.test.cjs
+ *   - tests/integration/desktop-legacy-settings-startup.test.cjs
+ */
 "use strict";
 const fs = require("node:fs/promises");
 const path = require("node:path");
