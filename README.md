@@ -17,6 +17,20 @@ Automatic Sync to keep your mirrors up to date.
 - **Desktop project management** — manage projects and follow synchronization progress.
 - **Read-only CLI** — query local mirrors with the bundled `settdoc` command.
 
+## Screenshots
+
+| Dashboard | Project details |
+| --- | --- |
+| [![SettDoc dashboard with project sync status](docs/images/dashboard.png)](docs/images/dashboard.png) | [![SettDoc project details with the local mirror hierarchy](docs/images/project-details.png)](docs/images/project-details.png) |
+| Manage projects and synchronization from one dashboard. | Browse mirrored pages and view the latest sync results. |
+
+| Add a project | Settings |
+| --- | --- |
+| [![SettDoc Add Project dialog](docs/images/add-project.png)](docs/images/add-project.png) | [![SettDoc settings for Notion, storage, and background operation](docs/images/settings.png)](docs/images/settings.png) |
+| Choose a Notion root page and local destination. | Manage the Notion connection, storage, and startup preferences. |
+
+Select any screenshot to view it at full size.
+
 ## Download v2.0.0
 
 Requires **macOS 15.0 or newer**.
